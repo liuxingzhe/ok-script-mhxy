@@ -60,7 +60,8 @@ class WorldMap:
         for link in self.links.get(key, ()):
             if link["status"] == "pending":
                 continue
-            if carrying_ticket and link.get("trading_allowed") is not True:
+            if carrying_ticket and (link.get("trading_allowed") is not True
+                                    or link["action"] not in ("walk_exit", "talk_transfer")):
                 continue
             if link["action"] == "walk_exit" and self.points[link["from"]]["position_status"] != "verified":
                 continue

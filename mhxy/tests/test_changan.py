@@ -36,10 +36,10 @@ def test_route_order_and_no_repeat_ticket(tmp_path):
                 task._receive_ticket.assert_not_called()
             else:
                 task._receive_ticket.assert_called_once()
-                task._return_to_changan.assert_called_once()
+                task._close_receipt.assert_called_once()
             assert [c.args[0] for c in task._shop.call_args_list] == [
                 "changan.goods_merchant", "changan.merchant"]
-            task._talk_transfer.assert_called_once_with("changan.station")
+            assert [c.args[0] for c in task.goto.call_args_list] == (["guojing"] if has_ticket else ["vault.manager", "guojing"])
 
 
 @pytest.mark.parametrize("prompt,allowed", [("我可以送你去酆都", True), ("我可以送你去长安城", False)])
@@ -56,11 +56,69 @@ def test_station_destination(prompt, allowed):
         return result
 
     task._wait.side_effect = wait
-    task._open_npc.side_effect = lambda *args: Task._open_npc(task, *args)
+    task.interact.side_effect = lambda *args: Task.interact(task, *args)
+    task.select.side_effect = lambda *args, **kw: Task.select(task, *args, **kw)
+    edge = next(e for e in WORLD.links["changan"] if e["from"] == "changan.station")
     if allowed:
-        Task._talk_transfer(task, "changan.station")
+        Task._transfer(task, edge, "大唐国境")
         assert task._click_once.call_count == 2
     else:
         with pytest.raises(RuntimeError, match="目的地"):
-            Task._talk_transfer(task, "changan.station")
+            Task._transfer(task, edge, "大唐国境")
         task._click_once.assert_called_once()
+
+
+@pytest.mark.parametrize("start,target,transfers,walk", [
+    ("长安城", "vault.manager", ["changan.guild_manager", "guild.driver"], "changan.guild_manager"),
+    ("帮派", "vault.manager", ["guild.driver"], None),
+    ("无名城", "vault.manager", [], None),
+    ("无名城", "changan.goods_merchant", ["vault.automaton", "guild.changan_exit"], "changan.goods_merchant"),
+    ("长安城", "guojing", ["changan.station"], "changan.station"),
+])
+def test_goto_uses_current_map(start, target, transfers, walk):
+    task = Task(Mock(), None)
+    task.next_frame = Mock()
+    task.npc_vision = Mock()
+    task.npc_vision.read_scene.return_value = start
+    task.walker = Mock()
+    task._walk_to = Mock()
+    task._target = Mock(side_effect=lambda pid: pid)
+    actions = []
+    task.interact = Mock(side_effect=lambda pid, *_: actions.append(pid))
+    task._click_once = Mock(side_effect=lambda pid, _: actions.append(pid))
+    task.select = Mock()
+    task._wait = Mock()
+    task.goto(target)
+    assert actions == transfers
+    assert [c.args[0] for c in task._walk_to.call_args_list] == ([walk] if walk else [])
+    if target == "vault.manager":
+        task._target.assert_called_with(target)
+
+
+def test_goto_refuses_partial_route():
+    task = Task.__new__(Task)
+    task._transfer = Mock()
+    with pytest.raises(RuntimeError, match="无可用路线"):
+        task.goto("地府", start="无名城")
+    task._transfer.assert_not_called()
+
+
+def test_select_does_not_repeat_on_timeout():
+    task = Task.__new__(Task)
+    task._click_once = Mock()
+    task.wait_until = Mock(return_value=None)
+    with pytest.raises(RuntimeError, match="未确认交易"):
+        task.select("box", "我要交易", lambda: False, "未确认交易")
+    task._click_once.assert_called_once_with("box", "我要交易")
+
+
+def test_talk_orders_navigation_dialog_and_confirmation():
+    task = Mock()
+    find, confirm = Mock(), Mock()
+    task.interact.return_value = "选项框"
+    task.select.return_value = {"佛珠": 2}
+    result = Task.talk(task, "changan.merchant", "我要交易", find=find, confirm=confirm)
+    assert [c[0] for c in task.method_calls] == ["goto", "interact", "select"]
+    assert task.interact.call_args.args[1] is find
+    assert task.select.call_args.args[:3] == ("选项框", "我要交易", confirm)
+    assert result == {"佛珠": 2}

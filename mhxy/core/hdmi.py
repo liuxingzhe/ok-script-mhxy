@@ -36,7 +36,7 @@ class HdmiCapture(BaseCaptureMethod):
 
     def do_get_frame(self):
         previous = self.frame_id
-        self.origin = None
+        self.origin = self.decision_frame = None
         snapshot = self.bot.capture.capture_hdmi(with_metadata=True)
         if snapshot is None or self.exit_event.is_set():
             return None

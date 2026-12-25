@@ -35,9 +35,33 @@ def locations(frame, name, threshold=.94):
     return [(int(x), int(y)) for y, x in np.argwhere(peaks)]
 
 
+class _FrameResult:
+    """仅复用同一只读数组的同一区域，保留最近一次结果。"""
+    def __init__(self):
+        self.lock = Lock()
+        self.frame = None
+
+    def get(self, frame, compute):
+        if frame.flags.writeable:
+            return compute(frame)
+        root = frame if frame.base is None else frame.base
+        if not isinstance(root, np.ndarray) or root.flags.writeable:
+            return compute(frame)
+        region = (frame.ctypes.data, frame.shape, frame.strides)
+        with self.lock:
+            if self.frame is not root or self.region != region:
+                value = compute(frame)
+                self.frame, self.region, self.value = root, region, value
+            return self.value
+
+
 class Vision:
     def __init__(self):
         self._predict_lock = Lock()
+        self._window = _FrameResult()
+        self._hits = _FrameResult()
+        self._text_cache = _FrameResult()
+        self._location = _FrameResult()
 
     @cached_property
     def model(self):
@@ -49,6 +73,9 @@ class Vision:
             self.model.predict(np.zeros((480, 640, 3), np.uint8), verbose=False)
 
     def detect(self, frame):
+        return [hit.copy() for hit in self._hits.get(frame, self._detect)]
+
+    def _detect(self, frame):
         with self._predict_lock:
             result = self.model.predict(frame, conf=.5, verbose=False)[0]
         return [dict(name=result.names[int(label)], confidence=float(score),
@@ -67,6 +94,12 @@ class Vision:
 
     def extract_windows(self, full, *, rescan=False):
         """只接受标题栏和底部工具栏位置一致的完整游戏窗口。"""
+        if rescan:
+            # 强制全屏复核独立于预览的锚点缓存，避免预览等待全屏扫描。
+            return self._find_windows(full, True)
+        return self._window.get(full, self._find_windows)
+
+    def _find_windows(self, full, rescan=False):
         name = "window_tab_logo.png"
         if self._last_title is not None and not rescan:
             x, y = self._last_title
@@ -76,14 +109,16 @@ class Vision:
                 if window is not None:
                     return [window]
 
-        self._last_title = None
+        if not rescan:
+            self._last_title = None
         hits = locations(full, name, .90)
         if len(hits) != 1:
             return []
         window = self._window_at(full, *hits[0])
         if window is None:
             return []
-        self._last_title = hits[0]
+        if not rescan:
+            self._last_title = hits[0]
         return [window]
 
     @staticmethod
@@ -96,7 +131,10 @@ class Vision:
         toolbar = frame[453:475, 269:281]
         if not locations(toolbar, "toolbar.png", .85):
             return None
-        return dict(left=left, top=top, width=width, height=height, frame=frame.copy())
+        crop = frame.copy()
+        if not full.flags.writeable:
+            crop.setflags(write=False)
+        return dict(left=left, top=top, width=width, height=height, frame=crop)
 
     def match_template(self, frame, name, threshold=.94):
         hits = locations(frame, name, threshold)
@@ -145,6 +183,9 @@ class Vision:
         return RapidOCR()
 
     def texts(self, frame):
+        return list(self._text_cache.get(frame, self._texts))
+
+    def _texts(self, frame):
         result = self.reader(frame)
         if not result.txts:
             return []
@@ -156,6 +197,9 @@ class Vision:
             return dict(font)
 
     def read_location(self, frame):
+        return self._location.get(frame, self._read_location)
+
+    def _read_location(self, frame):
         """640×480 地名栏。字形决定地图，OCR 只读取方括号中的坐标。"""
         if frame.shape[:2] != WINDOW[::-1]:
             return None

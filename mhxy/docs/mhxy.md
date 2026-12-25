@@ -11,3 +11,12 @@
 离线截图调试代码保留在 mhxy/tools/debug_hdmi.py。模型路径为 mhxy/assets/models/best.pt，换机时需单独复制。
 
 离线回归：`& $py -m unittest discover -s mhxy/tests -p 'test_mhxy_*.py' -v`。所需依赖为 ok-script、一个 OpenCV 变体、pyserial、RapidOCR、ONNX Runtime、onnxocr-ppocrv6、Ultralytics 和匹配的 PyTorch/torchvision。当前环境使用 `opencv-python-headless`，不要同时安装 `opencv-python`。
+
+
+### HDMI 实时监控
+
+采集卡请求 1920×1080、60 FPS。监控栏约每秒更新一次，HDMI FPS 按实际读帧次数统计，预览 FPS 按提交显示的帧数统计。帧龄从脚本机读取完成算起，不含设备内部延迟。YOLO 帧号用于区分画面和标注，超过 350 毫秒或窗口位置变化后隐藏标注。任务只使用当前决策帧的识别结果。
+
+采集启动后，`latest_frame()` 立即返回只读快照，`wait_frame(id)` 等待更新帧，`wait_frame()` 从请求时开始等。点击前继续使用新帧复核。需要修改原图时先调用 `copy()`。
+
+预览最多每秒刷新 15 次，监控中的 YOLO 最多每秒发起 5 次推理，任务按需识别。光标标记仅在当前画面复核成功后显示，快速移动时可能短暂消失。点击校验独立使用全屏新帧，同时复核窗口和光标，预览结果不参与点击。

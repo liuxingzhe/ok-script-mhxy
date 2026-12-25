@@ -23,7 +23,7 @@ def npc():
 
 def test_direct_interaction_without_offset(npc):
     npc._walk_to("changan.merchant")
-    assert npc._open_npc("changan.merchant", Mock(), "失败") == "我要交易"
+    assert npc.interact("changan.merchant", Mock(), "失败") == "我要交易"
     npc.walker.walk.assert_called_once_with("changan", 299, 114)
     npc.click_box.assert_called_once()
 
@@ -31,7 +31,7 @@ def test_direct_interaction_without_offset(npc):
 def test_reacquire_after_overlap(npc):
     npc.wait_until.side_effect = [None, "我要交易"]
     npc._target.side_effect = ["原位置", "新位置"]
-    assert npc._open_npc("changan.merchant", Mock(), "失败") == "我要交易"
+    assert npc.interact("changan.merchant", Mock(), "失败") == "我要交易"
     npc.walker.walk.assert_called_once_with("长安城", 299, 109, tolerance=1)
     assert [call.args[0] for call in npc.click_box.call_args_list] == ["原位置", "新位置"]
 
@@ -45,7 +45,7 @@ def test_reject_uncertain_overlap(npc, second, hits):
     npc.npc_vision.detect.return_value = [{"name": name} for name in hits]
     npc._target.side_effect = InteractionTimeout()
     with pytest.raises(InteractionTimeout):
-        npc._open_npc("changan.merchant", Mock(), "失败")
+        npc.interact("changan.merchant", Mock(), "失败")
     npc.walker.walk.assert_not_called()
     npc.click_box.assert_not_called()
 
@@ -53,6 +53,6 @@ def test_reject_uncertain_overlap(npc, second, hits):
 def test_step_aside_only_once(npc):
     npc._target.side_effect = InteractionTimeout()
     with pytest.raises(InteractionTimeout):
-        npc._open_npc("changan.merchant", Mock(), "失败")
+        npc.interact("changan.merchant", Mock(), "失败")
     npc.walker.walk.assert_called_once()
     assert npc._target.call_count == 2

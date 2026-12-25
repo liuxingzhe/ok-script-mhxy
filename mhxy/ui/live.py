@@ -1,6 +1,6 @@
-"""脚本机实时监视。独立定位窗口，共享采集卡和 YOLO。"""
+"""脚本机实时监视。共享采集结果，预览刷新不等待 YOLO。"""
 from concurrent.futures import ThreadPoolExecutor
-from time import sleep
+from time import monotonic, sleep
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
@@ -8,29 +8,44 @@ from PySide6.QtWidgets import QApplication, QLabel
 
 from mhxy.config.device import WINDOW
 from mhxy.core.mouse import cursor_tip
-from mhxy.core.vision import Vision
+from mhxy.core.camera import FrameRate
 
 
-def read_view(bot, locator):
-    sample = bot.capture.capture_hdmi()
+PREVIEW_FPS = 15
+YOLO_FPS = 5
+
+
+def read_view(bot, after, earliest=0):
+    # 先限频再取最新帧，避免排队显示旧图。
+    sleep(max(0, earliest - monotonic()))
+    sample = bot.capture.wait_frame(after, timeout=1)
     if sample is None:
         return None
     full, number, stamp = sample
-    windows = locator.extract_windows(full)
+    windows = bot.vision.extract_windows(full)
     if len(windows) != 1:
         return None
     window = windows[0]
     frame = window["frame"]
+    origin = window["left"], window["top"]
     last = bot.hardware.last_target
-    target = None
-    if last and last[0] == (window["left"], window["top"]) and 0 <= stamp-last[2] <= 3:
-        target = last[1]
-    return frame, number, bot.vision.detect(frame), cursor_tip(frame), target
+    target = last[1] if last and last[0] == origin and 0 <= stamp-last[2] <= 3 else None
+    return frame, number, stamp, origin, target
 
 
-def render(frame, number, hits, tip, target):
+def preview_tip(frame, previous):
+    """只在当前帧复核上次光标附近；失配时等待后台全图定位。"""
+    if previous is None:
+        return None
+    x, y = previous
+    left, top = max(0, x-24), max(0, y-24)
+    tip = cursor_tip(frame[top:y+54, left:x+54])
+    return (left+tip[0], top+tip[1]) if tip else None
+
+
+def render(frame, number, hits, tip, target, stats):
     w, h = WINDOW
-    pixmap = QPixmap(w, h + 32)
+    pixmap = QPixmap(w, h + 56)
     pixmap.fill(QColor("#131922"))
     with QPainter(pixmap) as pen:
         pen.drawImage(0, 0, QImage(frame.data, w, h, frame.strides[0], QImage.Format_BGR888))
@@ -59,6 +74,7 @@ def render(frame, number, hits, tip, target):
         if tip and target:
             pen.drawText(315, h+21, f"偏差 ({target[0]-tip[0]}, {target[1]-tip[1]}) px")
         pen.drawText(490, h+21, f"识别 {len(hits)}   帧 {number}")
+        pen.drawText(10, h+45, stats)
     return pixmap
 
 
@@ -67,28 +83,60 @@ def monitor(capture, task):
     view = QLabel("正在连接 HDMI…")
     view.setWindowTitle("梦幻西游 · HDMI " + ("任务监视" if task else "只读预览"))
     view.setAlignment(Qt.AlignCenter)
-    view.setFixedSize(WINDOW[0], WINDOW[1]+32)
+    view.setFixedSize(WINDOW[0], WINDOW[1]+56)
     view.show()
-    locator = Vision()
-    stop = capture.exit_event
-    job = None
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        pending = pool.submit(read_view, capture.bot, locator)
+    stop, bot = capture.exit_event, capture.bot
+    rate = FrameRate()
+    job = inference = overlay = None
+    cursor_job = tip = last_origin = None
+    next_cursor = next_yolo = 0.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        pending = pool.submit(read_view, bot, 0)
         try:
             while view.isVisible():
                 app.processEvents()
                 if not view.isVisible() or (job and job.done()):
                     break
+                if inference and inference.done():
+                    overlay = (*source, inference.result())
+                    inference = None
+                if cursor_job and cursor_job.done():
+                    tip = cursor_job.result() if cursor_origin == last_origin else None
+                    cursor_job = None
                 if pending.done():
+                    next_view = monotonic() + 1 / PREVIEW_FPS
                     result = pending.result()
                     if result is None:
-                        view.setText("等待唯一完整的游戏窗口…")
+                        view.setText("等待 HDMI 新帧和唯一完整的游戏窗口…")
+                        overlay = tip = last_origin = None
+                        after = bot.capture.sequence
                     else:
-                        view.setPixmap(render(*result))
-                        if task and job is None:
+                        frame, after, stamp, origin, target = result
+                        now = monotonic()
+                        rate.tick(now)
+                        if origin != last_origin:
+                            tip = None
+                            last_origin = origin
+                        tip = preview_tip(frame, tip)
+                        if cursor_job is None and now >= next_cursor:
+                            cursor_origin = origin
+                            cursor_job = pool.submit(cursor_tip, frame)
+                            next_cursor = now + (.25 if tip else .05)
+                        if inference is None and now >= next_yolo:
+                            next_yolo = now + 1 / YOLO_FPS
+                            source = (origin, stamp, after)
+                            inference = pool.submit(bot.vision.detect, frame)
+                        # 旧框只供显示，不参与任务决策。窗口移动或超过 350 ms 即隐藏。
+                        hits, label = [], "—"
+                        if overlay and overlay[0] == origin and now-overlay[1] <= .35:
+                            hits, label = overlay[3], str(overlay[2])
+                        stats = (f"HDMI {bot.capture.rate.fps:.1f} FPS    预览 {rate.fps:.1f} FPS"
+                                 f"    帧龄 {(now-stamp)*1000:.0f} ms    YOLO 帧 {label}")
+                        view.setPixmap(render(frame, after, hits, tip, target, stats))
+                        if task and job is None and overlay is not None:
                             job = pool.submit(task, capture)
-                    pending = pool.submit(read_view, capture.bot, locator)
-                sleep(.015)
+                    pending = pool.submit(read_view, bot, after, next_view)
+                sleep(.01)
         finally:
             stop.set()
             view.close()

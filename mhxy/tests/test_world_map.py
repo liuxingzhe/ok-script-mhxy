@@ -19,3 +19,14 @@ def test_trading_filter(monkeypatch):
     monkeypatch.setitem(edge, "trading_allowed", False)
     assert edge in list(WORLD.outgoing("beiju", False))
     assert edge not in list(WORLD.outgoing("beiju", True))
+
+
+def test_no_flight_even_before_ticket(monkeypatch):
+    import pytest
+    from mhxy.task.paoshang import Task
+
+    edge = plan_route("长安城", "无名城")[0][1]
+    monkeypatch.setitem(edge, "action", "use_flight_item")
+    monkeypatch.setitem(edge, "trading_allowed", True)
+    with pytest.raises(RuntimeError, match="无可用路线"):
+        Task.__new__(Task).goto("vault", start="长安城")

@@ -1,4 +1,5 @@
 import struct
+from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
 
 import cv2
@@ -29,8 +30,10 @@ class Mouse:
         self.origin = None
         self.reference = None
         self.last_target = None
+        self._checks = ThreadPoolExecutor(1, thread_name_prefix="cursor-check")
 
     def close(self):
+        self._checks.shutdown()
         if self.port:
             self.port.close()
             self.port = None
@@ -78,6 +81,21 @@ class Mouse:
             last = tip
         raise RuntimeError("无法确认光标新位置")
 
+    def _verified_frame(self, expected=None):
+        """并行检查同一张全屏新帧，保留唯一窗口和唯一光标约束。"""
+        sample = self.camera.capture_hdmi()
+        if sample is None or self.exit_event.is_set():
+            raise RuntimeError("没有定位帧或已停止")
+        full = sample[0]
+        pending = self._checks.submit(cursor_tip, full)
+        windows = self.vision.extract_windows(full, rescan=True)
+        tip = pending.result()
+        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
+            raise RuntimeError("未确认唯一游戏窗口或窗口已移动")
+        if tip is None or (expected is not None and tip != expected):
+            raise RuntimeError("无法唯一确认光标位置或光标已移动")
+        return tip, windows[0]["frame"]
+
     def move_verified(self, x, y, *, tolerance=2):
         """只移动光标并复核位置，返回实际落点和游戏画面。"""
         if self.origin is None:
@@ -86,18 +104,10 @@ class Mouse:
         if not (left <= x < left + WINDOW[0] and top <= y < top + WINDOW[1]):
             raise ValueError("目标在游戏窗口外")
         self.last_target = (self.origin, (x-left, y-top), monotonic())
-        sample = self.camera.capture_hdmi()
-        if sample is None:
-            raise RuntimeError("没有定位帧")
-        windows = self.vision.extract_windows(sample[0], rescan=True)
-        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
-            raise RuntimeError("移动前未确认唯一游戏窗口")
-        tip = cursor_tip(sample[0])
-        if tip is None:
-            raise RuntimeError("无法唯一定位初始光标")
+        tip, window = self._verified_frame()
         self.errors = []
         command_x, command_y = x, y
-        frame = sample[0]
+        frame = None
         for _ in range(4):
             if self.exit_event.is_set():
                 raise RuntimeError("已停止")
@@ -112,19 +122,15 @@ class Mouse:
             command_y += dy
         else:
             raise RuntimeError("光标修正三次仍超差")
+        if frame is None:
+            return tip, window
         windows = self.vision.extract_windows(frame, rescan=True)
         if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
             raise RuntimeError("光标移动后窗口已变化")
         return tip, windows[0]["frame"]
 
     def _hover_frame(self, tip, panel):
-        sample = self.camera.capture_hdmi()
-        if sample is None or self.exit_event.is_set() or cursor_tip(sample[0]) != tip:
-            raise RuntimeError("地图悬停时光标变化")
-        windows = self.vision.extract_windows(sample[0], rescan=True)
-        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
-            raise RuntimeError("地图悬停时窗口变化")
-        frame = windows[0]["frame"]
+        _, frame = self._verified_frame(tip)
         if locate_tab(frame) != panel or self.vision.blocked(frame):
             raise RuntimeError("地图已变化或被遮挡")
         return frame
@@ -172,25 +178,20 @@ class Mouse:
             tip, window = self.move_verified(x, y)
         if self.vision.blocked(window) or self.exit_event.is_set():
             raise RuntimeError("点击前画面异常或任务已停止")
-        final = self.camera.capture_hdmi()
-        if final is None or cursor_tip(final[0]) != tip or self.exit_event.is_set():
-            raise RuntimeError("点击前光标位置已变化")
-        windows = self.vision.extract_windows(final[0], rescan=True)
-        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
-            raise RuntimeError("点击前窗口位置已变化")
+        _, final = self._verified_frame(tip)
         # 鼠标覆盖目标右下角，复查其左侧背景，防止对话消失后误点。
         left, top = self.origin
         u, v = x - left, y - top
         region = (slice(max(0, v-16), v+12), slice(max(0, u-28), u-2))
         if u < 12 or v < 4:
             raise RuntimeError("目标过于靠近边界")
-        patch = windows[0]["frame"][region]
+        patch = final[region]
         reference = self.reference[region]
         if panel is not None:
             # 地图悬停坐标提示会覆盖目标上方；复核地图锚点及提示框下方的像素。
-            if locate_tab(windows[0]["frame"]) != panel:
+            if locate_tab(final) != panel:
                 raise RuntimeError("点击前地图已变化")
-            if read_hover(windows[0]["frame"], (u, v)) != actual or self.vision.blocked(windows[0]["frame"]):
+            if read_hover(final, (u, v)) != actual or self.vision.blocked(final):
                 raise RuntimeError("点击前悬停坐标变化或地图被遮挡")
             patch = patch[-10:]
             reference = reference[-10:]

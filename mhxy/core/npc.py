@@ -38,8 +38,25 @@ class NpcInteraction:
         self.next_frame()
         return True
 
-    def _open_npc(self, pid, option, reason):
+    def select(self, box, label, confirm, reason, timeout=8):
+        """只提交一次，返回后续画面确认的结果。"""
+        self._click_once(box, label)
+        return self._wait(confirm, reason, timeout=timeout)
+
+    def interact(self, pid, option, reason):
         """只重试打开对话。选项、交易和传送由调用方单次提交。"""
+        if self.npc_vision is None:
+            name = WORLD.points[pid]["name"]
+            if pid == "guild.driver":
+                box = self._wait(self._driver, "未唯一识别帮派车夫")
+            elif pid == "changan.guild_manager":
+                box = self._npc(name)
+                if box is None:
+                    raise RuntimeError(f"{name}识别不唯一")
+            else:
+                box = self._wait(lambda: self._npc(name), f"未唯一识别{name}")
+            self._click_once(box, name)
+            return self._wait(option, reason)
         for attempt in range(2):
             try:
                 self._click_once(self._target(pid), WORLD.points[pid]["name"])

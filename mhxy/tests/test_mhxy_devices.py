@@ -102,3 +102,25 @@ def test_calibration_only_sends_absolute_move():
         mouse.move_verified(660, 270)
     mouse._send.assert_called_once()
     assert mouse._send.call_args.args[0] == 4
+
+
+@pytest.mark.parametrize("last_tip,left", [((105, 100), 0), (None, 0), ((100, 100), 5)])
+def test_stationary_cursor_rechecks_new_frame_before_click(last_tip, left):
+    camera, vision = Mock(), Mock()
+    first = np.zeros((480, 640, 3), np.uint8)
+    final = first.copy()
+    camera.capture_hdmi.side_effect = [(first, 1, 0), (final, 2, 1)]
+    vision.extract_windows.side_effect = [
+        [dict(left=0, top=0, frame=first)], [dict(left=left, top=0, frame=final)]]
+    vision.blocked.return_value = False
+    mouse = Mouse(camera, vision, Event())
+    mouse.origin, mouse.reference = (0, 0), first
+    mouse._send = Mock()
+    try:
+        with patch("mhxy.core.mouse.cursor_tip", side_effect=[(100, 100), last_tip]), pytest.raises(RuntimeError):
+            mouse.mouse_click(100, 100)
+        assert vision.extract_windows.call_count == 2
+        assert vision.extract_windows.call_args.args[0] is final
+        mouse._send.assert_not_called()
+    finally:
+        mouse.close()

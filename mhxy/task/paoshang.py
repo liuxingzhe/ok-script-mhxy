@@ -8,9 +8,8 @@ from ok.task.task import BaseTask
 from mhxy.config.goods import REFERENCE_PRICES
 from mhxy.config.mhxy_config import ROOT
 from mhxy.core.tab_map import Walker
-from mhxy.core.npc import NpcInteraction
 from mhxy.core.world_map import WORLD
-from mhxy.core.navigator import plan_route
+from mhxy.core.navigator import Navigator, stable, text_at
 
 
 def compare_prices(first, second):
@@ -18,16 +17,6 @@ def compare_prices(first, second):
                    "低价方": "同价" if first[name] == second[name] else
                    ("长安货商" if first[name] < second[name] else "长安商人")}
             for name in first if name in second}
-
-
-def text_at(boxes, pattern, bounds):
-    left, top, right, bottom = bounds
-    matches = []
-    for box in boxes:
-        x, y = box.center()
-        if left <= x < right and top <= y < bottom and re.search(pattern, box.name):
-            matches.append(box)
-    return matches[0] if len(matches) == 1 else None
 
 
 def shop_origin(boxes):
@@ -60,20 +49,8 @@ def selected_price(frame, boxes, slot):
     return int(value.name) if value else None
 
 
-def stable(check):
-    previous = None
-
-    def confirm():
-        nonlocal previous
-        value = check()
-        matched = value and value == previous
-        previous = value
-        return value if matched else None
-
-    return confirm
-
-
-class Task(NpcInteraction, BaseTask):
+class Task(Navigator, BaseTask):
+    carrying_ticket = True  # 全程使用禁飞路线，包括领票前。
     receive_only = True
     npc_vision = None
 
@@ -155,27 +132,8 @@ class Task(NpcInteraction, BaseTask):
         if current is None:
             raise RuntimeError("请确保长安帮派主管名称可见，或站在帮派车夫、金库白虎堂总管附近")
 
-        self._go_to_vault(current)
+        self.goto("vault", start=current)
         return self._receive_ticket()
-
-    def _go_to_vault(self, current):
-        for target, edge in plan_route(current, "vault"):
-            pid = edge["from"]
-            if pid not in ("changan.guild_manager", "guild.driver"):
-                raise RuntimeError(f"未支持的领票路段：{current} → {target}")
-            option = edge["option_text"]
-            reason = "未确认金库选项" if pid == "guild.driver" else "未确认回帮派选项"
-            if self.npc_vision is not None:
-                box = self._open_npc(pid, lambda: self._dialog(option), reason)
-            else:
-                name = WORLD.points[pid]["name"]
-                npc = self._wait(self._driver, "未唯一识别帮派车夫") if pid == "guild.driver" else self._npc(name)
-                if npc is None:
-                    raise RuntimeError(f"{name}识别不唯一")
-                self._click_once(npc, name)
-                box = self._wait(lambda: self._dialog(option), reason)
-            self._click_once(box, option)
-            self._wait(lambda: self._scene(target), f"未确认进入{target}")
 
     def _merchant_menu(self):
         # 两种身份都有领票选项，必须同时核对商人身份。
@@ -189,11 +147,8 @@ class Task(NpcInteraction, BaseTask):
         return apply, receive
 
     def _receive_ticket(self):
-        self._click_once(self._wait(lambda: self._npc(WORLD.points["vault.manager"]["name"]), "未唯一识别白虎堂总管"),
-                         "白虎堂总管")
-        apply, receive = self._wait(self._merchant_menu, "未确认领票选项和商人身份")
+        apply, receive = self.interact("vault.manager", self._merchant_menu, "未确认领票选项和商人身份")
         if apply is not None:
-            self._click_once(apply, "申请成为商人")
             reopened = False
 
             def confirmed_menu():
@@ -208,27 +163,21 @@ class Task(NpcInteraction, BaseTask):
                         self._click_once(manager, "重新打开白虎堂总管对话")
                 return None
 
-            receive = self._wait(confirmed_menu, "未确认成为商人，停止领票，不重复申请")
+            receive = self.select(apply, "申请成为商人", confirmed_menu, "未确认成为商人，停止领票，不重复申请")
         if self._has_ticket():
             return True
-        self._click_once(receive, "给我些任务")
-        self._wait(self._ticket_received,
-                   "领票结果未确认。请人工核对银票或商人资格，不重复领取")
+        self.select(receive, "给我些任务", self._ticket_received, "领票结果未确认。请人工核对银票或商人资格，不重复领取")
         self.log_info("已确认领取白虎任务")
         return True
-
 
     def run_paoshang(self):
         self.walker = Walker(self.executor.method, self.executor.interaction)
         self.f9_used = False
         self.next_frame()
-        if not self._scene("长安城"):
-            raise RuntimeError("请从长安城开始")
         if not self._has_ticket():
-            self._walk_to("changan.guild_manager")
-            self._go_to_vault("长安城")
+            self.goto("vault.manager")
             self._receive_ticket()
-            self._return_to_changan()
+            self._close_receipt()
         first = self._shop("changan.goods_merchant")
         second = self._shop("changan.merchant")
         prices = compare_prices(first, second)
@@ -239,34 +188,14 @@ class Task(NpcInteraction, BaseTask):
         path.parent.mkdir(exist_ok=True)
         path.write_text(json.dumps({"长安货商": first, "长安商人": second, "比价": prices},
                                    ensure_ascii=False, indent=2), encoding="utf8")
-        self._walk_to("changan.station")
-        self._talk_transfer("changan.station")
+        self.goto("guojing")
         return prices
 
-    def _talk_transfer(self, pid):
-        scene = pid.split(".")[0]
-        edge, = [link for link in WORLD.outgoing(scene, True) if link["from"] == pid]
-
-        def option():
-            boxes = self.ocr()
-            if edge.get("prompt"):
-                if not text_at(boxes, edge["prompt"], (60, 232, 560, 268)):
-                    return None
-                if not text_at(boxes, "驿站老板", (80, 200, 215, 230)):
-                    return None
-            return text_at(boxes, "^" + re.escape(edge["option_text"]) + "$", (62, 270, 310, 390))
-
-        self._click_once(self._open_npc(pid, option, "未确认传送目的地及选项"), edge["option_text"])
-        self._wait(stable(lambda: self._scene(edge["to_map"])), "未确认传送到达", timeout=20)
-
-    def _return_to_changan(self):
+    def _close_receipt(self):
         self.next_frame()
         receipt = text_at(self.ocr(), "给你银票", (60, 230, 570, 292))
         if receipt:
             self._click_once(receipt, "关闭领票提示")
-        self._talk_transfer("vault.automaton")
-        self._click_once(self._target("guild.changan_exit"), "帮派出口")
-        self._wait(stable(lambda: self._scene("长安城")), "未返回长安", timeout=25)
 
     def _stock(self):
         origin = shop_origin(self.ocr())
@@ -283,7 +212,6 @@ class Task(NpcInteraction, BaseTask):
         return items if items else None
 
     def _shop(self, pid):
-        self._walk_to(pid)
         name = WORLD.points[pid]["name"]
 
         def trade():
@@ -291,8 +219,7 @@ class Task(NpcInteraction, BaseTask):
             if text_at(boxes, f"^{name}$", (80, 200, 215, 231)):
                 return text_at(boxes, "^我要交易$", (60, 265, 214, 300))
 
-        self._click_once(self._open_npc(pid, trade, f"未确认{name}对话"), "我要交易")
-        stock = self._wait(stable(self._stock), "商品列表不稳定")
+        stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
         prices = {}
         for item, slot in stock.items():
             if self._stock() != stock:
@@ -324,6 +251,6 @@ class VaultNavigation(Task):
         start = self._start_map()
         if start is None:
             raise RuntimeError("未识别到达点的 NPC，停止导航")
-        self._go_to_vault(start)
+        self.goto("vault", start=start)
         self._wait(lambda: self._npc(WORLD.points["vault.manager"]["name"]), "未确认到达白虎堂总管附近")
         return True
