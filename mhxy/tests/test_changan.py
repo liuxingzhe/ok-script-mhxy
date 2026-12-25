@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from mhxy.core.world_map import WORLD
-from mhxy.task.changan import ChanganRoute, compare_prices, selected_price
+from mhxy.task.paoshang import Task, compare_prices, selected_price
 from ok.feature.Box import Box
 
 
@@ -26,12 +26,12 @@ def test_compare_only_shared_items():
 
 
 def test_route_order_and_no_repeat_ticket(tmp_path):
-    with patch("mhxy.task.changan.ROOT", tmp_path):
+    with patch("mhxy.task.paoshang.ROOT", tmp_path):
         for has_ticket in (False, True):
             task = Mock()
             task._has_ticket.return_value = has_ticket
             task._shop.side_effect = [{"佛珠": 6756}, {"佛珠": 6625}]
-            ChanganRoute.run(task)
+            Task.run_paoshang(task)
             if has_ticket:
                 task._receive_ticket.assert_not_called()
             else:
@@ -57,9 +57,9 @@ def test_station_destination(prompt, allowed):
 
     task._wait.side_effect = wait
     if allowed:
-        ChanganRoute._talk_transfer(task, "changan.station")
+        Task._talk_transfer(task, "changan.station")
         assert task._click_once.call_count == 2
     else:
         with pytest.raises(RuntimeError, match="目的地"):
-            ChanganRoute._talk_transfer(task, "changan.station")
+            Task._talk_transfer(task, "changan.station")
         task._click_once.assert_called_once()

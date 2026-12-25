@@ -17,7 +17,7 @@ from mhxy.core.hdmi import open_hdmi
 from mhxy.task.paoshang import Task
 
 
-def run_receive(capture, interaction, task_type=Task):
+def run_receive(capture, interaction, task_type=Task, *, receive_only=True):
     """通过 ok-script 的单任务后端覆盖运行现有领票任务。"""
     device = SimpleNamespace(capture_method=None, interaction=None, hwnd_window=None)
     executor = TaskExecutor(device, exit_event=capture.exit_event, global_config=GlobalConfig(None),
@@ -25,6 +25,7 @@ def run_receive(capture, interaction, task_type=Task):
     try:
         task = task_type(executor, None)
         task.npc_vision = capture.bot.vision
+        task.receive_only = receive_only
         future = executor.submit(task.run, name=task.name, capture=capture, interaction=interaction).future
         # Windows 下短间隔回到主线程，确保 Ctrl+C 能在任务运行期间被处理。
         while not future.done():
@@ -74,7 +75,7 @@ def main():
     modes.add_argument("--image", type=Path, help="离线预览截图")
     modes.add_argument("--check-point", nargs=2, type=int, metavar=("X", "Y"),
                        help="只移动光标，验证游戏窗口内的坐标")
-    modes.add_argument("--changan", action="store_true", help="长安领票、两家比价，经驿站到大唐国境，发送真实输入")
+    modes.add_argument("--paoshang", "--changan", action="store_true", help="长安领票、两家比价，经驿站到大唐国境，发送真实输入")
     modes.add_argument("--receive", action="store_true", help="执行真实领票点击")
     modes.add_argument("--navigate-vault", action="store_true",
                        help="从长安走到帮派主管，再经车夫前往金库；到达即停")
@@ -127,11 +128,9 @@ def main():
             interaction = CH9329Interaction(capture, enabled=True)
             Walker(capture, interaction).walk(WORLD.scene("changan")["name"], *WORLD.position("changan.guild_manager"))
             run_receive(capture, interaction, task_type=VaultNavigation)
-        elif args.changan:
-            from mhxy.task.changan import ChanganRoute
-
+        elif args.paoshang:
             bot.vision.warmup_yolo()
-            run_receive(capture, CH9329Interaction(capture, enabled=True), ChanganRoute)
+            run_receive(capture, CH9329Interaction(capture, enabled=True), receive_only=False)
         elif args.receive:
             bot.vision.warmup_yolo()
             print("双机领票会向被控机发送真实点击。请确保只有一个完整可见的游戏窗口；Ctrl+C 停止。", flush=True)
