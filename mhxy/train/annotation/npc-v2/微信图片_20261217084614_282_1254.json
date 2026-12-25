@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "传送点",
+      "score": 0.8290036916732788,
+      "points": [
+        [
+          438.09185791015625,
+          394.62274169921875
+        ],
+        [
+          545.505615234375,
+          452.08636474609375
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "微信图片_20261217084614_282_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

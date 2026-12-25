@@ -1,0 +1,42 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "土地",
+      "score": null,
+      "points": [
+        [
+          144.5,
+          184.5
+        ],
+        [
+          217.5,
+          184.5
+        ],
+        [
+          217.5,
+          265.5
+        ],
+        [
+          144.5,
+          265.5
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084051_17_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

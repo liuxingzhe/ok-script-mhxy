@@ -1,0 +1,42 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "帮派主管",
+      "score": null,
+      "points": [
+        [
+          459.69072164948454,
+          45.154639175257714
+        ],
+        [
+          493.7113402061856,
+          45.154639175257714
+        ],
+        [
+          493.7113402061856,
+          114.22680412371132
+        ],
+        [
+          459.69072164948454,
+          114.22680412371132
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084723_87_735.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

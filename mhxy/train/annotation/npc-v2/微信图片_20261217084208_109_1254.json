@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "商人",
+      "score": 0.9048932194709778,
+      "points": [
+        [
+          232.8245086669922,
+          32.458335876464844
+        ],
+        [
+          295.24505615234375,
+          111.98729705810547
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "微信图片_20261217084208_109_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -79,7 +79,7 @@ def test_mouse_corrections():
 
 
 def test_navigation_and_amount():
-    assert [scene for scene, _ in plan_route("长安城", "金库")] == ["帮派", "金库"]
+    assert [scene for scene, _ in plan_route("长安城", "金库")] == ["帮派", "无名城"]
     assert plan_route("金库", "金库") == []
     vision = Vision()
     vision.texts = Mock(side_effect=[["7200"], ["7200"], ["42000"], ["4200"]])

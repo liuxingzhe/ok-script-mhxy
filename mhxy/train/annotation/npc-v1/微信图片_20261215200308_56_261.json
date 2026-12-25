@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "地遁鬼",
+      "score": null,
+      "points": [
+        [
+          283.6842105263157,
+          238.42105263157896
+        ],
+        [
+          346.84210526315786,
+          238.42105263157896
+        ],
+        [
+          346.84210526315786,
+          328.9473684210526
+        ],
+        [
+          283.6842105263157,
+          328.9473684210526
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          0.0,
+          234.76744186046514
+        ],
+        [
+          21.744186046511622,
+          234.76744186046514
+        ],
+        [
+          21.744186046511622,
+          259.1860465116279
+        ],
+        [
+          0.0,
+          259.1860465116279
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200308_56_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

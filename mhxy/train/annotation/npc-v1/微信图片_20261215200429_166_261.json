@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "白无常",
+      "score": null,
+      "points": [
+        [
+          233.58695652173915,
+          161.73913043478262
+        ],
+        [
+          289.0217391304348,
+          161.73913043478262
+        ],
+        [
+          289.0217391304348,
+          263.9130434782609
+        ],
+        [
+          233.58695652173915,
+          263.9130434782609
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200429_166_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "传送点",
+      "score": 0.7362704277038574,
+      "points": [
+        [
+          274.0413818359375,
+          102.38262939453125
+        ],
+        [
+          316.7557373046875,
+          191.06512451171875
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    },
+    {
+      "label": "传送点",
+      "score": 0.5161903500556946,
+      "points": [
+        [
+          348.53546142578125,
+          127.59138488769531
+        ],
+        [
+          388.63427734375,
+          188.8553924560547
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "微信图片_20261217084527_276_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

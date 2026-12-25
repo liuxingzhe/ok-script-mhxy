@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "黄色机关人",
+      "score": 0.9529000520706177,
+      "points": [
+        [
+          200.01083374023438,
+          145.33761596679688
+        ],
+        [
+          244.23583984375,
+          231.4130859375
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    },
+    {
+      "label": "白虎堂总管",
+      "score": 0.8501536250114441,
+      "points": [
+        [
+          278.66986083984375,
+          130.97454833984375
+        ],
+        [
+          326.30267333984375,
+          205.37933349609375
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "微信图片_20261217084404_221_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

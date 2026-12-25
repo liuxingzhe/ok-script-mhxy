@@ -1,0 +1,42 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "地遁鬼",
+      "score": null,
+      "points": [
+        [
+          357.8787878787879,
+          346.06060606060606
+        ],
+        [
+          401.3131313131313,
+          346.06060606060606
+        ],
+        [
+          401.3131313131313,
+          431.9191919191919
+        ],
+        [
+          357.8787878787879,
+          431.9191919191919
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084123_53_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

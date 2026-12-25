@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "接引守卫",
+      "score": 0.7830201387405396,
+      "points": [
+        [
+          436.17791748046875,
+          49.96400451660156
+        ],
+        [
+          545.234619140625,
+          49.96400451660156
+        ],
+        [
+          545.234619140625,
+          146.87872314453125
+        ],
+        [
+          436.17791748046875,
+          146.87872314453125
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084217_119_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

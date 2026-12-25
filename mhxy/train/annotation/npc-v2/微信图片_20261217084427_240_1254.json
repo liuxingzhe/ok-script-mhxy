@@ -1,0 +1,71 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "白虎堂总管",
+      "score": 0.34813180565834045,
+      "points": [
+        [
+          258.6602783203125,
+          22.41925811767578
+        ],
+        [
+          300.438232421875,
+          22.41925811767578
+        ],
+        [
+          300.438232421875,
+          91.21530151367188
+        ],
+        [
+          258.6602783203125,
+          91.21530151367188
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "商人",
+      "score": null,
+      "points": [
+        [
+          197.83505154639172,
+          271.9587628865979
+        ],
+        [
+          222.57731958762884,
+          271.9587628865979
+        ],
+        [
+          222.57731958762884,
+          350.30927835051546
+        ],
+        [
+          197.83505154639172,
+          350.30927835051546
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084427_240_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

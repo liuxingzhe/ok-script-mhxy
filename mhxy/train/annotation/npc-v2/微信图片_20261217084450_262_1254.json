@@ -1,0 +1,42 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "驿站老板",
+      "score": null,
+      "points": [
+        [
+          366.9072164948454,
+          193.60824742268042
+        ],
+        [
+          404.02061855670104,
+          193.60824742268042
+        ],
+        [
+          404.02061855670104,
+          263.7113402061855
+        ],
+        [
+          366.9072164948454,
+          263.7113402061855
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084450_262_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

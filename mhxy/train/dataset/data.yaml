@@ -1,0 +1,21 @@
+path: D:/projects/mhxy/train/dataset
+train: images/train
+val: images/val
+nc: 16
+names:
+- 传送点
+- 商人
+- 土地
+- 地图窗口
+- 地遁鬼
+- 对话窗口
+- 帮派主管
+- 帮派接引人
+- 接引守卫
+- 白无常
+- 白虎堂总管
+- 输入窗口
+- 金库入口
+- 飞行旗窗口
+- 驿站老板
+- 黄色机关人

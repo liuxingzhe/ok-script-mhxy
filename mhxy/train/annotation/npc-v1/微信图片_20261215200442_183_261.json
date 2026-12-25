@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "传送点",
+      "score": null,
+      "points": [
+        [
+          332.50000000000006,
+          134.56521739130434
+        ],
+        [
+          416.19565217391306,
+          134.56521739130434
+        ],
+        [
+          416.19565217391306,
+          242.17391304347825
+        ],
+        [
+          332.50000000000006,
+          242.17391304347825
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          0.0,
+          216.92307692307693
+        ],
+        [
+          23.205128205128226,
+          216.92307692307693
+        ],
+        [
+          23.205128205128226,
+          246.4102564102564
+        ],
+        [
+          0.0,
+          246.4102564102564
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200442_183_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

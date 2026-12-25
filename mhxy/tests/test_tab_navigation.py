@@ -34,11 +34,11 @@ def test_walk_clicks_once_and_confirms_twice():
     vision.read_position.return_value = ("长安城", 30, 50)
     vision.read_location.side_effect = [
         ("长安城", (385, 268)), ("长安城", None),
-        ("长安城", (385, 268)), ("长安城", (386, 268)),
+        ("长安城", (385, 268)), ("长安城", (386, 268)), ("长安城", (386, 268)),
     ]
     with patch("mhxy.core.tab_map.locate_tab", return_value=changan_panel()):
         assert Walker(capture, interaction).walk("长安城", 385, 268) == ("长安城", 386, 268)
-    interaction.click.assert_called_once_with(*changan_panel().project(385, 268))
+    interaction.click.assert_called_once_with(*changan_panel().project(385, 268), map_target=(385, 268))
     assert interaction.press_tab.call_count == 2
 
 
@@ -72,7 +72,15 @@ def test_map_only_label(scene):
     from mhxy.core.vision import Vision
 
     vision = Vision()
-    vision.texts = Mock(return_value=[scene])
+    from mhxy.core.world_map import WORLD
+    glyph = vision.map_font[WORLD.scene(scene)["id"]]
     frame = np.zeros((480, 640, 3), np.uint8)
+    assert vision.read_scene(frame) is None
+    x = 78 - glyph.shape[1]//2
+    frame[27:40, x:x+glyph.shape[1]] = glyph[:, :, None]*255
     assert vision.read_scene(frame) == scene
     assert vision.read_position(frame) is None
+    frame = np.roll(frame, -1, axis=0)
+    assert vision.read_scene(frame) == scene
+    frame[:, x:x+12] = 0
+    assert vision.read_scene(frame) is None

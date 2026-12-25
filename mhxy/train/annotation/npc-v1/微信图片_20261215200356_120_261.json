@@ -1,0 +1,102 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "黄色机关人",
+      "score": null,
+      "points": [
+        [
+          253.8709677419355,
+          166.88172043010755
+        ],
+        [
+          302.258064516129,
+          166.88172043010755
+        ],
+        [
+          302.258064516129,
+          249.67741935483872
+        ],
+        [
+          253.8709677419355,
+          249.67741935483872
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "白虎堂总管",
+      "score": null,
+      "points": [
+        [
+          330.21505376344084,
+          148.60215053763443
+        ],
+        [
+          385.0537634408602,
+          148.60215053763443
+        ],
+        [
+          385.0537634408602,
+          232.47311827956992
+        ],
+        [
+          330.21505376344084,
+          232.47311827956992
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          299.65116279069764,
+          353.3720930232558
+        ],
+        [
+          326.39534883720927,
+          353.3720930232558
+        ],
+        [
+          326.39534883720927,
+          390.5813953488372
+        ],
+        [
+          299.65116279069764,
+          390.5813953488372
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200356_120_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

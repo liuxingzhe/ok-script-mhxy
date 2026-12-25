@@ -1,0 +1,71 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "对话窗口",
+      "score": 0.869465172290802,
+      "points": [
+        [
+          14.4788818359375,
+          217.21096801757812
+        ],
+        [
+          613.962646484375,
+          217.21096801757812
+        ],
+        [
+          613.962646484375,
+          411.5856628417969
+        ],
+        [
+          14.4788818359375,
+          411.5856628417969
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "帮派主管",
+      "score": null,
+      "points": [
+        [
+          217.4226804123711,
+          0.0
+        ],
+        [
+          262.78350515463916,
+          0.0
+        ],
+        [
+          262.78350515463916,
+          59.58762886597936
+        ],
+        [
+          217.4226804123711,
+          59.58762886597936
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084727_93_735.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "商人",
+      "score": 0.7263630628585815,
+      "points": [
+        [
+          536.0260009765625,
+          254.55523681640625
+        ],
+        [
+          581.9488525390625,
+          254.55523681640625
+        ],
+        [
+          581.9488525390625,
+          349.16937255859375
+        ],
+        [
+          536.0260009765625,
+          349.16937255859375
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084425_238_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

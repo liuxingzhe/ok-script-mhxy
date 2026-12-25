@@ -1,0 +1,42 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "传送点",
+      "score": null,
+      "points": [
+        [
+          511.12149532710276,
+          77.85046728971963
+        ],
+        [
+          549.4392523364486,
+          77.85046728971963
+        ],
+        [
+          549.4392523364486,
+          145.14018691588785
+        ],
+        [
+          511.12149532710276,
+          145.14018691588785
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200244_21_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

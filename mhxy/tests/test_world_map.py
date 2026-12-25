@@ -5,6 +5,8 @@ from mhxy.core.world_map import WORLD
 def test_pending_exits_and_aliases():
     assert WORLD.scene("北俱")["id"] == "beiju"
     assert WORLD.scene("无名城")["id"] == "vault"
+    assert WORLD.scene("金库")["name"] == "无名城"
+    assert plan_route("帮派", "无名城")[0][1]["option_text"] == "金库"
     assert [edge["from"] for _, edge in plan_route("无名城", "长安城", carrying_ticket=True)] == [
         "vault.automaton", "guild.changan_exit"
     ]

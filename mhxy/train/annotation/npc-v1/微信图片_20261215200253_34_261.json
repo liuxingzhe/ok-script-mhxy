@@ -1,0 +1,72 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "土地",
+      "score": null,
+      "points": [
+        [
+          387.8947368421052,
+          172.10526315789477
+        ],
+        [
+          453.157894736842,
+          172.10526315789477
+        ],
+        [
+          453.157894736842,
+          264.7368421052632
+        ],
+        [
+          387.8947368421052,
+          264.7368421052632
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          0.0,
+          369.65116279069764
+        ],
+        [
+          20.581395348837198,
+          369.65116279069764
+        ],
+        [
+          20.581395348837198,
+          399.8837209302325
+        ],
+        [
+          0.0,
+          399.8837209302325
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200253_34_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

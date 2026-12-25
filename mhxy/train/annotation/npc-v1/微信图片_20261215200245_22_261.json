@@ -1,0 +1,72 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "传送点",
+      "score": null,
+      "points": [
+        [
+          0.8411214953271351,
+          254.95327102803736
+        ],
+        [
+          86.82242990654208,
+          254.95327102803736
+        ],
+        [
+          86.82242990654208,
+          334.85981308411215
+        ],
+        [
+          0.8411214953271351,
+          334.85981308411215
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "地图窗口",
+      "score": null,
+      "points": [
+        [
+          87.75700934579443,
+          58.22429906542057
+        ],
+        [
+          557.8504672897196,
+          58.22429906542057
+        ],
+        [
+          557.8504672897196,
+          416.6355140186916
+        ],
+        [
+          87.75700934579443,
+          416.6355140186916
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200245_22_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

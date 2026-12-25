@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "商人",
+      "score": 0.7378593683242798,
+      "points": [
+        [
+          475.57452392578125,
+          90.57157135009766
+        ],
+        [
+          529.5989379882812,
+          167.80972290039062
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    },
+    {
+      "label": "帮派接引人",
+      "score": 0.27650150656700134,
+      "points": [
+        [
+          36.82575988769531,
+          308.6690673828125
+        ],
+        [
+          100.59556579589844,
+          395.25732421875
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "微信图片_20261217084441_253_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

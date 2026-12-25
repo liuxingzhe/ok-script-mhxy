@@ -9,7 +9,7 @@ import numpy as np
 
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.hdmi import HdmiCapture
-from mhxy.mhxy_hdmi import run_receive
+from mhxy import main_background
 from mhxy.task.paoshang import Task
 from ok.feature.Box import Box
 
@@ -78,16 +78,23 @@ class TestHdmi(unittest.TestCase):
             self.input.click(10, 20)
         self.bot.hardware.mouse_click.assert_not_called()
 
+    def test_unknown_task_rejected_before_capture(self):
+        with patch.object(main_background, "RUN_TASK", "missing"), patch.object(main_background, "open_hdmi") as op:
+            with self.assertRaisesRegex(SystemExit, "paoshang"):
+                main_background.main()
+            op.assert_not_called()
+
     def test_executor_uses_hdmi_and_ch9329_overrides(self):
         self.set_frames(1, 2)
 
         def run(task):
+            self.assertFalse(task.receive_only)
             self.assertIs(task.npc_vision, self.bot.vision)
             task.next_frame()
             return task.click(10, 20)
 
-        with patch.object(Task, "run", run), patch.dict("mhxy.mhxy_hdmi.config", {"ocr": {}}):
-            self.assertTrue(run_receive(self.capture, self.input))
+        with patch.object(Task, "run", run), patch.dict("mhxy.main_background.config", {"ocr": {}}):
+            self.assertTrue(main_background.run_task(self.capture, self.input, Task))
         self.bot.hardware.mouse_click.assert_called_once_with(110, 220, button="left")
 
     def test_generic_yolo_class_needs_matching_name_location(self):
@@ -109,11 +116,11 @@ class TestHdmi(unittest.TestCase):
         merchant = dict(name="商人", confidence=.93, xyxy=(100, 100, 140, 160))
         task.npc_vision.detect.return_value = [merchant]
         for scene in ("长安城", "", "帮派主管"):
-            task.ocr = Mock(side_effect=lambda match, **roi: [scene] if match.search(scene) else [])
+            task.npc_vision.read_scene.return_value = scene
             self.assertIsNone(task._driver())
-        task.ocr = Mock(return_value=["帮派[215,108]"])
+        task.npc_vision.read_scene.return_value = "帮派"
         self.assertEqual(task._driver().center(), (120, 130))
-        task.ocr.assert_called_once()
+        task.npc_vision.read_scene.assert_called_with(self.frame)
         for hits in ([], [merchant, merchant], [merchant, {"name": "对话窗口"}]):
             task.npc_vision.detect.return_value = hits
             self.assertIsNone(task._driver())

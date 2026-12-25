@@ -8,6 +8,7 @@ from ok.task.task import BaseTask
 from mhxy.config.goods import REFERENCE_PRICES
 from mhxy.config.mhxy_config import ROOT
 from mhxy.core.tab_map import Walker
+from mhxy.core.npc import NpcInteraction
 from mhxy.core.world_map import WORLD
 from mhxy.core.navigator import plan_route
 
@@ -72,10 +73,9 @@ def stable(check):
     return confirm
 
 
-class Task(BaseTask):
+class Task(NpcInteraction, BaseTask):
     receive_only = True
     npc_vision = None
-    f9_used = False
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -83,6 +83,10 @@ class Task(BaseTask):
         self.description = "从长安帮派主管、帮派车夫或金库白虎堂总管附近开始领票。"
         self.add_first_run_alert("此任务卡使用本机游戏窗口。双机请先用 HDMI 预览，不要从这张卡操作被控机。")
         self.npc_vision = None  # 双机模式使用本地 YOLO。
+
+    def bind_hdmi(self, capture):
+        self.npc_vision = capture.bot.vision
+        self.receive_only = False
 
     def reset_to_start(self):
         """不盲目关窗或走位；起点由用户准备，再由画面验证。"""
@@ -96,8 +100,8 @@ class Task(BaseTask):
             return "长安城"
         if self._driver() is not None:
             return "帮派"
-        if self._scene("金库") and self._npc(WORLD.points["vault.manager"]["name"]) is not None:
-            return "金库"
+        if self._scene("vault") and self._npc(WORLD.points["vault.manager"]["name"]) is not None:
+            return WORLD.scene("vault")["name"]
         return None
 
     def _driver(self):
@@ -116,38 +120,12 @@ class Task(BaseTask):
         boxes = self.ocr(match=text, **roi)
         return boxes[0] if len(boxes) == 1 else None
 
-    def _npc(self, text, yolo_class=None):
-        """双机模式用唯一 YOLO 框定位；通用类别额外核对 NPC 名字。"""
-        vision = getattr(self, "npc_vision", None)
-        if vision is None:
-            return self._unique(text)
-        frame = self.frame
-        hits = vision.detect(frame)
-        if any(hit["name"] in {"地图窗口", "对话窗口", "输入窗口", "飞行旗窗口"} for hit in hits):
-            return None
-        matches = [hit for hit in hits if hit["name"] == (yolo_class or text)]
-        if len(matches) != 1:
-            return None
-        hit = matches[0]
-        x1, y1, x2, y2 = hit["xyxy"]
-        height, width = frame.shape[:2]
-        if not (0 <= x1 < x2 <= width and 0 <= y1 < y2 <= height):
-            return None
-        if yolo_class:
-            label = self._unique(text)
-            if label is None:
-                return None
-            _, ly = label.center()
-            if not (label.x < x2 and x1 < label.x + label.width
-                    and y1 - (y2 - y1) <= ly <= y2 + (y2 - y1)):
-                return None
-        return Box(x1, y1, x2 - x1, y2 - y1, name=hit["name"], confidence=hit["confidence"])
-
     def _scene(self, scene):
-        data = WORLD.scene(scene)
-        names = [data["name"], *data["aliases"], *data["ocr_aliases"]]
-        pattern = re.compile(r"^(?:" + "|".join(re.escape(name) for name in names) + r")(?:$|[\[(（【\s\d])")
-        return bool(self.ocr(x=10/640, y=25/480, to_x=150/640, to_y=43/480, match=pattern))
+        name = WORLD.scene(scene)["name"]
+        if self.npc_vision is not None:
+            return self.npc_vision.read_scene(self.frame) == name
+        pattern = re.compile(rf"^{re.escape(name)}(?:\[[0-9]{{1,3}}[,，][0-9]{{1,3}}\])?$")
+        return len(self.ocr(x=18/640, y=25/480, to_x=137/640, to_y=43/480, match=pattern)) == 1
 
     def _has_ticket(self):
         return bool(self.ocr(x=.75, y=.10, to_x=.999, to_y=.50,
@@ -167,16 +145,6 @@ class Task(BaseTask):
             text = re.compile(re.escape(text))
         return self._unique(text, x=.05, y=.45, to_x=.95, to_y=.94)
 
-    def _wait(self, condition, reason, timeout=8):
-        result = self.wait_until(condition, time_out=timeout, settle_time=0)
-        if not result:
-            raise RuntimeError(reason)
-        return result
-
-    def _click_once(self, box, label):
-        if not self.click_box(box, after_sleep=0):
-            raise RuntimeError(f"{label}未执行，停止以免重复提交")
-
     def run(self):
         if not self.receive_only:
             return self.run_paoshang()
@@ -191,33 +159,23 @@ class Task(BaseTask):
         return self._receive_ticket()
 
     def _go_to_vault(self, current):
-        for target, edge in plan_route(current, "金库"):
-            if edge["from"] == "changan.guild_manager":
-                self._enter_guild(edge["option_text"])
-            elif edge["from"] == "guild.driver":
-                self._enter_vault(edge["option_text"])
-            else:
+        for target, edge in plan_route(current, "vault"):
+            pid = edge["from"]
+            if pid not in ("changan.guild_manager", "guild.driver"):
                 raise RuntimeError(f"未支持的领票路段：{current} → {target}")
+            option = edge["option_text"]
+            reason = "未确认金库选项" if pid == "guild.driver" else "未确认回帮派选项"
+            if self.npc_vision is not None:
+                box = self._open_npc(pid, lambda: self._dialog(option), reason)
+            else:
+                name = WORLD.points[pid]["name"]
+                npc = self._wait(self._driver, "未唯一识别帮派车夫") if pid == "guild.driver" else self._npc(name)
+                if npc is None:
+                    raise RuntimeError(f"{name}识别不唯一")
+                self._click_once(npc, name)
+                box = self._wait(lambda: self._dialog(option), reason)
+            self._click_once(box, option)
             self._wait(lambda: self._scene(target), f"未确认进入{target}")
-
-
-    def _enter_guild(self, option):
-        if self.npc_vision is not None:
-            manager = self._target("changan.guild_manager")
-        else:
-            manager = self._npc(WORLD.points["changan.guild_manager"]["name"])
-        if manager is None:
-            raise RuntimeError("帮派主管识别不唯一")
-        self._click_once(manager, "帮派主管")
-        self._click_once(self._wait(lambda: self._dialog(option), "未确认回帮派选项"), option)
-
-    def _enter_vault(self, option):
-        if self.npc_vision is not None:
-            driver = self._target("guild.driver")
-        else:
-            driver = self._wait(self._driver, "未唯一识别帮派车夫")
-        self._click_once(driver, "帮派车夫")
-        self._click_once(self._wait(lambda: self._dialog(option), "未确认金库选项"), option)
 
     def _merchant_menu(self):
         # 两种身份都有领票选项，必须同时核对商人身份。
@@ -243,7 +201,7 @@ class Task(BaseTask):
                 menu = self._merchant_menu()
                 if menu is not None:
                     return menu[1] if menu[0] is None else None
-                if not reopened and self._scene("金库") and not self._dialog("给我些任务"):
+                if not reopened and self._scene("vault") and not self._dialog("给我些任务"):
                     manager = self._npc(WORLD.points["vault.manager"]["name"])
                     if manager is not None:
                         reopened = True
@@ -285,44 +243,9 @@ class Task(BaseTask):
         self._talk_transfer("changan.station")
         return prices
 
-    def _walk_to(self, pid):
-        x, y = WORLD.position(pid)
-        # 在 NPC 旁边停下，减少角色遮挡。
-        self.walker.walk("长安城", x, y - 5)
-        self.next_frame()
-
-    def _target(self, pid):
-        scene = pid.split(".")[0]
-        point = WORLD.points[pid]
-        previous = None
-        misses = 0
-
-        def detect():
-            nonlocal previous, misses
-            if not self._scene(scene):
-                previous = None
-                return None
-            box = self._npc(point["yolo_class"])
-            if box is None:
-                previous = None
-                misses += 1
-                if misses == 3 and not self.f9_used and point["type"] == "npc":
-                    self.f9_used = True
-                    self.executor.interaction.press_f9()
-                return None
-            x, y = box.center()
-            last = previous
-            previous = (x, y)
-            if last and max(abs(last[0]-x), abs(last[1]-y)) <= 4:
-                return box
-            return None
-
-        return self._wait(detect, f"未稳定识别 {point['name']}", timeout=16)
-
     def _talk_transfer(self, pid):
         scene = pid.split(".")[0]
         edge, = [link for link in WORLD.outgoing(scene, True) if link["from"] == pid]
-        self._click_once(self._target(pid), WORLD.points[pid]["name"])
 
         def option():
             boxes = self.ocr()
@@ -333,7 +256,7 @@ class Task(BaseTask):
                     return None
             return text_at(boxes, "^" + re.escape(edge["option_text"]) + "$", (62, 270, 310, 390))
 
-        self._click_once(self._wait(option, "未确认传送目的地及选项"), edge["option_text"])
+        self._click_once(self._open_npc(pid, option, "未确认传送目的地及选项"), edge["option_text"])
         self._wait(stable(lambda: self._scene(edge["to_map"])), "未确认传送到达", timeout=20)
 
     def _return_to_changan(self):
@@ -362,14 +285,13 @@ class Task(BaseTask):
     def _shop(self, pid):
         self._walk_to(pid)
         name = WORLD.points[pid]["name"]
-        self._click_once(self._target(pid), name)
 
         def trade():
             boxes = self.ocr()
             if text_at(boxes, f"^{name}$", (80, 200, 215, 231)):
                 return text_at(boxes, "^我要交易$", (60, 265, 214, 300))
 
-        self._click_once(self._wait(trade, f"未确认{name}对话"), "我要交易")
+        self._click_once(self._open_npc(pid, trade, f"未确认{name}对话"), "我要交易")
         stock = self._wait(stable(self._stock), "商品列表不稳定")
         prices = {}
         for item, slot in stock.items():

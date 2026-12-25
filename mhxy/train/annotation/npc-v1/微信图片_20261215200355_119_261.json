@@ -1,0 +1,102 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "白虎堂总管",
+      "score": null,
+      "points": [
+        [
+          260.3225806451613,
+          190.53763440860217
+        ],
+        [
+          303.3333333333333,
+          190.53763440860217
+        ],
+        [
+          303.3333333333333,
+          263.6559139784946
+        ],
+        [
+          260.3225806451613,
+          263.6559139784946
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "黄色机关人",
+      "score": null,
+      "points": [
+        [
+          181.82795698924735,
+          204.51612903225808
+        ],
+        [
+          220.53763440860217,
+          204.51612903225808
+        ],
+        [
+          220.53763440860217,
+          290.5376344086021
+        ],
+        [
+          181.82795698924735,
+          290.5376344086021
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          265.9302325581395,
+          277.7906976744186
+        ],
+        [
+          290.3488372093023,
+          277.7906976744186
+        ],
+        [
+          290.3488372093023,
+          306.86046511627904
+        ],
+        [
+          265.9302325581395,
+          306.86046511627904
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200355_119_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

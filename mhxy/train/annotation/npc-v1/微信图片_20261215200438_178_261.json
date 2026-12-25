@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "接引守卫",
+      "score": null,
+      "points": [
+        [
+          119.45652173913047,
+          133.47826086956525
+        ],
+        [
+          237.93478260869566,
+          133.47826086956525
+        ],
+        [
+          237.93478260869566,
+          231.30434782608697
+        ],
+        [
+          119.45652173913047,
+          231.30434782608697
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          0.0,
+          307.94871794871796
+        ],
+        [
+          15.51282051282054,
+          307.94871794871796
+        ],
+        [
+          15.51282051282054,
+          329.7435897435898
+        ],
+        [
+          0.0,
+          329.7435897435898
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200438_178_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

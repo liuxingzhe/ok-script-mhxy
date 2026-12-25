@@ -9,7 +9,7 @@ class CH9329Interaction(BaseInteraction):
         self.enabled = enabled
         self.last_click_frame = None
 
-    def click(self, x=-1, y=-1, *, key="left", **_):
+    def click(self, x=-1, y=-1, *, key="left", map_target=None, **_):
         if not self.enabled or self.capture.exit_event.is_set():
             raise RuntimeError("CH9329 输入未启用或已停止")
         origin, frame_id = self.capture.origin, self.capture.frame_id
@@ -29,7 +29,8 @@ class CH9329Interaction(BaseInteraction):
         self.last_click_frame = self.capture.frame_id
         bot.hardware.reference = reference
         bot.hardware.origin = origin
-        if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key) is None:
+        options = {"map_target": map_target} if map_target is not None else {}
+        if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
             raise RuntimeError("CH9329 未确认点击，停止且不重复提交")
 
     def press_tab(self, expected_panel=None):

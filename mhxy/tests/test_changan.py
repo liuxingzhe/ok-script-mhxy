@@ -56,6 +56,7 @@ def test_station_destination(prompt, allowed):
         return result
 
     task._wait.side_effect = wait
+    task._open_npc.side_effect = lambda *args: Task._open_npc(task, *args)
     if allowed:
         Task._talk_transfer(task, "changan.station")
         assert task._click_once.call_count == 2

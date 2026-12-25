@@ -38,6 +38,13 @@ class TestReceiveFlow(unittest.TestCase):
         task.log_info = Mock()
         return task
 
+    def test_scene_rejects_aliases_and_partial_labels(self):
+        for text, scene in [("大唐国", "guojing"), ("女魅墓[10,5]", "nvba"),
+                            ("水洲", "chishui"), ("金库", "vault"), ("北俱", "beiju")]:
+            task = self.make_task([(text,)])
+            task.next_frame()
+            self.assertFalse(task._scene(scene))
+
     def test_receive(self):
         task = self.make_task([
             ("长安城[385,268]", "帮派主管"), ("我要回自己帮派",),
@@ -49,7 +56,7 @@ class TestReceiveFlow(unittest.TestCase):
                          ["帮派主管", "我要回自己帮派", "帮派车夫", "金库", "白虎堂总管", "给我些任务"])
 
     def test_start_in_guild_or_vault(self):
-        vault = [("金库", "白虎堂总管"), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"), ("白虎任务",)]
+        vault = [("无名城", "白虎堂总管"), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"), ("白虎任务",)]
         guild = [("帮派", "车夫"), ("帮派", "车夫"), ("金库",)]
         for prefix, actions in [(guild, ["车夫", "金库"]), ([], [])]:
             with self.subTest(actions=actions):
@@ -59,7 +66,7 @@ class TestReceiveFlow(unittest.TestCase):
                                  actions + ["白虎堂总管", "给我些任务"])
 
     def test_apply_before_receive(self):
-        manager = ("金库", "白虎堂总管")
+        manager = ("无名城", "白虎堂总管")
         pending = ("给我些任务", "申请成为商人")
         approved = ("给我些任务", "我暂时不想做商人了")
         for reopen in ([], [manager]):
@@ -71,7 +78,7 @@ class TestReceiveFlow(unittest.TestCase):
                                  ["白虎堂总管"] * len(reopen) + ["给我些任务"])
 
     def test_unconfirmed_application_stops(self):
-        manager = ("金库", "白虎堂总管")
+        manager = ("无名城", "白虎堂总管")
         task = self.make_task([manager, manager, ("给我些任务", "申请成为商人")])
         with self.assertRaisesRegex(RuntimeError, "未确认成为商人"):
             task.run()
@@ -92,7 +99,7 @@ class TestReceiveFlow(unittest.TestCase):
     def test_unknown_receipt_does_not_reclick(self):
         task = self.make_task([
             ("长安城", "帮派主管"), ("我要回自己帮派",), ("帮派",), ("帮派", "车夫"),
-            ("金库",), ("金库",), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"),
+            ("金库",), ("无名城",), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"),
         ])
         with self.assertRaisesRegex(RuntimeError, "领票结果未确认"):
             task.run()

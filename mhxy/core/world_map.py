@@ -17,7 +17,7 @@ class WorldMap:
             if key in self.maps:
                 raise ValueError(f"重复地图 {key}")
             self.maps[key] = scene
-            for name in (key, scene["name"], *scene["aliases"], *scene["ocr_aliases"]):
+            for name in (key, scene["name"], *scene["aliases"]):
                 if self.names.setdefault(name, key) != key:
                     raise ValueError(f"地图别名冲突 {name}")
             for point in scene["points"]:

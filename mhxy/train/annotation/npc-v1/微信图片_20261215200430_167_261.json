@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "白无常",
+      "score": null,
+      "points": [
+        [
+          337.9347826086957,
+          145.43478260869566
+        ],
+        [
+          386.84782608695656,
+          145.43478260869566
+        ],
+        [
+          386.84782608695656,
+          247.60869565217394
+        ],
+        [
+          337.9347826086957,
+          247.60869565217394
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          0.0,
+          314.35897435897436
+        ],
+        [
+          23.205128205128226,
+          314.35897435897436
+        ],
+        [
+          23.205128205128226,
+          343.84615384615387
+        ],
+        [
+          0.0,
+          343.84615384615387
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200430_167_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

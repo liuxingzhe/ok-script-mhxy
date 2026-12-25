@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "商人",
+      "score": null,
+      "points": [
+        [
+          237.3684210526316,
+          120.5263157894737
+        ],
+        [
+          283.6842105263157,
+          120.5263157894737
+        ],
+        [
+          283.6842105263157,
+          214.2105263157895
+        ],
+        [
+          237.3684210526316,
+          214.2105263157895
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          15.93023255813953,
+          211.51162790697677
+        ],
+        [
+          48.48837209302325,
+          211.51162790697677
+        ],
+        [
+          48.48837209302325,
+          247.55813953488374
+        ],
+        [
+          15.93023255813953,
+          247.55813953488374
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200326_81_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "传送点",
+      "score": 0.7865314483642578,
+      "points": [
+        [
+          499.6328125,
+          321.08831787109375
+        ],
+        [
+          582.295166015625,
+          382.06201171875
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    },
+    {
+      "label": "商人",
+      "score": 0.5748213529586792,
+      "points": [
+        [
+          211.99285888671875,
+          145.10174560546875
+        ],
+        [
+          249.7576904296875,
+          220.98065185546875
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "微信图片_20261217084737_104_735.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

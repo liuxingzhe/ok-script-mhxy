@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "金库入口",
+      "score": null,
+      "points": [
+        [
+          351.72043010752685,
+          66.88172043010753
+        ],
+        [
+          419.4623655913978,
+          66.88172043010753
+        ],
+        [
+          419.4623655913978,
+          205.59139784946237
+        ],
+        [
+          351.72043010752685,
+          205.59139784946237
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200351_114_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

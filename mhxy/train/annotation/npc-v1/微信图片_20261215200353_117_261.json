@@ -1,0 +1,102 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "白虎堂总管",
+      "score": null,
+      "points": [
+        [
+          108.70967741935486,
+          120.64516129032259
+        ],
+        [
+          151.7204301075269,
+          120.64516129032259
+        ],
+        [
+          151.7204301075269,
+          201.29032258064518
+        ],
+        [
+          108.70967741935486,
+          201.29032258064518
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "黄色机关人",
+      "score": null,
+      "points": [
+        [
+          23.763440860215084,
+          134.62365591397852
+        ],
+        [
+          73.22580645161293,
+          134.62365591397852
+        ],
+        [
+          73.22580645161293,
+          222.7956989247312
+        ],
+        [
+          23.763440860215084,
+          222.7956989247312
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          241.51162790697677,
+          399.8837209302325
+        ],
+        [
+          270.5813953488372,
+          399.8837209302325
+        ],
+        [
+          270.5813953488372,
+          431.27906976744185
+        ],
+        [
+          241.51162790697677,
+          431.27906976744185
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200353_117_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

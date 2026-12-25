@@ -80,6 +80,9 @@ class Walker:
         if not position or position[0] != scene:
             raise RuntimeError("请从已关闭地图的长安城画面开始")
         if self.arrived(position, scene, x, y, tolerance):
+            frame = self.frame()
+            if self.vision.read_position(frame) != position:
+                raise RuntimeError("角色位置尚未稳定")
             return position
         if any(hit["name"].endswith("窗口") for hit in self.vision.detect(frame)):
             raise RuntimeError("存在遮挡窗口，停止导航")
@@ -88,24 +91,21 @@ class Walker:
         point = panel.project(x, y)
         if locate_tab(self.frame()) != panel:
             raise RuntimeError("地图发生变化")
-        self.interaction.click(*point)
+        self.interaction.click(*point, map_target=(x, y))
         # 客户端可能自动关闭地图。仅在连续确认仍打开时切换一次。
         if locate_tab(self.frame()) == panel and locate_tab(self.frame()) == panel:
             self.interaction.press_tab(expected_panel=panel)
-        consecutive = 0
+        previous = None
 
         def reached(frame):
-            nonlocal consecutive
+            nonlocal previous
             location = self.vision.read_location(frame)
             if location and location[0] != scene:
                 raise RuntimeError(f"意外进入 {location[0]}")
             position = (scene, *location[1]) if location and location[1] is not None else None
-            if self.arrived(position, scene, x, y, tolerance):
-                consecutive += 1
-                if consecutive >= 2:
-                    return position
-            else:
-                consecutive = 0
+            if position == previous and self.arrived(position, scene, x, y, tolerance):
+                return position
+            previous = position
             return None
 
         return self.wait(reached, 90, f"未确认到达 {scene} {(x, y)}")

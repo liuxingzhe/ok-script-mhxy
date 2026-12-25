@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "帮派接引人",
+      "score": null,
+      "points": [
+        [
+          377.36842105263156,
+          171.0526315789474
+        ],
+        [
+          448.9473684210526,
+          171.0526315789474
+        ],
+        [
+          448.9473684210526,
+          253.1578947368421
+        ],
+        [
+          377.36842105263156,
+          253.1578947368421
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200338_97_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

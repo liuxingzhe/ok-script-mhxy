@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "商人",
+      "score": 0.8755704164505005,
+      "points": [
+        [
+          401.1087341308594,
+          166.08639526367188
+        ],
+        [
+          440.2289123535156,
+          246.83001708984375
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    },
+    {
+      "label": "金库入口",
+      "score": 0.2639347016811371,
+      "points": [
+        [
+          595.3482055664062,
+          78.29840087890625
+        ],
+        [
+          640.0,
+          186.99887084960938
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "微信图片_20261217084736_103_735.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

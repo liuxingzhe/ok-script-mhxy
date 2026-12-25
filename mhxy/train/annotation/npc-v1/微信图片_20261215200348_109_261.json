@@ -1,0 +1,102 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "商人",
+      "score": null,
+      "points": [
+        [
+          103.68421052631578,
+          165.78947368421055
+        ],
+        [
+          139.4736842105263,
+          165.78947368421055
+        ],
+        [
+          139.4736842105263,
+          240.5263157894737
+        ],
+        [
+          103.68421052631578,
+          240.5263157894737
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "传送点",
+      "score": null,
+      "points": [
+        [
+          387.89473684210526,
+          336.3157894736842
+        ],
+        [
+          498.4210526315789,
+          336.3157894736842
+        ],
+        [
+          498.4210526315789,
+          400.5263157894737
+        ],
+        [
+          387.89473684210526,
+          400.5263157894737
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          238.0232558139535,
+          244.06976744186048
+        ],
+        [
+          261.27906976744185,
+          244.06976744186048
+        ],
+        [
+          261.27906976744185,
+          275.4651162790698
+        ],
+        [
+          238.0232558139535,
+          275.4651162790698
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200348_109_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

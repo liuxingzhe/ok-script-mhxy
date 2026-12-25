@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "帮派主管",
+      "score": null,
+      "points": [
+        [
+          258.4210526315789,
+          106.84210526315792
+        ],
+        [
+          302.6315789473684,
+          106.84210526315792
+        ],
+        [
+          302.6315789473684,
+          192.10526315789477
+        ],
+        [
+          258.4210526315789,
+          192.10526315789477
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          274.06976744186045,
+          199.88372093023258
+        ],
+        [
+          301.97674418604646,
+          199.88372093023258
+        ],
+        [
+          301.97674418604646,
+          224.30232558139537
+        ],
+        [
+          274.06976744186045,
+          224.30232558139537
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200346_107_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

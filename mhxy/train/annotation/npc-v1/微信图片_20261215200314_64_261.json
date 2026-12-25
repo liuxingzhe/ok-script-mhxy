@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "驿站老板",
+      "score": null,
+      "points": [
+        [
+          257.36842105263156,
+          133.15789473684214
+        ],
+        [
+          303.6842105263157,
+          133.15789473684214
+        ],
+        [
+          303.6842105263157,
+          231.0526315789474
+        ],
+        [
+          257.36842105263156,
+          231.0526315789474
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          34.53488372093022,
+          244.06976744186048
+        ],
+        [
+          60.11627906976744,
+          244.06976744186048
+        ],
+        [
+          60.11627906976744,
+          270.8139534883721
+        ],
+        [
+          34.53488372093022,
+          270.8139534883721
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200314_64_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

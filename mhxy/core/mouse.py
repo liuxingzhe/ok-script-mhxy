@@ -7,6 +7,7 @@ import serial
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
 from mhxy.core.vision import locations, template
 from mhxy.core.tab_map import locate_tab
+from mhxy.core.hover import read_hover
 
 
 def cursor_tip(frame):
@@ -27,6 +28,7 @@ class Mouse:
         self.port = None
         self.origin = None
         self.reference = None
+        self.last_target = None
 
     def close(self):
         if self.port:
@@ -76,13 +78,14 @@ class Mouse:
             last = tip
         raise RuntimeError("无法确认光标新位置")
 
-    def move_verified(self, x, y):
+    def move_verified(self, x, y, *, tolerance=2):
         """只移动光标并复核位置，返回实际落点和游戏画面。"""
         if self.origin is None:
             raise RuntimeError("尚未定位窗口")
         left, top = self.origin
         if not (left <= x < left + WINDOW[0] and top <= y < top + WINDOW[1]):
             raise ValueError("目标在游戏窗口外")
+        self.last_target = (self.origin, (x-left, y-top), monotonic())
         sample = self.camera.capture_hdmi()
         if sample is None:
             raise RuntimeError("没有定位帧")
@@ -98,12 +101,12 @@ class Mouse:
         for _ in range(4):
             if self.exit_event.is_set():
                 raise RuntimeError("已停止")
-            if max(abs(x-tip[0]), abs(y-tip[1])) > 2:
+            if max(abs(x-tip[0]), abs(y-tip[1])) > tolerance:
                 self._move(command_x, command_y)
                 tip, frame = self._settled(tip)
             dx, dy = x-tip[0], y-tip[1]
             self.errors.append((dx, dy))
-            if max(abs(dx), abs(dy)) <= 2:
+            if max(abs(dx), abs(dy)) <= tolerance:
                 break
             command_x += dx
             command_y += dy
@@ -114,10 +117,59 @@ class Mouse:
             raise RuntimeError("光标移动后窗口已变化")
         return tip, windows[0]["frame"]
 
-    def mouse_click(self, x, y, button="left"):
+    def _hover_frame(self, tip, panel):
+        sample = self.camera.capture_hdmi()
+        if sample is None or self.exit_event.is_set() or cursor_tip(sample[0]) != tip:
+            raise RuntimeError("地图悬停时光标变化")
+        windows = self.vision.extract_windows(sample[0], rescan=True)
+        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
+            raise RuntimeError("地图悬停时窗口变化")
+        frame = windows[0]["frame"]
+        if locate_tab(frame) != panel or self.vision.blocked(frame):
+            raise RuntimeError("地图已变化或被遮挡")
+        return frame
+
+    def _aim_map(self, panel, target):
+        left, top = self.origin
+        start = u, v = panel.project(*target)
+        for _ in range(4):
+            tip, frame = self.move_verified(left+u, top+v, tolerance=1)
+            if locate_tab(frame) != panel:
+                raise RuntimeError("移动后地图已变化")
+            local = tip[0]-left, tip[1]-top
+            previous = None
+            for _ in range(5):
+                frame = self._hover_frame(tip, panel)
+                actual = read_hover(frame, local)
+                if actual is not None and actual == previous:
+                    break
+                previous = actual
+            else:
+                raise RuntimeError("未连续确认地图悬停坐标，取消点击")
+            dx, dy = target[0]-actual[0], target[1]-actual[1]
+            if max(abs(dx), abs(dy)) <= 1:
+                return tip, frame, actual
+            # 仅用投影差值修正当前光标，避免重复投影到原来的错误位置。
+            ax, ay = panel.project(*actual)
+            u, v = local[0]+start[0]-ax, local[1]+start[1]-ay
+            l, t, r, b = panel.bounds
+            if not (l <= u < r and t <= v < b) or max(abs(u-start[0]), abs(v-start[1])) > 8:
+                raise RuntimeError("地图坐标修正越界，取消点击")
+        raise RuntimeError("地图悬停坐标修正三次仍超差")
+
+    def mouse_click(self, x, y, button="left", *, map_target=None):
         if button != "left" or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
-        tip, window = self.move_verified(x, y)
+        panel = locate_tab(self.reference)
+        if map_target is not None:
+            if panel is None or panel.project(*map_target) != (x-self.origin[0], y-self.origin[1]):
+                raise RuntimeError("未确认目标地图和投影位置")
+            tip, window, actual = self._aim_map(panel, map_target)
+            x, y = tip
+        else:
+            if panel is not None:
+                raise RuntimeError("地图点击缺少悬停校验目标")
+            tip, window = self.move_verified(x, y)
         if self.vision.blocked(window) or self.exit_event.is_set():
             raise RuntimeError("点击前画面异常或任务已停止")
         final = self.camera.capture_hdmi()
@@ -134,11 +186,12 @@ class Mouse:
             raise RuntimeError("目标过于靠近边界")
         patch = windows[0]["frame"][region]
         reference = self.reference[region]
-        panel = locate_tab(self.reference)
         if panel is not None:
             # 地图悬停坐标提示会覆盖目标上方；复核地图锚点及提示框下方的像素。
             if locate_tab(windows[0]["frame"]) != panel:
                 raise RuntimeError("点击前地图已变化")
+            if read_hover(windows[0]["frame"], (u, v)) != actual or self.vision.blocked(windows[0]["frame"]):
+                raise RuntimeError("点击前悬停坐标变化或地图被遮挡")
             patch = patch[-10:]
             reference = reference[-10:]
         if cv2.absdiff(patch, reference).mean() > 30 or self.exit_event.is_set():

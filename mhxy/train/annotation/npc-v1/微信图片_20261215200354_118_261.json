@@ -1,0 +1,102 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "白虎堂总管",
+      "score": null,
+      "points": [
+        [
+          220.53763440860217,
+          150.75268817204304
+        ],
+        [
+          262.4731182795699,
+          150.75268817204304
+        ],
+        [
+          262.4731182795699,
+          233.5483870967742
+        ],
+        [
+          220.53763440860217,
+          233.5483870967742
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "黄色机关人",
+      "score": null,
+      "points": [
+        [
+          137.74193548387098,
+          166.88172043010755
+        ],
+        [
+          173.22580645161293,
+          166.88172043010755
+        ],
+        [
+          173.22580645161293,
+          248.60215053763443
+        ],
+        [
+          137.74193548387098,
+          248.60215053763443
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          161.27906976744185,
+          239.4186046511628
+        ],
+        [
+          192.67441860465115,
+          239.4186046511628
+        ],
+        [
+          192.67441860465115,
+          269.65116279069764
+        ],
+        [
+          161.27906976744185,
+          269.65116279069764
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200354_118_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

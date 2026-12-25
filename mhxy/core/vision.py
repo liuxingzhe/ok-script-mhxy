@@ -1,4 +1,5 @@
 import re
+from threading import Lock
 from functools import cached_property, lru_cache
 
 import cv2
@@ -35,16 +36,21 @@ def locations(frame, name, threshold=.94):
 
 
 class Vision:
+    def __init__(self):
+        self._predict_lock = Lock()
+
     @cached_property
     def model(self):
         from ultralytics import YOLO
         return YOLO(str(ASSETS / "models" / "best.pt"))
 
     def warmup_yolo(self):
-        self.model.predict(np.zeros((480, 640, 3), np.uint8), verbose=False)
+        with self._predict_lock:
+            self.model.predict(np.zeros((480, 640, 3), np.uint8), verbose=False)
 
     def detect(self, frame):
-        result = self.model.predict(frame, conf=.5, verbose=False)[0]
+        with self._predict_lock:
+            result = self.model.predict(frame, conf=.5, verbose=False)[0]
         return [dict(name=result.names[int(label)], confidence=float(score),
                      xyxy=tuple(round(v) for v in coords))
                 for *coords, score, label in result.boxes.data.tolist()]
@@ -144,27 +150,41 @@ class Vision:
             return []
         return [s for s, score in zip(result.txts, result.scores) if score >= .8]
 
+    @cached_property
+    def map_font(self):
+        with np.load(ASSETS / "map_font.npz") as font:
+            return dict(font)
+
     def read_location(self, frame):
-        """读取左上角地名；只有完整数字对才返回坐标。"""
-        values = set()
-        texts = self.texts(frame[23:46, 10:150])
-        if not texts:
-            label = cv2.resize(frame[25:43, 18:137], None, fx=3, fy=3)
-            result = self.reader(label, use_det=False, use_cls=False)
-            if result.txts and result.scores[0] >= .8:
-                texts = result.txts
-        for text in texts:
-            match = re.fullmatch(r"([一-龥]+)(?:[\[（(【](\d{1,3})[,，](\d{1,3})[\]）)】])?",
-                                 "".join(text.split()))
-            if not match:
-                continue
-            name, x, y = match.groups()
-            if name in WORLD.names:
-                name = WORLD.scene(name)["name"]
-            elif x is None:
-                continue
-            values.add((name, (int(x), int(y)) if x is not None else None))
-        return values.pop() if len(values) == 1 else None
+        """640×480 地名栏。字形决定地图，OCR 只读取方括号中的坐标。"""
+        if frame.shape[:2] != WINDOW[::-1]:
+            return None
+        line = (frame[26:41, 16:138].min(axis=2) > 155).astype(np.uint8)
+        matches = []
+        for key, glyph in self.map_font.items():
+            score = cv2.matchTemplate(line, glyph, cv2.TM_CCORR_NORMED).max(axis=0)
+            for x in np.flatnonzero(score >= .98):
+                matches.append((key, int(x), glyph.shape[1]))
+        if len(matches) != 1:
+            return None
+        key, x, width = matches[0]
+        name = WORLD.maps[key]["name"]
+        if line[:, :x].any():
+            return None
+        if x == 62-width//2 and not line[:, x+width:].any():
+            return name, None
+        label = cv2.resize(frame[25:43, 18:137], None, fx=3, fy=3)
+        result = self.reader(label, use_det=False, use_cls=False)
+        if not result.txts or len(result.txts) != 1 or result.scores[0] < .95:
+            return None
+        pair = re.fullmatch(r"[一-龥]+\[([0-9]{1,3})[,，]([0-9]{1,3})\]", result.txts[0])
+        if not pair:
+            return None
+        a, b = pair.groups()
+        # 中文字宽 12，数字宽 6。坐标每多一位，居中的地名左移 3 像素。
+        if x != 55-width//2-3*(len(a)+len(b)):
+            return None
+        return name, (int(a), int(b))
 
     def read_scene(self, frame):
         location = self.read_location(frame)

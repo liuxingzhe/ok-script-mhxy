@@ -2,9 +2,9 @@
 import sys
 
 if __package__ in (None, ""):
-    from start_gui import prepare_project
+    from main_gui import prepare_project
 else:
-    from .start_gui import prepare_project
+    from .main_gui import prepare_project
 
 
 if __name__ == "__main__":

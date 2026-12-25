@@ -1,0 +1,71 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "黄色机关人",
+      "score": 0.9589813947677612,
+      "points": [
+        [
+          179.43136596679688,
+          184.91339111328125
+        ],
+        [
+          220.56015014648438,
+          184.91339111328125
+        ],
+        [
+          220.56015014648438,
+          270.6811828613281
+        ],
+        [
+          179.43136596679688,
+          270.6811828613281
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "白虎堂总管",
+      "score": null,
+      "points": [
+        [
+          278.2474226804124,
+          178.1443298969072
+        ],
+        [
+          299.89690721649487,
+          178.1443298969072
+        ],
+        [
+          299.89690721649487,
+          244.1237113402062
+        ],
+        [
+          278.2474226804124,
+          244.1237113402062
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261217084401_218_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

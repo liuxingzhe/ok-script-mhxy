@@ -1,0 +1,60 @@
+"""改好下方参数，直接运行。跑商会发送真实键鼠输入。"""
+import os
+from threading import Event
+
+RUN_TASK = "paoshang"  # 任务名，见 config/mhxy_config.py 的 TASKS
+RUN_PORT = "COM3"  # 家里 COM4
+RUN_CAMERA = 0
+
+if __name__ == "__main__":
+    if __package__:
+        from .main_gui import prepare_project
+    else:
+        from main_gui import prepare_project
+    prepare_project()
+    os.environ["MHXY_PORT"] = RUN_PORT
+    os.environ["MHXY_CAMERA"] = str(RUN_CAMERA)
+
+from importlib import import_module
+from types import SimpleNamespace
+from ok.task.TaskExecutor import TaskExecutor
+from ok.util.GlobalConfig import GlobalConfig
+
+from mhxy.config.mhxy_config import TASKS, config
+from mhxy.core.ch9329 import CH9329Interaction
+from mhxy.core.hdmi import open_hdmi
+
+
+def run_task(capture, interaction, task_type):
+    device = SimpleNamespace(capture_method=None, interaction=None, hwnd_window=None)
+    executor = TaskExecutor(device, exit_event=capture.exit_event, global_config=GlobalConfig(None),
+                            config={"ocr": config["ocr"]})
+    try:
+        task = task_type(executor, None)
+        if hasattr(task, "bind_hdmi"):
+            task.bind_hdmi(capture)
+        future = executor.submit(task.run, name=task.name, capture=capture, interaction=interaction).future
+        return future.result()
+    finally:
+        executor.stop()
+        if executor.thread is not None:
+            executor.wait_until_done()
+
+
+def main():
+    if RUN_TASK not in TASKS:
+        raise SystemExit(f"未知任务 {RUN_TASK!r}，可选任务：{', '.join(TASKS)}")
+    task_type = import_module(f"mhxy.task.{RUN_TASK}").Task
+    from mhxy.ui.live import monitor
+
+    capture = open_hdmi(Event())
+    try:
+        monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    except KeyboardInterrupt:
+        raise SystemExit("已停止") from None
+    finally:
+        capture.bot.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "地图窗口",
+      "score": null,
+      "points": [
+        [
+          88.94736842105263,
+          45.789473684210556
+        ],
+        [
+          556.3157894736842,
+          45.789473684210556
+        ],
+        [
+          556.3157894736842,
+          415.2631578947368
+        ],
+        [
+          88.94736842105263,
+          415.2631578947368
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200258_41_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

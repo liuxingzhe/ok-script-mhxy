@@ -1,0 +1,102 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "传送点",
+      "score": null,
+      "points": [
+        [
+          147.89473684210526,
+          223.15789473684208
+        ],
+        [
+          261.578947368421,
+          223.15789473684208
+        ],
+        [
+          261.578947368421,
+          281.05263157894734
+        ],
+        [
+          147.89473684210526,
+          281.05263157894734
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "金库入口",
+      "score": null,
+      "points": [
+        [
+          510.52631578947376,
+          296.3157894736843
+        ],
+        [
+          583.6842105263158,
+          296.3157894736843
+        ],
+        [
+          583.6842105263158,
+          428.9473684210526
+        ],
+        [
+          510.52631578947376,
+          428.9473684210526
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "光标",
+      "score": null,
+      "points": [
+        [
+          291.51162790697674,
+          313.83720930232556
+        ],
+        [
+          313.6046511627907,
+          313.83720930232556
+        ],
+        [
+          313.6046511627907,
+          341.74418604651163
+        ],
+        [
+          291.51162790697674,
+          341.74418604651163
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "微信图片_20261215200350_112_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}
