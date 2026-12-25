@@ -18,8 +18,8 @@ def template(name):
     return image
 
 
-def locations(frame, name, threshold=.94):
-    image = template(name)
+def locations(frame, name, threshold=.94, *, rows=None):
+    image = template(name)[:rows]
     h, w = image.shape[:2]
     if frame.shape[0] < h or frame.shape[1] < w:
         return []
@@ -127,11 +127,15 @@ class Vision:
         left, top = x + TITLE_OFFSET[0], y + TITLE_OFFSET[1]
         if left < 0 or top < 0 or left + width > full.shape[1] or top + height > full.shape[0]:
             return None
-        frame = full[top:top + height, left:left + width]
-        toolbar = frame[453:475, 269:281]
-        if not locations(toolbar, "toolbar.png", .85):
+        # 标题栏边距随系统主题变化，按游戏内工具栏校正裁图原点。
+        hits = locations(full[top+451:top+477, left+267:left+283], "toolbar.png", .85)
+        if len(hits) != 1:
             return None
-        crop = frame.copy()
+        dx, dy = hits[0]
+        left, top = left + dx - 2, top + dy - 2
+        if left < 0 or top < 0 or left + width > full.shape[1] or top + height > full.shape[0]:
+            return None
+        crop = full[top:top + height, left:left + width].copy()
         if not full.flags.writeable:
             crop.setflags(write=False)
         return dict(left=left, top=top, width=width, height=height, frame=crop)
@@ -147,6 +151,9 @@ class Vision:
         icon = {"帽子": "布帽", "扇子": "折扇"}.get(item, item)
         name = f"goods/{icon}.png"
         hits = locations(frame, name)
+        if not hits and frame.shape[:2] == (55, 206):
+            # 公告自屏幕第 82 行开始半透明覆盖，下方文字会破坏完整图标。
+            hits = locations(frame, name, .98, rows=10)
         if len(hits) != 1:
             return None
         h, w = template(name).shape[:2]

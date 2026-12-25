@@ -13,13 +13,13 @@ from mhxy.config.goods import REFERENCE_PRICES
 def test_title_location_and_movement():
     full = np.zeros((1080, 1920, 3), np.uint8)
     vision = Vision()
-    for left in (100, 900):
+    for left, dx, dy in ((100, 0, 0), (900, -2, -1)):
         full.fill(0)
         full[49:65, left-2:left+107] = template("window_tab_logo.png")
-        full[553:575, left+269:left+281] = template("toolbar.png")
+        full[553+dy:575+dy, left+269+dx:left+281+dx] = template("toolbar.png")
         for _ in range(2):
             window, = vision.extract_windows(full)
-            assert (window["left"], window["top"]) == (left, 100)
+            assert (window["left"], window["top"]) == (left+dx, 100+dy)
             assert window["frame"].shape == (480, 640, 3)
     full[49:65, 98:207] = template("window_tab_logo.png")
     assert not vision.extract_windows(full, rescan=True)
@@ -52,6 +52,72 @@ def test_all_item_templates():
             assert vision.goods_icon(image, item) == (image.shape[1]//2, image.shape[0]//2)
 
 
+def test_shop_icon_with_announcement():
+    frame = np.zeros((55, 206, 3), np.uint8)
+    icon = template("goods/佛珠.png")
+    frame[17:45, 19:47] = icon[:, :, None]
+    frame[29:] = 180
+    assert Vision().goods_icon(frame, "佛珠") == (33, 31)
+    assert Vision().goods_icon(frame, "武器") is None
+
+
+@pytest.mark.parametrize("tips,moves", [
+    ([None, (408, 290), (408, 290)], 1),
+    ([None, (409, 290), None, (432, 290), (432, 290)], 2),
+    ([None]*4, 3),
+])
+def test_cursor_recovery_only_moves(tips, moves):
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    mouse._send = Mock()
+    mouse.vision.blocked.return_value = False
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse._cursor_frame = Mock(side_effect=[(tip, frame) for tip in tips])
+    if tips[-1] is None:
+        with pytest.raises(RuntimeError, match="归位"):
+            mouse.move_verified(420, 290)
+    else:
+        assert mouse._start_cursor()[0] == tips[-1]
+    assert [c.args[0] for c in mouse._send.call_args_list] == [4]*moves
+
+
+def test_cursor_recovery_stops_when_window_moves():
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    mouse._send = Mock()
+    mouse.vision.blocked.return_value = False
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse.camera.capture_hdmi.return_value = (frame, 1, 0)
+    mouse.vision.extract_windows.side_effect = [
+        [dict(left=x, top=50, frame=frame)] for x in (100, 120)]
+    try:
+        with patch("mhxy.core.mouse.cursor_tip", return_value=None), pytest.raises(RuntimeError, match="窗口"):
+            mouse.move_verified(420, 290)
+        mouse._send.assert_called_once()
+        assert mouse._send.call_args.args[0] == 4
+    finally:
+        mouse.close()
+
+
+@pytest.mark.parametrize("moved,arrow", [(False, True), (True, True), (False, False)])
+def test_focus_checks_window_and_title_cursor(moved, arrow):
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse._send = Mock()
+    before = np.full((1080, 1920, 3), 140, np.uint8)
+    after = before.copy()
+    if arrow:
+        after[258:277, 1111:1123] = 0
+    mouse.camera.capture_hdmi.return_value = (after, 2, 0)
+    mouse.vision.extract_windows.return_value = [dict(left=692 + int(moved), top=300)]
+    if moved or not arrow:
+        with pytest.raises(RuntimeError):
+            mouse.focus_window((692, 300), before)
+        assert [c.args[0] for c in mouse._send.call_args_list] == [4]
+    else:
+        mouse.focus_window((692, 300), before)
+        assert [c.args[0] for c in mouse._send.call_args_list] == [4, 5, 5, 4]
+
+
 def test_mouse_corrections():
     camera, vision = Mock(), Mock()
     frame = np.zeros((480, 640, 3), np.uint8)
@@ -74,7 +140,8 @@ def test_mouse_corrections():
         mouse._settled = Mock(return_value=((90, 90), frame))
         with pytest.raises(RuntimeError, match="超差"):
             mouse.mouse_click(100, 100)
-    assert mouse._move.call_count == 4
+    assert [c.args for c in mouse._move.call_args_list[-4:]] == [
+        (100, 100), (110, 110), (120, 120), (130, 130)]
     mouse._send.assert_not_called()
 
 
@@ -100,8 +167,24 @@ def test_calibration_only_sends_absolute_move():
     assert tip == (340, 270)
     with pytest.raises(ValueError):
         mouse.move_verified(660, 270)
-    mouse._send.assert_called_once()
-    assert mouse._send.call_args.args[0] == 4
+    assert mouse._send.call_count > 1
+    assert all(c.args[0] == 4 for c in mouse._send.call_args_list)
+
+
+def test_glide_curve_bounds_and_stop():
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (20, 30)
+    mouse._move = Mock()
+    mouse._glide((20, 30), 659, 509)
+    points = [c.args for c in mouse._move.call_args_list]
+    assert points[-1] == (659, 509)
+    assert all(20 <= x <= 659 and 30 <= y <= 509 for x, y in points)
+    assert any(abs((x-20)*479 - (y-30)*639) > 639 for x, y in points)
+    mouse._move.reset_mock()
+    mouse._move.side_effect = lambda *_: mouse.exit_event.set()
+    with pytest.raises(RuntimeError, match="已停止"):
+        mouse._glide((20, 30), 350, 220)
+    mouse._move.assert_called_once()
 
 
 @pytest.mark.parametrize("last_tip,left", [((105, 100), 0), (None, 0), ((100, 100), 5)])

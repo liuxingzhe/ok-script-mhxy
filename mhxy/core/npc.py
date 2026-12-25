@@ -1,4 +1,7 @@
 """复用任务的识别与输入接口。仅在打开 NPC 对话前允许让位。"""
+from random import choice, randint
+
+import cv2
 from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
@@ -8,35 +11,62 @@ class InteractionTimeout(RuntimeError):
     pass
 
 
+def nearby_ground(frame, box, hits):
+    """在 NPC 脚边两侧采样，避开界面、检测框和纹理复杂的区域。"""
+    height, width = frame.shape[:2]
+    cx, foot = box.center()[0], box.y + box.height
+    radius = max(box.width, box.height // 2)
+    for _ in range(32):
+        x = cx + choice((-1, 1)) * randint(radius, radius * 3 // 2)
+        y = foot + randint(-radius // 2, radius // 2)
+        if not (width*.06 < x < width*.74 and height*.16 < y < height*.88):
+            continue
+        if any(l-10 <= x <= r+10 and t-10 <= y <= b+20 for l, t, r, b in (h["xyxy"] for h in hits)):
+            continue
+        patch = cv2.cvtColor(frame[y-9:y+10, x-9:x+10], cv2.COLOR_BGR2GRAY)
+        if patch.mean() > 25 and patch.std() < 16:
+            return x, y
+
+
 class NpcInteraction:
     f9_used = False
 
     def _walk_to(self, pid):
-        self.walker.walk(pid.split(".")[0], *WORLD.position(pid))
-        self.next_frame()
-
-    def _step_aside(self, pid):
-        point = WORLD.points[pid]
-        if not getattr(self, "walker", None) or point["position_status"] != "verified":
-            return False
-        data = WORLD.scene(pid.split(".")[0])
-        if not data["supports_tab_map"] or data["id"] != "changan":
-            return False
-        scene = data["name"]
+        scene = pid.split(".")[0]
         x, y = WORLD.position(pid)
-        for _ in range(2):
-            self.next_frame()
-            frame = self.frame
-            if self.npc_vision.read_position(frame) != (scene, x, y):
-                return False
-            hits = self.npc_vision.detect(frame)
-            if any(h["name"].endswith("窗口") for h in hits) or self.npc_vision.blocked(frame):
-                return False
-            if sum(h["name"] == point["yolo_class"] for h in hits) > 1:
-                return False
-        self.walker.walk(scene, x, y-5, tolerance=1)
+        point = WORLD.points[pid]
+        self.walker.walk(scene, x, y, tolerance=7 if "trade" in point["uses"] else 3)
         self.next_frame()
-        return True
+        if "trade" not in point["uses"] or self._npc(point["yolo_class"]):
+            return
+        if not self.f9_used:
+            self.executor.interaction.press_f9()
+            self.f9_used = True
+            self.sleep(.4)
+            self.next_frame()
+            if self._npc(point["yolo_class"]):
+                return
+        # 同列相差两格仍可能上下遮挡，识别失败时从角色脚边让开。
+        pos = self.npc_vision.read_position(self.frame)
+        if pos and pos[0] == WORLD.scene(scene)["name"] and abs(pos[1]-x) <= 1 and abs(pos[2]-y) <= 2:
+            h, w = self.frame.shape[:2]
+            self._walk_beside(Box(w//2-24, h//2-80, 48, 80))
+
+    def _walk_beside(self, box):
+        hits = self.npc_vision.detect(self.frame)
+        if any(h["name"].endswith("窗口") for h in hits) or self.npc_vision.blocked(self.frame):
+            return False
+        point = nearby_ground(self.frame, box, hits)
+        return bool(point and self.click(*point, name="走到 NPC 旁", after_sleep=1.6))
+
+    def _step_aside(self, pid, box):
+        self.next_frame()
+        if not self._scene(pid.split(".")[0]):
+            return False
+        current = self._npc(WORLD.points[pid]["yolo_class"])
+        if not current or max(abs(a-b) for a, b in zip(current.center(), box.center())) > 5:
+            return False
+        return self._walk_beside(current)
 
     def select(self, box, label, confirm, reason, timeout=8):
         """只提交一次，返回后续画面确认的结果。"""
@@ -58,11 +88,12 @@ class NpcInteraction:
             self._click_once(box, name)
             return self._wait(option, reason)
         for attempt in range(2):
+            box = self._target(pid)
+            self._click_once(box, WORLD.points[pid]["name"])
             try:
-                self._click_once(self._target(pid), WORLD.points[pid]["name"])
                 return self._wait(option, reason)
             except InteractionTimeout:
-                if attempt or not self._step_aside(pid):
+                if attempt or not self._step_aside(pid, box):
                     raise
 
     def _wait(self, condition, reason, timeout=8):
@@ -113,7 +144,10 @@ class NpcInteraction:
             if not self._scene(scene):
                 previous = None
                 return None
-            box = self._npc(point["yolo_class"])
+            if "trade" in point["uses"] and not self.npc_vision.read_position(self.frame):
+                box = self._npc(point["name"], point["yolo_class"])
+            else:
+                box = self._npc(point["yolo_class"])
             if box is None:
                 previous = None
                 misses += 1

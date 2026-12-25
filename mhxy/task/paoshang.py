@@ -1,13 +1,14 @@
 """跑商任务：领票、长安比价、驿站过图。"""
 import json
 import re
+from random import randint
 
 from ok.feature.Box import Box
 from ok.task.task import BaseTask
 
 from mhxy.config.goods import REFERENCE_PRICES
 from mhxy.config.mhxy_config import ROOT
-from mhxy.core.tab_map import Walker
+from mhxy.core.tab_map import Walker, locate_tab
 from mhxy.core.world_map import WORLD
 from mhxy.core.navigator import Navigator, stable, text_at
 
@@ -156,8 +157,17 @@ class Task(Navigator, BaseTask):
                 menu = self._merchant_menu()
                 if menu is not None:
                     return menu[1] if menu[0] is None else None
+                if self.ocr(match=re.compile("贡献太少|没有权限变更你的职位"),
+                            x=60/640, y=232/480, to_x=570/640, to_y=292/480):
+                    raise RuntimeError("帮派贡献不足，白虎堂总管无法授予商人职位，请联系帮主")
                 if not reopened and self._scene("vault") and not self._dialog("给我些任务"):
-                    manager = self._npc(WORLD.points["vault.manager"]["name"])
+                    if self.npc_vision is not None:
+                        if any(h["name"].endswith("窗口") for h in self.npc_vision.detect(self.frame)):
+                            return None
+                        # 申请结果 OCR 期间对话可能已关闭，重新定位后再点。
+                        manager = self._target("vault.manager")
+                    else:
+                        manager = self._npc(WORLD.points["vault.manager"]["name"])
                     if manager is not None:
                         reopened = True
                         self._click_once(manager, "重新打开白虎堂总管对话")
@@ -174,6 +184,7 @@ class Task(Navigator, BaseTask):
         self.walker = Walker(self.executor.method, self.executor.interaction)
         self.f9_used = False
         self.next_frame()
+        self._dismiss_open_window()
         if not self._has_ticket():
             self.goto("vault.manager")
             self._receive_ticket()
@@ -191,6 +202,24 @@ class Task(Navigator, BaseTask):
         self.goto("guojing")
         return prices
 
+    def _dismiss_open_window(self):
+        panel = locate_tab(self.frame)
+        if panel:
+            self.walker.close_map(panel)
+        else:
+            boxes = self.ocr()
+            if shop_origin(boxes):
+                self._close_shop()
+            elif (text_at(boxes, "^长安(货商|商人)$", (80, 200, 215, 231))
+                  and text_at(boxes, "^我要交易$", (60, 265, 214, 300))):
+                leave = text_at(boxes, "^[路跳]过啦[！!。]?$", (60, 290, 214, 330))
+                self._click_once(leave or Box(581, 236, 14, 14, name="关闭对话"), "关闭商人对话")
+                self._wait(lambda: not self._unique("我要交易") and self._scene("changan"),
+                           "商人对话未关闭")
+            else:
+                return
+        self.next_frame()
+
     def _close_receipt(self):
         self.next_frame()
         receipt = text_at(self.ocr(), "给你银票", (60, 230, 570, 292))
@@ -207,7 +236,10 @@ class Task(Navigator, BaseTask):
             point = self.npc_vision.goods_icon(self.frame[dy+69:dy+124, dx+57:dx+263], name)
             if point:
                 items[name] = point[0] // 51
-        if len(set(items.values())) != len(items):
+        # 公告会横穿商品栏。未识别的格子必须确实为空，不能把遮挡当作缺货。
+        occupied = {i for i in range(4) if
+                    self.frame[dy+74:dy+81, dx+63+51*i:dx+96+51*i].std() > 25}
+        if len(items) != len(occupied) or set(items.values()) != occupied:
             return None
         return items if items else None
 
@@ -220,27 +252,56 @@ class Task(Navigator, BaseTask):
                 return text_at(boxes, "^我要交易$", (60, 265, 214, 300))
 
         stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+        return self._quotes(stock)
+
+    def _quotes(self, stock):
         prices = {}
-        for item, slot in stock.items():
-            if self._stock() != stock:
-                raise RuntimeError("商品列表变化，停止比价")
-            dx, dy = shop_origin(self.ocr())
-            self._click_once(Box(dx+58+51*slot, dy+71, 50, 50, name=item), item)
-            # 移出商品区，避免光标和说明框干扰价格识别。
-            mouse = self.executor.method.bot.hardware
-            left, top = self.executor.method.origin
-            mouse.move_verified(left+320, top+297)
+        # 打开交易窗口时已连续确认货架。悬停期间只核对选中框和单价。
+        origin = shop_origin(self.ocr())
+        if origin is None:
+            raise RuntimeError("无法确认货商窗口位置")
+        dx, dy = origin
+        for item, slot in sorted(stock.items(), key=lambda pair: pair[1]):
+            x = dx + 58 + 51*slot + randint(19, 31)
+            y = dy + 71 + randint(12, 38)
+            self._click_once(Box(x-1, y-1, 2, 2, name=item), item)
 
             def quote():
                 return selected_price(self.frame, self.ocr(), slot)
 
+            self.sleep(.15)
+            self.next_frame()
+            if quote() is None:
+                # 长说明框可能盖住单价，只在当前列移到下一行的空白处。
+                capture = self.executor.method
+                left, top = capture.origin
+                capture.bot.hardware.move_verified(left+x, top+dy+randint(133, 150), tolerance=5)
             prices[item] = self._wait(stable(quote), f"{item}单价未确认", timeout=12)
-            if self._stock() != stock:
-                raise RuntimeError("商品刷新，丢弃本次报价")
-        dx, dy = shop_origin(self.ocr())
-        self._click_once(Box(dx+576, dy+45, 14, 14, name="关闭货商"), "关闭货商")
-        self._wait(lambda: self._scene("长安城") and shop_origin(self.ocr()) is None, "货商窗口未关闭")
+        self._close_shop(stock)
         return prices
+
+    def _close_shop(self, stock=None):
+        origin = shop_origin(self.ocr())
+        if origin is None:
+            raise RuntimeError("无法确认货商窗口位置")
+        dx, dy = origin
+        # 货架与行囊间的深色边框，避开两侧物品和下方交易按钮。
+        x, y = dx + 320, dy + randint(135, 165)
+        if stock is not None:
+            # 顺路移到关窗位置，让最后一个图标露出，再核对整排。
+            capture = self.executor.method
+            left, top = capture.origin
+            capture.bot.hardware.move_verified(left+x, top+y, tolerance=4)
+            dx, dy = self._wait(lambda: self._stock() == stock and shop_origin(self.ocr()),
+                                "商品刷新，丢弃本次报价", timeout=15)
+            x, y = x + dx - origin[0], y + dy - origin[1]
+        # 取光标尖端上方的边框，避开箭头自身。
+        if self.frame[y-16:y-6, x-5:x+5].max() < 80:
+            if not self.click(x, y, key="right", name="右键关闭货商"):
+                raise RuntimeError("货商窗口右键未执行")
+        else:
+            self._click_once(Box(dx+576, dy+45, 14, 14, name="关闭货商"), "关闭货商")
+        self._wait(lambda: self._scene("长安城") and shop_origin(self.ocr()) is None, "货商窗口未关闭")
 
 
 class VaultNavigation(Task):

@@ -77,6 +77,15 @@ class TestReceiveFlow(unittest.TestCase):
                 self.assertEqual(clicks, ["白虎堂总管", "申请成为商人"] +
                                  ["白虎堂总管"] * len(reopen) + ["给我些任务"])
 
+    def test_contribution_denied_stops_without_reopening(self):
+        manager = ("无名城", "白虎堂总管")
+        task = self.make_task([manager, manager, ("给我些任务", "申请成为商人"),
+                               (*manager, "你为帮派作的贡献太少了，师爷我没有权限变更你的职位")])
+        with self.assertRaisesRegex(RuntimeError, "帮派贡献不足"):
+            task.run()
+        self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
+                         ["白虎堂总管", "申请成为商人"])
+
     def test_unconfirmed_application_stops(self):
         manager = ("无名城", "白虎堂总管")
         task = self.make_task([manager, manager, ("给我些任务", "申请成为商人")])

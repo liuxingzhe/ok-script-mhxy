@@ -3,7 +3,7 @@ import os
 from threading import Event
 
 RUN_TASK = "paoshang"  # 任务名，见 config/mhxy_config.py 的 TASKS
-RUN_PORT = "COM3"  # 家里 COM4
+RUN_PORT = "COM4"  # 家里 COM4
 RUN_CAMERA = 0
 
 if __name__ == "__main__":

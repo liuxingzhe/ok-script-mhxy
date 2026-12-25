@@ -60,7 +60,9 @@ class Navigator(NpcInteraction):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
         point = WORLD.points.get(target)
         goal = target.split(".")[0] if point else target
-        if point and goal not in {"changan", "guild", "vault"}:
+        if point and goal not in {"changan", "guild", "vault"} and not (
+            target == "diyu.merchant" and "guojing.diyu_exit.to_diyu" in self.routes
+        ):
             raise RuntimeError(f"尚未接入目标地图的寻路：{goal}")
         if start is None:
             self.next_frame()
@@ -74,6 +76,8 @@ class Navigator(NpcInteraction):
             if goal == "changan":
                 self._walk_to(target)
             else:
+                if WORLD.scene(goal)["supports_tab_map"]:
+                    self.walker.start_walk(goal, *WORLD.position(target))
                 self._target(target)
 
     def talk(self, target, option, *, confirm, find=None):
@@ -91,12 +95,18 @@ class Navigator(NpcInteraction):
             return self._scene(destination)
 
         if edge["action"] == "walk_exit":
-            self._click_once(self._target(pid), WORLD.points[pid]["name"])
+            source = pid.split(".")[0]
+            if WORLD.scene(source)["supports_tab_map"]:
+                self.walker.start_walk(source, *WORLD.position(pid))
+            else:
+                self._click_once(self._target(pid), WORLD.points[pid]["name"])
             self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
             return
 
         if pid.startswith("changan.") and getattr(self, "walker", None) is not None:
-            self._walk_to(pid)
+            self.next_frame()
+            if not self._npc(WORLD.points[pid]["yolo_class"]):
+                self._walk_to(pid)
         label = edge["option_text"]
 
         def option():

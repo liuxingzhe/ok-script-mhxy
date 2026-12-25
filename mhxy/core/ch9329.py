@@ -34,6 +34,9 @@ class CH9329Interaction(BaseInteraction):
             raise RuntimeError("CH9329 未确认点击，停止且不重复提交")
 
     def press_tab(self, expected_panel=None):
+        if expected_panel is None:
+            full = self._check_keyboard(None)
+            self.capture.bot.hardware.focus_window(self.capture.origin, full)
         self._check_keyboard(expected_panel)
         self.capture.bot.hardware.press_tab()
 
@@ -59,3 +62,4 @@ class CH9329Interaction(BaseInteraction):
             raise RuntimeError("键盘操作前画面不符合预期")
         if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame)):
             raise RuntimeError("存在遮挡窗口")
+        return sample[0]

@@ -3,9 +3,42 @@ from threading import Event
 from unittest.mock import Mock, patch
 
 import numpy as np
+import pytest
 
 from mhxy.core.camera import Camera, FrameRate
 from mhxy.core.vision import Vision
+
+
+def test_empty_frame_recovers_without_reusing_old_frame():
+    camera = Camera()
+    camera.latest = (object(), 0, 0.)
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+
+    def samples():
+        yield False, None
+        assert camera.latest_frame() is None
+        camera.stop.set()
+        yield True, frame
+
+    with patch("mhxy.core.camera.cv2.VideoCapture") as device:
+        device.return_value.read.side_effect = samples()
+        camera._read()
+    assert camera.error is None and camera.latest[0] is frame
+
+
+@pytest.mark.parametrize("sample,reason", [
+    ((False, None), "未读到帧"),
+    ((True, np.zeros((480, 640, 3), np.uint8)), "640, 480"),
+])
+def test_capture_failure_reason(sample, reason):
+    camera = Camera()
+    with patch("mhxy.core.camera.cv2.VideoCapture") as device, patch(
+            "mhxy.core.camera.monotonic", side_effect=[0., 1.]):
+        device.return_value.read.return_value = sample
+        camera._read()
+    with pytest.raises(RuntimeError, match=reason):
+        camera.latest_frame()
+    device.return_value.release.assert_called_once()
 
 
 def test_measured_frame_rate():

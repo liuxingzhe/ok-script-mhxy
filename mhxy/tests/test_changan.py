@@ -25,6 +25,61 @@ def test_compare_only_shared_items():
     assert result["佛珠"]["低价方"] == "长安商人"
 
 
+@pytest.mark.parametrize("covered", [False, True])
+def test_quotes_follow_shelf_without_parking_mouse(covered):
+    task = Mock()
+    task.executor.method.origin = (100, 50)
+    stock = {"佛珠": 2, "扇子": 3, "棉布": 0}
+    task._wait.side_effect = [3000, 6000, 4000]
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch(
+        "mhxy.task.paoshang.selected_price", side_effect=[3000, None if covered else 6000, 4000]
+    ):
+        prices = Task._quotes(task, stock)
+    assert prices == {"棉布": 3000, "佛珠": 6000, "扇子": 4000}
+    clicks = [c.args[0] for c in task._click_once.call_args_list]
+    assert [box.name for box in clicks] == ["棉布", "佛珠", "扇子"]
+    for box, slot in zip(clicks, [0, 2, 3]):
+        x, y = box.center()
+        assert 70 <= x-51*slot <= 96 and 83 <= y <= 109
+    task._close_shop.assert_called_once_with(stock)
+    move = task.executor.method.bot.hardware.move_verified
+    if covered:
+        move.assert_called_once()
+        x, y = move.call_args.args
+        assert x == 100 + clicks[1].center()[0] and 183 <= y <= 200
+    else:
+        move.assert_not_called()
+
+
+@pytest.mark.parametrize("dark", [True, False])
+def test_close_shop_uses_only_one_button(dark):
+    task = Mock(frame=np.full((480, 640, 3), 40 if dark else 200, np.uint8))
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)):
+        Task._close_shop(task)
+    if dark:
+        x, y = task.click.call_args.args
+        assert x == 330 and 140 <= y <= 170
+        assert task.click.call_args.kwargs["key"] == "right"
+        task._click_once.assert_not_called()
+    else:
+        task.click.assert_not_called()
+        task._click_once.assert_called_once()
+    task._wait.assert_called_once()
+
+
+@pytest.mark.parametrize("label", ["路过啦", "跳过啦", None])
+def test_close_merchant_dialog(label):
+    task = Mock()
+    task.frame = np.zeros((480, 640, 3), np.uint8)
+    boxes = [Box(120, 210, 55, 16, name="长安货商"), Box(78, 269, 60, 17, name="我要交易")]
+    if label:
+        boxes.append(Box(80, 293, 45, 15, name=label))
+    task.ocr.return_value = boxes
+    Task._dismiss_open_window(task)
+    task._click_once.assert_called_once()
+    assert task._click_once.call_args.args[0].name == (label or "关闭对话")
+
+
 def test_route_order_and_no_repeat_ticket(tmp_path):
     with patch("mhxy.task.paoshang.ROOT", tmp_path):
         for has_ticket in (False, True):
@@ -80,6 +135,7 @@ def test_goto_uses_current_map(start, target, transfers, walk):
     task.next_frame = Mock()
     task.npc_vision = Mock()
     task.npc_vision.read_scene.return_value = start
+    task.npc_vision.detect.return_value = []
     task.walker = Mock()
     task._walk_to = Mock()
     task._target = Mock(side_effect=lambda pid: pid)

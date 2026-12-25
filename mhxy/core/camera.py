@@ -44,11 +44,22 @@ class Camera:
             device.set(cv2.CAP_PROP_FRAME_WIDTH, SCREEN[0])
             device.set(cv2.CAP_PROP_FRAME_HEIGHT, SCREEN[1])
             device.set(cv2.CAP_PROP_FPS, 60)  # 请求值，实际速度由读帧统计
+            failed_since = None
             while not self.stop.is_set():
                 ok, frame = device.read()
-                if not ok or frame.shape[1::-1] != SCREEN:
-                    raise RuntimeError(f"采集失败或画面尺寸不符，需要 {SCREEN}")
                 stamp = monotonic()
+                if not ok or frame is None or not frame.size:
+                    if failed_since is None:
+                        failed_since = stamp
+                        with self.ready:
+                            self.latest = None
+                    if stamp - failed_since >= 1:
+                        raise RuntimeError(f"HDMI 设备 {CAMERA} 连续 1 秒未读到帧，请检查设备占用和信号")
+                    self.stop.wait(.02)
+                    continue
+                if frame.shape[1::-1] != SCREEN:
+                    raise RuntimeError(f"HDMI 设备 {CAMERA} 实际尺寸 {frame.shape[1::-1]}，需要 {SCREEN}")
+                failed_since = None
                 self.rate.tick(stamp)
                 frame.setflags(write=False)
                 with self.ready:

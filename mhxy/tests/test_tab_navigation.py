@@ -1,12 +1,86 @@
+from pathlib import Path
 from threading import Event
 from unittest.mock import Mock, patch
 
+import cv2
 import numpy as np
 import pytest
 
 from mhxy.core.calibration import check_grid
 from mhxy.core.tab_map import Walker, changan_panel, locate_tab
-from mhxy.core.vision import template
+from mhxy.core.vision import Vision, template
+from mhxy.core.hover import read_hover
+from mhxy.core.mouse import cursor_tip, name_highlight
+from mhxy.core.navigator import Navigator
+from mhxy.core.world_map import WORLD
+
+
+def shot(name):
+    path = Path(__file__).parent / "image/debug/paoshang_shots" / name
+    return cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), 1)
+
+
+def test_merchant_name_highlight():
+    # 两次到地府，按字形左上角对齐商人名字。
+    idle = shot("地府跑北俱/win1_20261212_184412_388.png")[295:317, 196:276]
+    active = shot("地府跑北俱/win1_20261212_183659_957.png")[311:333, 229:309]
+    assert name_highlight(idle, active)
+    assert not name_highlight(idle, idle)
+    assert not name_highlight(idle, np.roll(active, 18, axis=1))
+    assert not name_highlight(idle, active, on_map=True)
+
+
+@pytest.mark.parametrize("name,scene,coord", [
+    ("跑商/win1_20261212_182638_217.png", "大唐国境", (45, 329)),
+    ("跑商/win1_20261212_182727_279.png", "大唐国境", (88, 252)),
+    ("地府跑北俱/win1_20261212_183653_825.png", "地府", (84, 11)),
+    ("地府跑北俱/win1_20261212_184403_189.png", "地府", (70, 52)),
+])
+def test_tab_projection_against_hover(name, scene, coord):
+    frame = shot(name)
+    panel = locate_tab(frame)
+    assert panel.scene == scene
+    tip = cursor_tip(frame)
+    assert read_hover(frame, tip) == coord
+    assert max(abs(a-b) for a, b in zip(panel.project(*coord), tip)) <= 2
+
+
+def test_wrong_tab_never_clicks():
+    capture = Mock(origin=(0, 0), exit_event=Event())
+    capture.bot.vision = Vision()
+    capture.bot.vision.detect = Mock(return_value=[])
+    capture.get_frame.side_effect = [shot("地府跑北俱/win1_20261212_183623_150.png"),
+                                     shot("地府跑北俱/win1_20261212_183653_825.png")]
+    interaction = Mock()
+    with pytest.raises(RuntimeError, match="地图发生变化"):
+        Walker(capture, interaction).start_walk("guojing", 48, 326)
+    interaction.click.assert_not_called()
+
+
+def test_ticket_walk_exit_and_merchant():
+    nav = Navigator()
+    nav.carrying_ticket = True
+    nav.routes = nav.routes | {"guojing.diyu_exit.to_diyu"}
+    nav.npc_vision = Vision()
+    nav._scene = lambda scene: nav.npc_vision.read_scene(nav.frame) == WORLD.scene(scene)["name"]
+    nav._npc = Mock()
+    nav._npc.return_value.center.return_value = (271, 263)
+    nav.walker = Mock()
+    frames = iter(["183647_687", "183644_621", "183647_687", "183650_760", "183659_957", "183659_957"])
+
+    def wait(check, **kwargs):
+        for stamp in frames:
+            assert nav.walker.start_walk.call_count == (2 if stamp == "183659_957" else 1)
+            nav.frame = shot(f"地府跑北俱/win1_20261212_{stamp}.png")
+            if result := check():
+                return result
+
+    nav.wait_until = wait
+    nav.goto("diyu.merchant", start="大唐国境")
+    assert [c.args for c in nav.walker.start_walk.call_args_list] == [
+        ("guojing", 48, 326), ("diyu", 88, 8)]
+    nav._npc.assert_called_with("地府商人", "商人")
+    assert nav._npc.call_count == 2
 
 
 def test_title_pair_and_projection():
@@ -26,20 +100,29 @@ def test_title_pair_and_projection():
         panel.project(1000, 0)
 
 
-def test_walk_clicks_once_and_confirms_twice():
+@pytest.mark.parametrize("mode", ["auto", "right", "left"])
+def test_walk_clicks_once_and_confirms_twice(mode):
     capture = Mock(origin=(100, 50), exit_event=Event())
+    capture.get_frame.return_value = np.full((480, 640, 3), 180 if mode == "left" else 30, np.uint8)
     interaction = Mock()
     vision = capture.bot.vision
     vision.detect.return_value = []
     vision.read_position.return_value = ("长安城", 30, 50)
+    vision.read_scene.return_value = "长安城"
     vision.read_location.side_effect = [
         ("长安城", (385, 268)), ("长安城", None),
-        ("长安城", (385, 268)), ("长安城", (386, 268)), ("长安城", (386, 268)),
+        ("长安城", (385, 268)), ("长安城", (386, 268)),
+        ("长安城", (386, 268)), ("长安城", (386, 268)),
     ]
-    with patch("mhxy.core.tab_map.locate_tab", return_value=changan_panel()):
+    panels = [None] + [changan_panel()] * (2 if mode == "auto" else 4) + [None]
+    with patch("mhxy.core.tab_map.locate_tab", side_effect=panels):
         assert Walker(capture, interaction).walk("长安城", 385, 268) == ("长安城", 386, 268)
-    interaction.click.assert_called_once_with(*changan_panel().project(385, 268), map_target=(385, 268))
-    assert interaction.press_tab.call_count == 2
+    interaction.click.assert_any_call(*changan_panel().project(385, 268), map_target=(385, 268))
+    interaction.press_tab.assert_called_once_with()
+    assert interaction.click.call_count == (1 if mode == "auto" else 2)
+    if mode != "auto":
+        point = (370, 91) if mode == "right" else (590, 61)
+        interaction.click.assert_called_with(*point, key=mode)
 
 
 def test_reject_unmapped_scene_and_changed_origin():
