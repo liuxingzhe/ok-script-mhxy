@@ -1,0 +1,71 @@
+"""梦幻地图、地点、连接的统一索引。"""
+import json
+from collections import defaultdict
+from pathlib import Path
+
+
+class WorldMap:
+    def __init__(self, data):
+        if data["schema_version"] != 1:
+            raise ValueError("不支持的地图版本")
+        self.maps = {}
+        self.names = {}
+        self.points = {}
+        self.links = defaultdict(list)
+        for scene in data["maps"]:
+            key = scene["id"]
+            if key in self.maps:
+                raise ValueError(f"重复地图 {key}")
+            self.maps[key] = scene
+            for name in (key, scene["name"], *scene["aliases"], *scene["ocr_aliases"]):
+                if self.names.setdefault(name, key) != key:
+                    raise ValueError(f"地图别名冲突 {name}")
+            for point in scene["points"]:
+                pid = point["id"]
+                if pid in self.points or not pid.startswith(key + "."):
+                    raise ValueError(f"地点重复或归属错误 {pid}")
+                pos = point["position"]
+                if pos is not None or point["position_status"] == "verified":
+                    if not isinstance(pos, list) or len(pos) != 2 or not all(type(n) is int and n >= 0 for n in pos):
+                        raise ValueError(f"无效坐标 {pid}")
+                self.points[pid] = point
+
+        ids = set()
+        for link in data["links"]:
+            lid = link["id"]
+            if lid in ids or link["from"] not in self.points or link["to_map"] not in self.maps:
+                raise ValueError(f"重复或失效连接 {lid}")
+            ids.add(lid)
+            if link["status"] not in {"pending", "configured", "observed"}:
+                raise ValueError(f"未知连接状态 {lid}")
+            if link["action"] == "talk_transfer":
+                if not link.get("option_text") or link.get("option_match") not in {"exact", "contains"}:
+                    raise ValueError(f"传送对话缺少匹配规则 {lid}")
+            elif link["action"] != "walk_exit":
+                raise ValueError(f"未知传送方式 {lid}")
+            self.links[link["from"].split(".")[0]].append(link)
+
+    def scene(self, name):
+        if name not in self.names:
+            raise ValueError(f"未知地图 {name}")
+        return self.maps[self.names[name]]
+
+    def position(self, pid):
+        point = self.points[pid]
+        if point["position_status"] != "verified":
+            raise ValueError(f"地点坐标未确认 {pid}")
+        return tuple(point["position"])
+
+    def outgoing(self, key, carrying_ticket):
+        for link in self.links.get(key, ()):
+            if link["status"] == "pending":
+                continue
+            if carrying_ticket and link.get("trading_allowed") is not True:
+                continue
+            if link["action"] == "walk_exit" and self.points[link["from"]]["position_status"] != "verified":
+                continue
+            yield link
+
+
+MAP_FILE = Path(__file__).resolve().parents[1] / "assets" / "world_map.json"
+WORLD = WorldMap(json.loads(MAP_FILE.read_text(encoding="utf-8-sig")))

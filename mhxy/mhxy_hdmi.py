@@ -1,6 +1,4 @@
-"""双机入口：复用 mhxy 的采集、识别和 CH9329，不经过 Windows 键鼠。"""
-import os
-import sys
+"""双机入口：使用本项目的采集、识别和 CH9329，不经过 Windows 键鼠。"""
 from concurrent.futures import TimeoutError
 from pathlib import Path
 from threading import Event
@@ -8,102 +6,24 @@ from types import SimpleNamespace
 
 import cv2
 import numpy as np
-from ok.device.capture_methods.base import BaseCaptureMethod
-from ok.device.interaction_methods.base import BaseInteraction
 from ok.task.TaskExecutor import TaskExecutor
 from ok.util.GlobalConfig import GlobalConfig
 
-from mhxy.mhxy_config import ROOT, config
-from mhxy.mhxy_receive import Task
+from mhxy.config.mhxy_config import ROOT, config
+from mhxy.core.ch9329 import CH9329Interaction
+from mhxy.core.calibration import check_grid
+from mhxy.core.tab_map import Walker, locate_tab
+from mhxy.core.hdmi import open_hdmi
+from mhxy.task.paoshang import Task
 
 
-class HdmiCapture(BaseCaptureMethod):
-    """将 HDMI 原帧裁成唯一完整的游戏窗口，记录同一帧的全屏原点。"""
-
-    name = "HDMI"
-    foreground_only = True
-
-    def __init__(self, bot, exit_event, window_size):
-        super().__init__()
-        self.bot = bot
-        self.exit_event = exit_event
-        self.window_size = window_size
-        self.origin = self.frame_id = None
-
-    def connected(self):
-        return not self.exit_event.is_set()
-
-    def do_get_frame(self):
-        previous = self.frame_id
-        self.origin = None
-        snapshot = self.bot.capture.capture_hdmi(with_metadata=True)
-        if snapshot is None or self.exit_event.is_set():
-            return None
-        full, frame_id, _ = snapshot
-        if previous is not None and frame_id <= previous:
-            return None
-        self.frame_id = frame_id
-        return self.crop_window(full)
-
-    def crop_window(self, full):
-        """按旧版窗口锚点裁剪；实时采集和离线原帧共用。"""
-        self.origin = None
-        hardware = self.bot.hardware
-        if full.shape[:2] != (hardware.screen_height, hardware.screen_width):
-            return None
-        windows = self.bot.vision.extract_windows(full)
-        if len(windows) != 1:
-            return None
-        window = windows[0]
-        if (window["width"], window["height"]) != self.window_size:
-            return None
-        x, y = window["left"], window["top"]
-        w, h = self.window_size
-        if not (0 <= x <= hardware.screen_width - w and 0 <= y <= hardware.screen_height - h):
-            return None
-        self.origin = x, y
-        return window["frame"]
-
-
-class CH9329Interaction(BaseInteraction):
-    """目前只接入领票所需的点击；每个决策帧最多提交一次。"""
-
-    def __init__(self, capture, *, enabled=False):
-        super().__init__(capture)
-        self.enabled = enabled
-        self.last_click_frame = None
-
-    def click(self, x=-1, y=-1, *, key="left", **_):
-        if not self.enabled or self.capture.exit_event.is_set():
-            raise RuntimeError("CH9329 输入未启用或已停止")
-        origin, frame_id = self.capture.origin, self.capture.frame_id
-        width, height = self.capture.window_size
-        if origin is None or frame_id == self.last_click_frame or not (0 <= x < width and 0 <= y < height):
-            raise RuntimeError("点击没有有效的新决策帧，或坐标越界")
-        frame = self.capture.get_frame()
-        if frame is None or self.capture.origin != origin:
-            raise RuntimeError("点击前无法确认原窗口位置，已取消")
-        bot = self.capture.bot
-        vision = bot.vision
-        if (vision.match_template(frame, "paoshang/captcha_buttons.png", threshold=0.80)[0]
-                or vision.is_battle_scene(frame)
-                or vision.match_text(frame, "请鼠标点选移动着的", threshold=0.8, single_line=True,
-                                     roi=vision.roi_from_ratio(frame, (.21, .27, .58, .35)))[0]):
-            raise RuntimeError("发现验证码或战斗，停止并等待人工处理")
-        if self.capture.exit_event.is_set():
-            raise RuntimeError("CH9329 输入已停止")
-        self.last_click_frame = self.capture.frame_id
-        if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key) is None:
-            raise RuntimeError("CH9329 未确认点击，停止且不重复提交")
-
-
-def run_receive(capture, interaction):
+def run_receive(capture, interaction, task_type=Task):
     """通过 ok-script 的单任务后端覆盖运行现有领票任务。"""
     device = SimpleNamespace(capture_method=None, interaction=None, hwnd_window=None)
     executor = TaskExecutor(device, exit_event=capture.exit_event, global_config=GlobalConfig(None),
                             config={"ocr": config["ocr"]})
     try:
-        task = Task(executor, None)
+        task = task_type(executor, None)
         task.npc_vision = capture.bot.vision
         future = executor.submit(task.run, name=task.name, capture=capture, interaction=interaction).future
         # Windows 下短间隔回到主线程，确保 Ctrl+C 能在任务运行期间被处理。
@@ -134,21 +54,6 @@ def preview(vision, frame):
     return dest
 
 
-def open_hdmi(exit_event):
-    """构造旧版设备适配对象，此时不打开采集卡或串口。"""
-    root = Path(os.getenv("MHXY_LEGACY_ROOT") or ROOT.parent / "mhxy").resolve()
-    if not (root / "core" / "robot.py").is_file():
-        raise RuntimeError(f"找不到旧版 mhxy：{root}；请设置 MHXY_LEGACY_ROOT")
-    if str(root) not in sys.path:
-        sys.path.append(str(root))
-    import core
-    if Path(core.__file__).resolve().parent != root / "core":
-        raise RuntimeError(f"导入的 core 不属于旧版 mhxy：{core.__file__}")
-    from utils.settings import HDMI_GAME_WINDOW_HEIGHT, HDMI_GAME_WINDOW_WIDTH
-
-    return HdmiCapture(core.bot, exit_event, (HDMI_GAME_WINDOW_WIDTH, HDMI_GAME_WINDOW_HEIGHT))
-
-
 def hdmi_preview(capture):
     """只取一张 HDMI 游戏画面，不发送输入。"""
     vision = capture.bot.vision
@@ -161,16 +66,43 @@ def hdmi_preview(capture):
 
 
 def main():
-    """默认只采集和识别一帧；明确选择领票才启用串口输入。"""
-    args = sys.argv[1:]
-    offline = len(args) == 2 and args[0] == "--image"
-    if args not in ([], ["--receive"]) and not offline:
-        raise SystemExit("用法：python -m mhxy.mhxy_hdmi [--image 截图路径 | --receive]")
+    """默认只预览；导航与领票会发送实际输入。"""
+    from argparse import ArgumentParser
+
+    parser = ArgumentParser(description="梦幻西游 HDMI 采集和输入")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--image", type=Path, help="离线预览截图")
+    modes.add_argument("--check-point", nargs=2, type=int, metavar=("X", "Y"),
+                       help="只移动光标，验证游戏窗口内的坐标")
+    modes.add_argument("--changan", action="store_true", help="长安领票、两家比价，经驿站到大唐国境，发送真实输入")
+    modes.add_argument("--receive", action="store_true", help="执行真实领票点击")
+    modes.add_argument("--navigate-vault", action="store_true",
+                       help="从长安走到帮派主管，再经车夫前往金库；到达即停")
+    modes.add_argument("--check-grid", action="store_true", help="九点光标测试，只移动")
+    modes.add_argument("--walk", nargs=2, type=int, metavar=("X", "Y"), help="在长安城按 TAB 并真实点击地图")
+    parser.add_argument("--project", nargs=2, type=int, metavar=("X", "Y"), help="在离线地图截图预览目标")
+    args = parser.parse_args()
+    if args.project and not args.image:
+        parser.error("--project 需要 --image")
     capture = open_hdmi(Event())
     bot = capture.bot
     try:
-        if offline:
-            image = Path(args[1])
+        if args.check_grid:
+            check_grid(capture)
+        elif args.walk:
+            interaction = CH9329Interaction(capture, enabled=True)
+            print(Walker(capture, interaction).walk("长安城", *args.walk))
+        elif args.check_point:
+            x, y = args.check_point
+            if capture.get_frame() is None:
+                raise RuntimeError("未定位到完整游戏窗口")
+            left, top = capture.origin
+            bot.hardware.origin = capture.origin
+            tip, _ = bot.hardware.move_verified(left+x, top+y)
+            actual = (tip[0]-left, tip[1]-top)
+            print(f"目标={(x, y)} 实测={actual} 误差={(actual[0]-x, actual[1]-y)}")
+        elif args.image:
+            image = args.image
             if not image.is_file() or not (data := image.read_bytes()):
                 raise SystemExit(f"无法读取截图：{image}")
             frame = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
@@ -180,8 +112,27 @@ def main():
                     print(f"离线 HDMI 窗口原点={capture.origin}")
             if frame is None:
                 raise SystemExit("需要游戏窗口截图，或含且仅含一个完整窗口的 HDMI 原帧")
+            if args.project:
+                panel = locate_tab(frame)
+                if panel is None:
+                    raise SystemExit("未识别已标定的 TAB 地图")
+                point = panel.project(*args.project)
+                print(f"{panel.scene} 地图范围={panel.bounds} 游戏坐标={args.project} 像素={point}")
+                cv2.drawMarker(frame, point, (0, 0, 255), markerSize=13, thickness=2)
             preview(bot.vision, frame)
-        elif args:
+        elif args.navigate_vault:
+            from mhxy.core.world_map import WORLD
+            from mhxy.task.paoshang import VaultNavigation
+
+            interaction = CH9329Interaction(capture, enabled=True)
+            Walker(capture, interaction).walk(WORLD.scene("changan")["name"], *WORLD.position("changan.guild_manager"))
+            run_receive(capture, interaction, task_type=VaultNavigation)
+        elif args.changan:
+            from mhxy.task.changan import ChanganRoute
+
+            bot.vision.warmup_yolo()
+            run_receive(capture, CH9329Interaction(capture, enabled=True), ChanganRoute)
+        elif args.receive:
             bot.vision.warmup_yolo()
             print("双机领票会向被控机发送真实点击。请确保只有一个完整可见的游戏窗口；Ctrl+C 停止。", flush=True)
             run_receive(capture, CH9329Interaction(capture, enabled=True))

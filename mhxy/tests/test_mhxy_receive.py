@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from mhxy.mhxy_receive import Task
+from mhxy.task.paoshang import Task
 
 
 class TestReceiveFlow(unittest.TestCase):
@@ -20,7 +20,7 @@ class TestReceiveFlow(unittest.TestCase):
         def ocr(match=None, **_roi):
             patterns = match if isinstance(match, list) else [match]
             return [SimpleNamespace(name=text) for text in current if any(
-                pattern.search(text) if hasattr(pattern, "search") else pattern in text
+                pattern.search(text) if hasattr(pattern, "search") else pattern == text
                 for pattern in patterns
             )]
 
@@ -41,12 +41,42 @@ class TestReceiveFlow(unittest.TestCase):
     def test_receive(self):
         task = self.make_task([
             ("长安城[385,268]", "帮派主管"), ("我要回自己帮派",),
-            ("帮派[215,108]",), ("帮派车夫",), ("金库",),
-            ("无名城[21,14]",), ("白虎堂总管",), ("给我些任务",), ("白虎任务",),
+            ("帮派[215,108]",), ("帮派", "帮派车夫"), ("金库",),
+            ("无名城[21,14]",), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"), ("白虎任务",),
         ])
         self.assertTrue(task.run())
         self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
                          ["帮派主管", "我要回自己帮派", "帮派车夫", "金库", "白虎堂总管", "给我些任务"])
+
+    def test_start_in_guild_or_vault(self):
+        vault = [("金库", "白虎堂总管"), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"), ("白虎任务",)]
+        guild = [("帮派", "车夫"), ("帮派", "车夫"), ("金库",)]
+        for prefix, actions in [(guild, ["车夫", "金库"]), ([], [])]:
+            with self.subTest(actions=actions):
+                task = self.make_task(prefix + vault)
+                self.assertTrue(task.run())
+                self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
+                                 actions + ["白虎堂总管", "给我些任务"])
+
+    def test_apply_before_receive(self):
+        manager = ("金库", "白虎堂总管")
+        pending = ("给我些任务", "申请成为商人")
+        approved = ("给我些任务", "我暂时不想做商人了")
+        for reopen in ([], [manager]):
+            with self.subTest(reopen=reopen):
+                task = self.make_task([manager, manager, pending, pending, *reopen, approved, ("白虎任务",)])
+                self.assertTrue(task.run())
+                clicks = [call.args[0].name for call in task.click_box.call_args_list]
+                self.assertEqual(clicks, ["白虎堂总管", "申请成为商人"] +
+                                 ["白虎堂总管"] * len(reopen) + ["给我些任务"])
+
+    def test_unconfirmed_application_stops(self):
+        manager = ("金库", "白虎堂总管")
+        task = self.make_task([manager, manager, ("给我些任务", "申请成为商人")])
+        with self.assertRaisesRegex(RuntimeError, "未确认成为商人"):
+            task.run()
+        self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
+                         ["白虎堂总管", "申请成为商人"])
 
     def test_ticket_already_present(self):
         task = self.make_task([("白虎堂任务",)])
@@ -61,8 +91,8 @@ class TestReceiveFlow(unittest.TestCase):
 
     def test_unknown_receipt_does_not_reclick(self):
         task = self.make_task([
-            ("长安城", "帮派主管"), ("我要回自己帮派",), ("帮派",), ("车夫",),
-            ("金库",), ("金库",), ("白虎堂总管",), ("给我些任务",),
+            ("长安城", "帮派主管"), ("我要回自己帮派",), ("帮派",), ("帮派", "车夫"),
+            ("金库",), ("金库",), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"),
         ])
         with self.assertRaisesRegex(RuntimeError, "领票结果未确认"):
             task.run()
@@ -73,3 +103,11 @@ class TestReceiveFlow(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "主管名称可见"):
             task.run()
         task.click_box.assert_not_called()
+
+    def test_ticket_dialog_in_full_sentence(self):
+        task = self.make_task([("雄厚的资金是帮派强大的根本，给你银票，你去多为帮里赚些钱回来吧。",),
+                               ("我要交还银票取消任务",)])
+        task.next_frame()
+        self.assertTrue(task._ticket_received())
+        task.next_frame()
+        self.assertFalse(task._ticket_received())

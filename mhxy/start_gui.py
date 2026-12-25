@@ -22,7 +22,7 @@ def main():
         sys.stdout = sys.stderr = stream
 
     from ok import OK
-    from mhxy.mhxy_config import config
+    from mhxy.config.mhxy_config import config
 
     app = OK(config.copy())
     try:

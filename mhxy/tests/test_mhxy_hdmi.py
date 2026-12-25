@@ -7,8 +7,10 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from mhxy.mhxy_hdmi import CH9329Interaction, HdmiCapture, run_receive
-from mhxy.mhxy_receive import Task
+from mhxy.core.ch9329 import CH9329Interaction
+from mhxy.core.hdmi import HdmiCapture
+from mhxy.mhxy_hdmi import run_receive
+from mhxy.task.paoshang import Task
 from ok.feature.Box import Box
 
 
@@ -23,9 +25,7 @@ class TestHdmi(unittest.TestCase):
                                      mouse_click=Mock(return_value=(110, 220))),
         )
         self.bot.vision.extract_windows.return_value = [self.window]
-        self.bot.vision.match_template.return_value = (False, None)
-        self.bot.vision.match_text.return_value = (False, None)
-        self.bot.vision.is_battle_scene.return_value = False
+        self.bot.vision.blocked.return_value = False
         self.capture = HdmiCapture(self.bot, Event(), (640, 480))
         self.input = CH9329Interaction(self.capture, enabled=True)
 
@@ -73,7 +73,7 @@ class TestHdmi(unittest.TestCase):
     def test_captcha_blocks_click(self):
         self.set_frames(1, 2)
         self.capture.get_frame()
-        self.bot.vision.match_template.return_value = (True, (0, 0))
+        self.bot.vision.blocked.return_value = True
         with self.assertRaisesRegex(RuntimeError, "验证码"):
             self.input.click(10, 20)
         self.bot.hardware.mouse_click.assert_not_called()
@@ -102,3 +102,18 @@ class TestHdmi(unittest.TestCase):
         self.assertIsNone(task._npc(label, "商人"))
         self.bot.vision.detect.return_value = [merchant, merchant]
         self.assertIsNone(task._npc(label, "商人"))
+
+    def test_driver_uses_guild_and_unique_merchant_without_name(self):
+        task = Task(SimpleNamespace(scene=None, frame=self.frame), None)
+        task.npc_vision = self.bot.vision
+        merchant = dict(name="商人", confidence=.93, xyxy=(100, 100, 140, 160))
+        task.npc_vision.detect.return_value = [merchant]
+        for scene in ("长安城", "", "帮派主管"):
+            task.ocr = Mock(side_effect=lambda match, **roi: [scene] if match.search(scene) else [])
+            self.assertIsNone(task._driver())
+        task.ocr = Mock(return_value=["帮派[215,108]"])
+        self.assertEqual(task._driver().center(), (120, 130))
+        task.ocr.assert_called_once()
+        for hits in ([], [merchant, merchant], [merchant, {"name": "对话窗口"}]):
+            task.npc_vision.detect.return_value = hits
+            self.assertIsNone(task._driver())

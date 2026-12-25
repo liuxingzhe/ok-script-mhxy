@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "maps": [
+    {
+      "id": "changan",
+      "supports_tab_map": true,
+      "name": "长安城",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "changan.merchant", "name": "长安商人", "type": "npc", "uses": ["trade"], "position": [299, 114], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "changan.goods_merchant", "name": "长安货商", "type": "npc", "uses": ["trade"], "position": [396, 172], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "changan.guild_manager", "name": "帮派主管", "type": "npc", "uses": ["transfer"], "position": [385,268], "position_status": "verified", "yolo_class": "帮派主管"},
+        {"id": "changan.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [280, 43], "position_status": "verified", "yolo_class": "驿站老板"},
+        {"id": "changan.guojing_exit", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [8, 4], "position_status": "verified", "yolo_class": "传送点"},
+        {"id": "changan.guild_teleporter", "name": "帮派接引人", "type": "npc", "uses": ["transfer"], "position": [515, 224], "position_status": "verified", "yolo_class": "帮派接引人"}
+      ]
+    },
+    {
+      "id": "guojing",
+      "supports_tab_map": true,
+      "name": "大唐国境",
+      "aliases": [],
+      "ocr_aliases": ["大唐国"],
+      "points": [
+        {"id": "guojing.diyu_exit", "name": "地府入口", "type": "portal", "uses": ["transfer"], "position": [48,326], "position_status": "verified", "map_labels": ["地府", "出府"], "map_roi": [0.18,0.16,0.28,0.24], "yolo_class": "传送点"},
+        {"id": "guojing.changan_exit", "name": "长安城入口", "type": "portal", "uses": ["transfer"], "position": [200, 40], "position_status": "verified", "yolo_class": "传送点"},
+        {"id": "guojing.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [87, 250], "position_status": "verified", "yolo_class": "驿站老板"},
+        {"id": "guojing.guard", "name": "接引守卫", "type": "npc", "uses": ["transfer"], "position": [196, 299], "position_status": "verified", "map_labels": ["赤水洲", "未水洲", "赤水测"], "map_point": [315,116], "map_roi": [0.41,0.18,0.63,0.29], "yolo_class": "接引守卫"}
+      ]
+    },
+    {
+      "id": "diyu",
+      "supports_tab_map": true,
+      "name": "地府",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "diyu.merchant", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "diyu.goods_merchant", "name": "地府货商", "type": "npc", "uses": ["trade"], "position": [68,50], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "diyu.guojing_exit", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [146, 4], "position_status": "verified", "map_labels": ["大唐国境", "大唐国坑"], "map_point": [441,389], "map_roi": [0.51,0.77,0.72,0.84], "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "chishui",
+      "supports_tab_map": true,
+      "name": "赤水洲",
+      "aliases": [],
+      "ocr_aliases": ["水洲"],
+      "points": [
+        {"id": "chishui.nvba_exit", "name": "女魃墓入口", "type": "portal", "uses": ["transfer"], "position": [101, 80], "position_status": "verified", "map_labels": ["女魃墓", "女魅墓"], "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "nvba",
+      "supports_tab_map": true,
+      "name": "女魃墓",
+      "aliases": [],
+      "ocr_aliases": ["女魅墓"],
+      "points": [
+        {"id": "nvba.yandong_exit", "name": "东海岩洞入口", "type": "portal", "uses": ["transfer"], "position": [6,6], "position_status": "verified", "map_labels": ["东海岩洞", "岩洞"], "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "yandong",
+      "supports_tab_map": true,
+      "name": "东海岩洞",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "yandong.donghai_exit", "name": "东海湾入口", "type": "portal", "uses": ["transfer"], "position": [86,4], "position_status": "verified", "map_labels": ["东海湾", "东海灣"], "map_point": [280,365], "map_roi": [0.34,0.67,0.53,0.8], "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "donghai",
+      "supports_tab_map": true,
+      "name": "东海湾",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "donghai.boatman", "name": "船夫", "type": "npc", "uses": ["transfer"], "position": [150, 100], "position_status": "verified", "map_labels": ["傲来国"], "yolo_class": "驿站老板"}
+      ]
+    },
+    {
+      "id": "aolai",
+      "supports_tab_map": true,
+      "name": "傲来国",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "aolai.merchant", "name": "商人", "type": "npc", "uses": ["trade"], "position": [183,105], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "aolai.goods_merchant", "name": "货商", "type": "npc", "uses": ["trade"], "position": [104,105], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "aolai.huaguo_exit", "name": "花果山入口", "type": "portal", "uses": ["transfer"], "position": [218,146] ,"position_status": "verified", "map_labels": ["花果山"], "map_point": [480,132], "map_roi": [0.63,0.31,0.75,0.38], "yolo_class": "传送点"},
+        {"id": "aolai.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [58,98] ,"position_status": "verified", "map_labels": ["花果山"], "yolo_class": "驿站老板"}
+      ]
+    },
+    {
+      "id": "huaguo",
+      "supports_tab_map": true,
+      "name": "花果山",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "huaguo.land_god", "name": "花果山土地", "type": "npc", "uses": ["transfer"], "position": [28,98], "position_status": "verified", "map_labels": ["花果山土地", "北俱芦洲", "北T芒洲"], "map_point": [159,164], "map_roi": [0.18,0.29,0.34,0.38], "yolo_class": "土地"},
+        {"id": "huaguo.aolai_exit", "name": "傲来国入口", "type": "portal", "uses": ["transfer"], "position": [5,7], "position_status": "verified", "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "beiju",
+      "supports_tab_map": true,
+      "name": "北俱芦洲",
+      "aliases": ["北俱"],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "beiju.merchant", "name": "北俱商人", "type": "npc", "uses": ["trade"], "position": [168,38], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "beiju.goods_merchant", "name": "北俱货商", "type": "npc", "uses": ["trade"], "position": [160,117], "position_status": "verified", "map_point": [360,205], "yolo_class": "商人"},
+        {"id": "beiju.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [48, 122], "position_status": "verified", "yolo_class": "驿站老板"},
+        {"id": "beiju.huaguo_exit", "name": "花果山入口", "type": "portal", "uses": ["transfer"], "position": [195, 105], "position_status": "verified", "yolo_class": "传送点"},
+        {"id": "beiju.jiaowai_exit", "name": "长寿郊外入口", "type": "portal", "uses": ["transfer"], "position": [199, 10], "position_status": "verified", "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "jiaowai",
+      "supports_tab_map": true,
+      "name": "长寿郊外",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "jiaowai.beiju_exit", "name": "北俱芦洲入口", "type": "portal", "uses": ["transfer"], "position": [58, 70], "position_status": "verified", "yolo_class": "传送点"},
+        {"id": "jiaowai.changshou_exit", "name": "长寿村入口", "type": "portal", "uses": ["transfer"], "position": [160, 166], "position_status": "verified", "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "changshou",
+      "supports_tab_map": true,
+      "name": "长寿村",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "changshou.merchant", "name": "商人", "type": "npc", "uses": ["trade"], "position": [137,44], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "changshou.goods_merchant", "name": "货商", "type": "npc", "uses": ["trade"], "position": [75,23], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "changshou.jiaowai_exit", "name": "长寿郊外入口", "type": "portal", "uses": ["transfer"], "position": [144, 5], "position_status": "verified", "yolo_class": "传送点"}
+      ]
+    },
+    {
+      "id": "guild",
+      "supports_tab_map": false,
+      "name": "帮派",
+      "scope": "guild",
+      "aliases": [],
+      "ocr_aliases": [],
+      "points": [
+        {"id": "guild.driver", "name": "帮派车夫", "aliases": ["车夫"], "type": "npc", "uses": ["transfer"], "position": [215, 108], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "guild.changan_exit", "name": "帮派出口", "type": "portal", "uses": ["transfer"], "position": [140, 60], "position_status": "verified", "yolo_class": "传送点"},
+        {"id": "guild.vault_entrance", "name": "金库入口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "金库入口"}
+      ]
+    },
+    {
+      "id": "vault",
+      "supports_tab_map": false,
+      "name": "金库",
+      "scope": "guild",
+      "aliases": [],
+      "ocr_aliases": ["无名城"],
+      "points": [
+        {"id": "vault.manager", "name": "白虎堂总管", "type": "npc", "uses": ["apply_merchant", "accept_ticket", "submit_ticket", "trade"], "position": [21,14], "position_status": "verified", "yolo_class": "白虎堂总管"},
+        {"id": "vault.automaton", "name": "黄色机关人", "type": "npc", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "黄色机关人"},
+        {"id": "vault.guild_exit", "name": "金库出口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "传送点"}
+      ]
+    }
+  ],
+  "links": [
+    {"id": "vault.guild_exit.to_guild", "from": "vault.guild_exit", "to_map": "guild", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "pending"},
+    {"id": "guild.changan_exit.to_changan", "from": "guild.changan_exit", "to_map": "changan", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "changan.guild_manager.to_guild", "from": "changan.guild_manager", "to_map": "guild", "action": "talk_transfer", "option_text": "我要回自己帮派", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "guild.driver.to_vault", "from": "guild.driver", "to_map": "vault", "action": "talk_transfer", "option_text": "金库", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "vault.automaton.to_guild", "from": "vault.automaton", "to_map": "guild", "action": "talk_transfer", "option_text": "送我回路口", "option_match": "exact", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "changan.station.to_guojing", "from": "changan.station", "to_map": "guojing", "action": "talk_transfer", "prompt": "酆都", "option_text": "是的，我要去", "option_match": "exact", "transfer_seconds": null, "trading_allowed": true, "status": "observed"},
+    {"id": "changan.guojing_exit.to_guojing", "from": "changan.guojing_exit", "to_map": "guojing", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "guojing.changan_exit.to_changan", "from": "guojing.changan_exit", "to_map": "changan", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "guojing.diyu_exit.to_diyu", "from": "guojing.diyu_exit", "to_map": "diyu", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "diyu.guojing_exit.to_guojing", "from": "diyu.guojing_exit", "to_map": "guojing", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "guojing.guard.to_chishui", "from": "guojing.guard", "to_map": "chishui", "action": "talk_transfer", "option_text": "送我到赤水", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "chishui.nvba_exit.to_nvba", "from": "chishui.nvba_exit", "to_map": "nvba", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "nvba.yandong_exit.to_yandong", "from": "nvba.yandong_exit", "to_map": "yandong", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "yandong.donghai_exit.to_donghai", "from": "yandong.donghai_exit", "to_map": "donghai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "donghai.boatman.to_aolai", "from": "donghai.boatman", "to_map": "aolai", "action": "talk_transfer", "option_text": "送我到", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "aolai.huaguo_exit.to_huaguo", "from": "aolai.huaguo_exit", "to_map": "huaguo", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "huaguo.land_god.to_beiju", "from": "huaguo.land_god", "to_map": "beiju", "action": "talk_transfer", "option_text": "是的，我要", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "beiju.huaguo_exit.to_huaguo", "from": "beiju.huaguo_exit", "to_map": "huaguo", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "huaguo.aolai_exit.to_aolai", "from": "huaguo.aolai_exit", "to_map": "aolai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "beiju.jiaowai_exit.to_jiaowai", "from": "beiju.jiaowai_exit", "to_map": "jiaowai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "jiaowai.beiju_exit.to_beiju", "from": "jiaowai.beiju_exit", "to_map": "beiju", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "jiaowai.changshou_exit.to_changshou", "from": "jiaowai.changshou_exit", "to_map": "changshou", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "changshou.jiaowai_exit.to_jiaowai", "from": "changshou.jiaowai_exit", "to_map": "jiaowai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "beiju.station.to_changan", "from": "beiju.station", "to_map": "changan", "action": "talk_transfer", "option_text": "是的，我要", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "observed"},
+    {"id": "guild.vault_entrance.to_vault", "from": "guild.vault_entrance", "to_map": "vault", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "pending"}
+  ]
+}

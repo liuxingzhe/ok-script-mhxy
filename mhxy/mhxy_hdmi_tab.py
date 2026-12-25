@@ -4,7 +4,8 @@ from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import QLabel, QPushButton
 from ok.ui.qt.widget.CustomTab import CustomTab
 
-from mhxy.mhxy_hdmi import hdmi_preview, open_hdmi
+from mhxy.core.hdmi import open_hdmi
+from mhxy.mhxy_hdmi import hdmi_preview
 
 
 class HdmiTab(CustomTab):

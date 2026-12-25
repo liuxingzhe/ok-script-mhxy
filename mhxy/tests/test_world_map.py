@@ -1,0 +1,19 @@
+from mhxy.core.navigator import plan_route
+from mhxy.core.world_map import WORLD
+
+
+def test_pending_exits_and_aliases():
+    assert WORLD.scene("北俱")["id"] == "beiju"
+    assert WORLD.scene("无名城")["id"] == "vault"
+    assert [edge["from"] for _, edge in plan_route("无名城", "长安城", carrying_ticket=True)] == [
+        "vault.automaton", "guild.changan_exit"
+    ]
+    assert [edge["from"] for _, edge in plan_route("帮派", "金库")] == ["guild.driver"]
+    assert all(edge["status"] != "pending" for key in WORLD.maps for edge in WORLD.outgoing(key, False))
+
+
+def test_trading_filter(monkeypatch):
+    edge = plan_route("北俱", "长安城")[0][1]
+    monkeypatch.setitem(edge, "trading_allowed", False)
+    assert edge in list(WORLD.outgoing("beiju", False))
+    assert edge not in list(WORLD.outgoing("beiju", True))

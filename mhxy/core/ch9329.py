@@ -1,0 +1,60 @@
+from ok.device.interaction_methods.base import BaseInteraction
+
+
+class CH9329Interaction(BaseInteraction):
+    """双机导航和领票输入；每个决策帧最多提交一次。"""
+
+    def __init__(self, capture, *, enabled=False):
+        super().__init__(capture)
+        self.enabled = enabled
+        self.last_click_frame = None
+
+    def click(self, x=-1, y=-1, *, key="left", **_):
+        if not self.enabled or self.capture.exit_event.is_set():
+            raise RuntimeError("CH9329 输入未启用或已停止")
+        origin, frame_id = self.capture.origin, self.capture.frame_id
+        width, height = self.capture.window_size
+        if origin is None or frame_id == self.last_click_frame or not (0 <= x < width and 0 <= y < height):
+            raise RuntimeError("点击没有有效的新决策帧，或坐标越界")
+        reference = self.capture.decision_frame
+        frame = self.capture.get_frame()
+        if frame is None or self.capture.origin != origin:
+            raise RuntimeError("点击前无法确认原窗口位置，已取消")
+        bot = self.capture.bot
+        vision = bot.vision
+        if vision.blocked(frame):
+            raise RuntimeError("发现验证码或战斗，停止并等待人工处理")
+        if self.capture.exit_event.is_set():
+            raise RuntimeError("CH9329 输入已停止")
+        self.last_click_frame = self.capture.frame_id
+        bot.hardware.reference = reference
+        bot.hardware.origin = origin
+        if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key) is None:
+            raise RuntimeError("CH9329 未确认点击，停止且不重复提交")
+
+    def press_tab(self, expected_panel=None):
+        self._check_keyboard(expected_panel)
+        self.capture.bot.hardware.press_tab()
+
+    def press_f9(self):
+        self._check_keyboard(None)
+        self.capture.bot.hardware.press_f9()
+
+    def _check_keyboard(self, expected_panel):
+        from mhxy.core.tab_map import locate_tab
+
+        if not self.enabled or self.capture.exit_event.is_set():
+            raise RuntimeError("未启用键盘输入")
+        bot = self.capture.bot
+        origin = self.capture.origin
+        sample = bot.capture.capture_hdmi()
+        if sample is None or origin is None:
+            raise RuntimeError("无法确认窗口")
+        windows = bot.vision.extract_windows(sample[0], rescan=True)
+        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != origin:
+            raise RuntimeError("窗口发生变化")
+        frame = windows[0]["frame"]
+        if bot.vision.blocked(frame) or locate_tab(frame) != expected_panel:
+            raise RuntimeError("键盘操作前画面不符合预期")
+        if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame)):
+            raise RuntimeError("存在遮挡窗口")

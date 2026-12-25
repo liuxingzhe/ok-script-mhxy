@@ -11,5 +11,5 @@ if __name__ == "__main__":
     prepare_project()
     from ok.cli import main
 
-    sys.argv[1:1] = ["mcp", "--config", "mhxy.mhxy_config:config"]
+    sys.argv[1:1] = ["mcp", "--config", "mhxy.config.mhxy_config:config"]
     raise SystemExit(main())

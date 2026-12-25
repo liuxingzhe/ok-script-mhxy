@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 default_window_title = re.compile(r"^梦幻西游\s*ONLINE\b", re.IGNORECASE)
 
 config = {
@@ -12,7 +12,7 @@ config = {
     "config_folder": str(ROOT / "configs" / "mhxy"),
     "screenshots_folder": str(ROOT / "screenshots"),
     "custom_tabs": [["mhxy.mhxy_hdmi_tab", "HdmiTab"]],
-    "onetime_tasks": [["mhxy.mhxy_receive", "Task"]],
+    "onetime_tasks": [["mhxy.task.paoshang", "Task"]],
     "mcp": {"enabled": False, "artifact_directory": str(ROOT / "logs" / "mcp")},
     "ocr": {"default": {"lib": "onnxocr", "params": {"use_npu": False}}},
     "windows": {

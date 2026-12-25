@@ -1,0 +1,192 @@
+import re
+from functools import cached_property, lru_cache
+
+import cv2
+import numpy as np
+
+from mhxy.core.world_map import WORLD
+from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
+
+
+@lru_cache(maxsize=64)
+def template(name):
+    path = ASSETS / "templates" / name
+    image = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_UNCHANGED)
+    if image is None:
+        raise ValueError(f"模板无法读取 {path}")
+    return image
+
+
+def locations(frame, name, threshold=.94):
+    image = template(name)
+    h, w = image.shape[:2]
+    if frame.shape[0] < h or frame.shape[1] < w:
+        return []
+    if image.ndim == 2:
+        scores = cv2.matchTemplate(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), image, cv2.TM_CCOEFF_NORMED)
+    elif image.shape[2] == 4:
+        mask = image[:, :, 3]
+        scores = cv2.matchTemplate(frame, image[:, :, :3], cv2.TM_CCORR_NORMED, mask=mask)
+    else:
+        scores = cv2.matchTemplate(frame, image, cv2.TM_CCOEFF_NORMED)
+    valid = np.isfinite(scores) & (scores >= threshold)
+    peaks = valid & (scores == cv2.dilate(scores, np.ones((5, 5), np.uint8)))
+    return [(int(x), int(y)) for y, x in np.argwhere(peaks)]
+
+
+class Vision:
+    @cached_property
+    def model(self):
+        from ultralytics import YOLO
+        return YOLO(str(ASSETS / "models" / "best.pt"))
+
+    def warmup_yolo(self):
+        self.model.predict(np.zeros((480, 640, 3), np.uint8), verbose=False)
+
+    def detect(self, frame):
+        result = self.model.predict(frame, conf=.5, verbose=False)[0]
+        return [dict(name=result.names[int(label)], confidence=float(score),
+                     xyxy=tuple(round(v) for v in coords))
+                for *coords, score, label in result.boxes.data.tolist()]
+
+    def draw_debug(self, frame, data):
+        image = frame.copy()
+        for hit in data["hits"].values():
+            x, y, right, bottom = hit["xyxy"]
+            cv2.rectangle(image, (x, y), (right, bottom), (0, 255, 0), 1)
+            cv2.drawMarker(image, ((x + right)//2, (y + bottom)//2), (0, 0, 255), markerSize=9)
+        return image
+
+    _last_title = None
+
+    def extract_windows(self, full, *, rescan=False):
+        """只接受标题栏和底部工具栏位置一致的完整游戏窗口。"""
+        name = "window_tab_logo.png"
+        if self._last_title is not None and not rescan:
+            x, y = self._last_title
+            h, w = template(name).shape[:2]
+            if locations(full[y:y+h, x:x+w], name, .90):
+                window = self._window_at(full, x, y)
+                if window is not None:
+                    return [window]
+
+        self._last_title = None
+        hits = locations(full, name, .90)
+        if len(hits) != 1:
+            return []
+        window = self._window_at(full, *hits[0])
+        if window is None:
+            return []
+        self._last_title = hits[0]
+        return [window]
+
+    @staticmethod
+    def _window_at(full, x, y):
+        width, height = WINDOW
+        left, top = x + TITLE_OFFSET[0], y + TITLE_OFFSET[1]
+        if left < 0 or top < 0 or left + width > full.shape[1] or top + height > full.shape[0]:
+            return None
+        frame = full[top:top + height, left:left + width]
+        toolbar = frame[453:475, 269:281]
+        if not locations(toolbar, "toolbar.png", .85):
+            return None
+        return dict(left=left, top=top, width=width, height=height, frame=frame.copy())
+
+    def match_template(self, frame, name, threshold=.94):
+        hits = locations(frame, name, threshold)
+        return bool(hits), hits[0] if len(hits) == 1 else None
+
+    def goods_icon(self, frame, item):
+        from mhxy.config.goods import REFERENCE_PRICES
+        if not any(item in items for items in REFERENCE_PRICES.values()):
+            return None
+        icon = {"帽子": "布帽", "扇子": "折扇"}.get(item, item)
+        name = f"goods/{icon}.png"
+        hits = locations(frame, name)
+        if len(hits) != 1:
+            return None
+        h, w = template(name).shape[:2]
+        return hits[0][0] + w//2, hits[0][1] + h//2
+
+    def dialog_box(self, frame, option):
+        from ok.feature.Box import Box
+        names = {
+            "我要回自己帮派": "return_guild",
+            "金库": "enter_vault",
+            "给我些任务": "receive",
+            "申请成为商人": "apply_merchant",
+            "我暂时不想做商人": "merchant_active",
+            "购买商品": "buy",
+        }
+        if option not in names:
+            return None
+        name = f"paoshang/{names[option]}.png"
+        hits = locations(frame[260:400, 65:582], name)
+        if len(hits) != 1:
+            return None
+        x, y = hits[0]
+        h, w = template(name).shape[:2]
+        return Box(x+65, y+260, w, h, name=option)
+
+    def is_battle_scene(self, frame):
+        # 右侧战斗菜单有展开和精简两种布局。
+        menu = "".join(self.texts(frame[:, -96:])).replace(" ", "")
+        return "逃跑" in menu or ("捕捉" in menu and "自动" in menu)
+
+    @cached_property
+    def reader(self):
+        from rapidocr import RapidOCR
+        return RapidOCR()
+
+    def texts(self, frame):
+        result = self.reader(frame)
+        if not result.txts:
+            return []
+        return [s for s, score in zip(result.txts, result.scores) if score >= .8]
+
+    def read_location(self, frame):
+        """读取左上角地名；只有完整数字对才返回坐标。"""
+        values = set()
+        texts = self.texts(frame[23:46, 10:150])
+        if not texts:
+            label = cv2.resize(frame[25:43, 18:137], None, fx=3, fy=3)
+            result = self.reader(label, use_det=False, use_cls=False)
+            if result.txts and result.scores[0] >= .8:
+                texts = result.txts
+        for text in texts:
+            match = re.fullmatch(r"([一-龥]+)(?:[\[（(【](\d{1,3})[,，](\d{1,3})[\]）)】])?",
+                                 "".join(text.split()))
+            if not match:
+                continue
+            name, x, y = match.groups()
+            if name in WORLD.names:
+                name = WORLD.scene(name)["name"]
+            elif x is None:
+                continue
+            values.add((name, (int(x), int(y)) if x is not None else None))
+        return values.pop() if len(values) == 1 else None
+
+    def read_scene(self, frame):
+        location = self.read_location(frame)
+        return location[0] if location else None
+
+    def read_position(self, frame):
+        location = self.read_location(frame)
+        if location and location[1] is not None:
+            return (location[0], *location[1])
+        return None
+
+    def read_amount(self, images):
+        """传入同一金额区域的连续帧，任意一帧读数不一致即拒绝。"""
+        values = []
+        for image in images:
+            parts = self.texts(image)
+            if len(parts) != 1 or not re.fullmatch(r"[0-9]{1,9}", parts[0]):
+                return None
+            values.append(int(parts[0]))
+        return values[0] if len(values) >= 2 and len(set(values)) == 1 else None
+
+    def blocked(self, frame):
+        return (self.match_template(frame, "paoshang/captcha_buttons.png", .80)[0]
+                or self.is_battle_scene(frame)
+                or any("请鼠标点选移动着的" in s for s in self.texts(frame[129:169, 134:372])))
