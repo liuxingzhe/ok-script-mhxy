@@ -17,6 +17,7 @@ from ok.feature.Box import Box
 @pytest.fixture
 def setup_trace(tmp_path, monkeypatch):
     monkeypatch.setattr("mhxy.core.diagnostics.ROOT", tmp_path)
+    monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", "error")
     camera, vision, stop = Mock(), Mock(), Event()
     mouse = Mouse(camera, vision, stop)
     mouse.screen_width, mouse.screen_height = 800, 600
@@ -87,3 +88,30 @@ def test_first_failure_kept_even_if_retry_succeeds(setup_trace):
     assert set(info["帧"]) == {"before"}
     assert not (root.parent / "timeouts").exists()
     assert task._click_once.call_count == 2 and mouse.trace is None
+
+
+@pytest.mark.parametrize("mode", ["all", "error", "off"])
+@pytest.mark.parametrize("failed", [True, False])
+def test_screenshot_modes(setup_trace, monkeypatch, mode, failed):
+    capture, mouse, root = setup_trace
+    monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", mode)
+    box = Box(100, 100, 40, 80)
+    with patch("mhxy.core.mouse.cursor_tip", return_value=(140, 170)):
+        try:
+            with trace_interaction(capture, "changan.merchant", "长安商人", 0, box):
+                mouse.mouse_click(140, 170, option_box=box)
+                capture.get_frame()
+                capture.get_frame()
+                if failed:
+                    raise RuntimeError("对话超时")
+        except RuntimeError as exc:
+            assert failed and str(exc) == "对话超时"
+    assert mouse.trace is None
+    if mode == "off" or (mode == "error" and not failed):
+        assert not root.exists()
+        return
+    folder, = root.iterdir()
+    info = json.loads((folder / "info.json").read_text("utf8"))
+    assert info["结果"] == ("失败" if failed else "成功")
+    assert folder.name.endswith(info["结果"])
+    assert {p.stem for p in folder.glob("*.png")} == {"before", "hover", "after", "result"}

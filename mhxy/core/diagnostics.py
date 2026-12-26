@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 
 from mhxy.config.device import WINDOW
-from mhxy.config.mhxy_config import ROOT
+from mhxy.config.mhxy_config import ROOT, SAVE_INTERACTIONS
 from mhxy.core.shop_digits import amount, stock_count
 
 
@@ -48,7 +48,7 @@ def save_timeout(frame, reason, vision):
 
 
 class InteractionTrace:
-    """只引用本次交互的游戏窗口帧，失败时才编码写盘。"""
+    """只引用本次交互的游戏窗口帧，按配置在结束时写盘。"""
 
     def __init__(self, pid, name, attempt, box):
         self.start = monotonic()
@@ -68,10 +68,12 @@ class InteractionTrace:
     def save(self, capture, error):
         if self.clicked and "after" in self.frames:
             self.record("result", capture.decision_frame, capture.frame_id, capture.origin)
-        self.data.update(原因=str(error), 异常=type(error).__name__,
-                         耗时ms=round((monotonic()-self.start)*1000))
+        status = "成功" if error is None else "失败"
+        self.data.update(结果=status, 耗时ms=round((monotonic()-self.start)*1000))
+        if error is not None:
+            self.data.update(原因=str(error), 异常=type(error).__name__)
         folder = ROOT / "mhxy/logs/interactions" / (
-            datetime.now().strftime("%Y%m%d_%H%M%S_%f") + "_" + self.data["目标"])
+            datetime.now().strftime("%Y%m%d_%H%M%S_%f") + "_" + self.data["目标"] + "_" + status)
         folder.mkdir(parents=True)
         for stage, frame in self.frames.items():
             (folder / f"{stage}.png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
@@ -88,28 +90,31 @@ class InteractionTrace:
                 logging.exception("现场窗口检测失败")
         (folder / "info.json").write_text(json.dumps(self.data, ensure_ascii=False, indent=2,
                                                       default=lambda n: n.item() if isinstance(n, np.generic) else str(n)), encoding="utf8")
-        logging.warning("NPC 交互现场已保存 %s", folder)
+        logging.info("NPC 交互现场已保存 %s", folder)
 
 
 @contextmanager
 def trace_interaction(capture, pid, name, attempt, box):
-    if not isinstance(getattr(capture, "decision_frame", None), np.ndarray):
+    if SAVE_INTERACTIONS == "off" or not isinstance(getattr(capture, "decision_frame", None), np.ndarray):
         yield
         return
     mouse = capture.bot.hardware
     trace = InteractionTrace(pid, name, attempt, box)
     trace.record("before", capture.decision_frame, capture.frame_id, capture.origin)
     mouse.trace = trace
+    failure = None
     try:
         yield
     except Exception as error:
-        try:
-            trace.save(capture, error)
-        except Exception:
-            logging.exception("NPC 交互留图失败")
+        failure = error
         raise
     finally:
         mouse.trace = None
+        if failure is not None or SAVE_INTERACTIONS == "all":
+            try:
+                trace.save(capture, failure)
+            except Exception:
+                logging.exception("NPC 交互留图失败")
 
 
 def save_failure(decision, preview):
