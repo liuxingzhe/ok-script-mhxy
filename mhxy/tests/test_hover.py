@@ -95,7 +95,8 @@ def test_map_highlight_only_allowed_before_stable_hover(changed_after_hover):
     ([(300, 200)]*2, False, 1),
     ([(382, 224)]*8, False, 4),
 ])
-def test_click_requires_stable_hover(samples, success, moves):
+@patch("mhxy.core.mouse.save_timeout")
+def test_click_requires_stable_hover(save, samples, success, moves):
     panel = changan_panel()
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse = Mouse(Mock(), Mock(), Event())
@@ -119,6 +120,33 @@ def test_click_requires_stable_hover(samples, success, moves):
                 mouse.mouse_click(u+100, v+50, map_target=(384, 224))
             mouse._send.assert_not_called()
     assert mouse.move_verified.call_count == moves
+
+@pytest.mark.parametrize("offsets,success", [
+    ([None, 1, 1], True), ([0, None, 0, 0], True),
+    ([None]*5, False), ([1, 0, 1, 0, 1], False), ([4], False),
+])
+def test_map_hover_reacquires_without_moving(offsets, success):
+    panel = changan_panel()
+    target = (299, 114)
+    u, v = panel.project(*target)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse.vision.blocked.return_value = False
+    mouse.move_verified = Mock(return_value=((100+u, 50+v), frame))
+    mouse._cursor_frame = Mock(side_effect=[
+        (None if d is None else (100+u+d, 50+v), frame) for d in offsets])
+    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
+            "mhxy.core.mouse.read_hover", return_value=target), patch("mhxy.core.mouse.save_timeout") as save:
+        if success:
+            tip, _, actual = mouse._aim_map(panel, target)
+            assert tip == (100+u+offsets[-1], 50+v) and actual == target
+            save.assert_not_called()
+        else:
+            with pytest.raises(RuntimeError):
+                mouse._aim_map(panel, target)
+            save.assert_called_once()
+    mouse.move_verified.assert_called_once()
 
 
 @pytest.mark.parametrize("offsets,success", [

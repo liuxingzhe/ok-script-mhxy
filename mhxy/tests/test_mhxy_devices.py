@@ -337,3 +337,32 @@ def test_merchant_final_frame_even_when_background_unchanged(targets):
         with pytest.raises(MerchantMoved):
             mouse.mouse_click(120, 140, option_box=box)
         mouse._click_button.assert_not_called()
+
+
+@pytest.mark.parametrize("highlight, moved", [(True, False), (False, False), (True, True)])
+def test_merchant_hidden_by_hover_requires_still_highlight(highlight, moved):
+    from mhxy.core.mouse import MerchantMoved
+    from ok.feature.Box import Box
+
+    before = np.random.default_rng(7).integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    before[271:293, 240:320] = 0
+    before[275:285, 255:305:3] = (0, 220, 255)
+    after = np.roll(before, 12, axis=1) if moved else before.copy()
+    if highlight:
+        after[275:285, 255:305:3] = (0, 0, 255)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = before
+    mouse.vision.blocked.return_value = False
+    mouse.vision.detect.side_effect = [[], [dict(name="商人", xyxy=(258, 176, 303, 271))]]
+    mouse._start_cursor = Mock(return_value=((279, 225), after))
+    mouse._verified_frame = Mock(return_value=((279, 225), after))
+    mouse._click_button = Mock()
+    box = Box(278, 221, 5, 5, name="商人躯干")
+    if highlight and not moved:
+        mouse.mouse_click(280, 223, option_box=box)
+        mouse._click_button.assert_called_once_with("left")
+    else:
+        with pytest.raises(MerchantMoved):
+            mouse.mouse_click(280, 223, option_box=box)
+        mouse._click_button.assert_not_called()

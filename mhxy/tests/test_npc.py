@@ -165,3 +165,34 @@ def test_merchant_without_coordinates_requires_stable_background(npc, monkeypatc
     npc.wait_until.side_effect = wait
     assert npc._target("diyu.merchant") is npc._npc.return_value
     npc._npc.assert_called_with("地府商人", "商人")
+
+
+@pytest.mark.parametrize("repeat", [True, False])
+def test_ground_changed_reselects_once(npc, monkeypatch, repeat):
+    from mhxy.core.mouse import TargetChanged
+    import mhxy.core.npc as module
+
+    save = Mock()
+    monkeypatch.setattr(module, "save_timeout", save)
+    monkeypatch.setattr(module, "scene_still", lambda *_: True)
+    npc.click.side_effect = [TargetChanged(), TargetChanged() if repeat else True]
+    box = Box(290, 155, 48, 80)
+    if repeat:
+        with pytest.raises(TargetChanged):
+            npc._walk_beside(box)
+        save.assert_called_once()
+    else:
+        assert npc._walk_beside(box)
+        save.assert_not_called()
+    first, second = npc.click.call_args_list
+    assert max(abs(a-b) for a, b in zip(first.args, second.args)) >= 24
+
+
+def test_ground_changed_stops_on_new_map(npc, monkeypatch):
+    from mhxy.core.mouse import TargetChanged
+    monkeypatch.setattr("mhxy.core.npc.save_timeout", Mock())
+    npc.click.side_effect = TargetChanged()
+    npc._scene.return_value = False
+    with pytest.raises(TargetChanged):
+        npc._walk_beside(Box(290, 155, 48, 80))
+    npc.click.assert_called_once()

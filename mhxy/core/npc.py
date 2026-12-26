@@ -9,7 +9,7 @@ from mhxy.core.world_map import WORLD
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
-from mhxy.core.mouse import MerchantMoved
+from mhxy.core.mouse import MerchantMoved, TargetChanged
 
 
 class InteractionTimeout(RuntimeError):
@@ -20,7 +20,7 @@ def is_merchant(point):
     return point["yolo_class"] == "商人" and "trade" in point["uses"]
 
 
-def nearby_ground(frame, box, hits):
+def nearby_ground(frame, box, hits, avoid=None):
     """在 NPC 脚边两侧采样，避开界面、检测框和纹理复杂的区域。"""
     height, width = frame.shape[:2]
     cx, foot = box.center()[0], box.y + box.height
@@ -28,6 +28,8 @@ def nearby_ground(frame, box, hits):
     for _ in range(32):
         x = cx + choice((-1, 1)) * randint(radius, radius * 3 // 2)
         y = foot + randint(-radius // 2, radius // 2)
+        if avoid and abs(x-avoid[0]) < 24 and abs(y-avoid[1]) < 24:
+            continue
         if not (width*.06 < x < width*.74 and height*.16 < y < height*.88):
             continue
         if any(l-10 <= x <= r+10 and t-10 <= y <= b+20 for l, t, r, b in (h["xyxy"] for h in hits)):
@@ -62,19 +64,43 @@ class NpcInteraction:
             self._walk_beside(Box(w//2-24, h//2-80, 48, 80))
 
     def _walk_beside(self, box):
-        hits = self.npc_vision.detect(self.frame)
-        if any(h["name"].endswith("窗口") for h in hits) or self.npc_vision.blocked(self.frame):
-            return False
-        point = nearby_ground(self.frame, box, hits)
-        return bool(point and self.click(*point, name="走到 NPC 旁", after_sleep=1.6))
+        before = self.frame
+        point = None
+        for attempt in range(2):
+            hits = self.npc_vision.detect(self.frame)
+            if any(h["name"].endswith("窗口") for h in hits) or self.npc_vision.blocked(self.frame):
+                return False
+            point = nearby_ground(self.frame, box, hits, point)
+            if not point:
+                return False
+            try:
+                return bool(self.click(*point, name="走到 NPC 旁", after_sleep=1.6))
+            except TargetChanged as error:
+                self.next_frame()
+                scene = self.npc_vision.read_scene(before)
+                if attempt or not scene or not self._scene(scene) or not scene_still(before, self.frame):
+                    save_timeout(self.frame, f"让位失败 {point}，{error}", self.npc_vision)
+                    raise
 
     def _prepare_retry(self, pid, box):
         if not self._scene(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
             return False
         point = WORLD.points[pid]
         if is_merchant(point):
-            # 交易对话没打开时不再补点地面。由 _target 从新帧重新定位。
-            return not any(h["name"].endswith("窗口") for h in self.npc_vision.detect(self.frame))
+            hits = self.npc_vision.detect(self.frame)
+            if any(h["name"].endswith("窗口") for h in hits):
+                return False
+            if not any(h["name"] == point["yolo_class"] for h in hits) and isinstance(
+                    self.executor.interaction, CH9329Interaction):
+                # 移出气泡范围后重新识别，不点地面。
+                capture = self.executor.method
+                left, top = capture.origin
+                x, y = box.center()
+                offset = randint(66, 92)
+                capture.bot.hardware.move_verified(left+x+(offset if x < self.frame.shape[1]//2 else -offset),
+                                                   top+y, tolerance=6)
+                self.next_frame()
+            return True
         current = self._npc(point["yolo_class"])
         if not current:
             return False
