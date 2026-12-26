@@ -385,7 +385,7 @@ class Mouse:
             tip, window, actual = self._aim_map(panel, map_target)
             x, y = tip
         else:
-            if panel is not None and (x-self.origin[0], y-self.origin[1], button) != panel.close_point(self.reference):
+            if panel is not None and not panel.can_close(x-self.origin[0], y-self.origin[1], button):
                 raise RuntimeError("地图点击缺少悬停校验目标")
             tip, window = self.move_verified(x, y, tolerance=4, option_box=option_box, randomize=True)
             x, y = tip

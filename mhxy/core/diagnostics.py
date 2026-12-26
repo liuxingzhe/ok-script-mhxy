@@ -14,12 +14,18 @@ from mhxy.config.mhxy_config import ROOT, SAVE_INTERACTIONS
 from mhxy.core.shop_digits import amount, stock_count
 
 
+def _screenshot_folder(label):
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    folder = ROOT / "mhxy/logs/screenshots" / f"{stamp}_{label}"
+    folder.mkdir(parents=True)
+    return folder
+
+
 def save_timeout(frame, reason, vision):
     if not isinstance(frame, np.ndarray):
         return
-    path = ROOT / "mhxy/logs/timeouts" / datetime.now().strftime("%Y-%m-%d_%H-%M-%S_%f")
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path = _screenshot_folder("超时") / "timeout"
         path.with_suffix(".png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
         data = {"原因": reason}
         try:
@@ -42,7 +48,7 @@ def save_timeout(frame, reason, vision):
         except Exception as error:
             data["识别异常"] = str(error)
         path.with_suffix(".json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
-        logging.warning("识别超时现场已保存 %s", path)
+        logging.warning("识别超时现场已保存 %s", path.parent)
     except Exception:
         logging.exception("超时留图失败")
 
@@ -72,9 +78,7 @@ class InteractionTrace:
         self.data.update(结果=status, 耗时ms=round((monotonic()-self.start)*1000))
         if error is not None:
             self.data.update(原因=str(error), 异常=type(error).__name__)
-        folder = ROOT / "mhxy/logs/interactions" / (
-            datetime.now().strftime("%Y%m%d_%H%M%S_%f") + "_" + self.data["目标"] + "_" + status)
-        folder.mkdir(parents=True)
+        folder = _screenshot_folder(f"交互_{self.data['目标']}_{status}")
         for stage, frame in self.frames.items():
             (folder / f"{stage}.png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
             try:
@@ -120,8 +124,7 @@ def trace_interaction(capture, pid, name, attempt, box):
 def save_failure(decision, preview):
     """保留异常堆栈和已有的游戏画面，不再取帧或调用模型。"""
     try:
-        folder = ROOT / "mhxy/logs/errors" / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        folder.mkdir(parents=True)
+        folder = _screenshot_folder("异常")
         (folder / "error.txt").write_text(traceback.format_exc(), encoding="utf8")
         for name, frame in (("decision", decision), ("preview", preview)):
             if isinstance(frame, np.ndarray) and frame.shape[:2] == WINDOW[::-1]:

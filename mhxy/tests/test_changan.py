@@ -53,19 +53,20 @@ def test_quotes_follow_shelf_without_parking_mouse(covered):
         move.assert_not_called()
 
 
-@pytest.mark.parametrize("dark", [True, False])
-def test_close_shop_uses_only_one_button(dark):
-    task = Mock(frame=np.full((480, 640, 3), 40 if dark else 200, np.uint8))
-    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)):
+@pytest.mark.parametrize("index, key, lo, hi, row", [
+    (0, "left", 593, 593, 57),
+    (1, "right", 258, 401, 57),
+    (2, "right", 88, 568, 430),
+])
+def test_close_shop_uses_only_one_button(index, key, lo, hi, row):
+    task = Mock()
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)), patch(
+            "mhxy.core.window_close.choice", side_effect=lambda areas: areas[index]):
         Task._close_shop(task)
-    if dark:
-        x, y = task.click.call_args.args
-        assert x == 330 and 140 <= y <= 170
-        assert task.click.call_args.kwargs["key"] == "right"
-        task._click_once.assert_not_called()
-    else:
-        task.click.assert_not_called()
-        task._click_once.assert_called_once()
+    task.click.assert_called_once()
+    x, y = task.click.call_args.args
+    assert lo <= x <= hi and y == row
+    assert task.click.call_args.kwargs["key"] == key
     task._wait.assert_called_once()
 
 

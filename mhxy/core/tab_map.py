@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from mhxy.core.vision import locations
+from mhxy.core.window_close import close_areas, close_point
 from mhxy.core.world_map import WORLD
 from mhxy.core.diagnostics import save_timeout
 
@@ -18,13 +19,14 @@ class TabMap:
     bounds: tuple[int, int, int, int]
     scale: tuple[float, float]
 
-    def close_point(self, frame):
+    def close_areas(self):
         left, top, right, _ = self.bounds
-        # 路径栏右侧空白区。窄地图的工具栏在绘图区右侧。
-        x, y = (left+right)//2 + 50, top-19
-        if y >= 6 and frame[y-5:y+6, x-5:x+6].max() < 85:
-            return x, y, "right"
-        return right + (-3 if self.scene == "长安城" else 71), top-49, "left"
+        cross = right + (-3 if self.scene == "长安城" else 71)
+        return close_areas(cross, top-49, (left+75, left+155))
+
+    def can_close(self, x, y, button):
+        return any(a <= x <= b and y == row and button == key
+                   for a, b, row, key in self.close_areas())
 
     def project(self, x, y):
         u = round(self.origin[0] + self.scale[0] * x)
@@ -170,7 +172,7 @@ class Walker:
         frame = self.frame()
         if locate_tab(frame) != panel:
             return
-        x, y, key = panel.close_point(frame)
+        x, y, key = close_point(panel.close_areas())
         self.interaction.click(x, y, key=key)
         self.wait(lambda f: locate_tab(f) is None and self.vision.read_scene(f), 5, "地图未关闭")
 

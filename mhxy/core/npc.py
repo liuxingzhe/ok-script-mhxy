@@ -6,6 +6,7 @@ import cv2
 from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
+from mhxy.core.vision import diyu_entrance_visible
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
@@ -203,9 +204,11 @@ class NpcInteraction:
         misses = 0
         merchant = is_merchant(point)
         arrived = stable(lambda: self._scene(portal_destination))
+        portal_sample = None
+        portal_f9 = False
 
         def detect():
-            nonlocal previous, misses
+            nonlocal previous, misses, portal_sample, portal_f9
             now = monotonic() if merchant else None
             if portal_destination:
                 if arrived():
@@ -213,6 +216,7 @@ class NpcInteraction:
                 if self.npc_vision.is_battle_scene(self.frame):
                     raise RuntimeError("步行过图遇到战斗")
             if not self._scene(scene):
+                portal_sample = None
                 previous = None
                 return None
             position = self.npc_vision.read_position(self.frame) if "trade" in point["uses"] else None
@@ -229,10 +233,24 @@ class NpcInteraction:
             if box is None:
                 previous = None
                 misses += 1
-                if misses == 3 and not self.f9_used and (point["type"] == "npc" or portal_destination):
+                if portal_destination and not portal_f9:
+                    # 先看入口地标，岩壁也被挡住时才用地形停稳兜底。
+                    hide = pid == "guojing.diyu_exit" and diyu_entrance_visible(self.frame)
+                    if not hide:
+                        stamp = monotonic()
+                        if portal_sample is None:
+                            portal_sample = stamp, self.frame
+                        elif stamp - portal_sample[0] >= .8:
+                            hide = scene_still(portal_sample[1], self.frame)
+                            portal_sample = None
+                    if hide:
+                        self.executor.interaction.press_f9()
+                        portal_f9 = True
+                elif not portal_destination and misses == 3 and not self.f9_used and point["type"] == "npc":
                     self.f9_used = True
                     self.executor.interaction.press_f9()
                 return None
+            portal_sample = None
             x, y = box.center()
             if previous:
                 px, py, pos, since, frame = previous

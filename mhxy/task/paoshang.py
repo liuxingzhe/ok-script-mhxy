@@ -13,6 +13,7 @@ from mhxy.core.records import append_record, local_time, period, price_book
 from mhxy.core.trade import best_sale, market_cycle, phase, plan_buy
 from mhxy.config.mhxy_config import ROOT
 from mhxy.core.tab_map import Walker, locate_tab
+from mhxy.core.window_close import close_areas, close_point
 from mhxy.core.world_map import WORLD
 from mhxy.core.navigator import Navigator
 from mhxy.core.checks import stable, text_at
@@ -483,8 +484,8 @@ class Task(Navigator, BaseTask):
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
-        # 货架与行囊间的深色边框，避开两侧物品和下方交易按钮。
-        x, y = dx + 320, dy + randint(135, 165)
+        areas = close_areas(dx+583, dy+52, (dx+248, dx+391), dy+425)
+        x, y, key = close_point(areas)
         if stock is not None:
             # 顺路移到关窗位置，让最后一个图标露出，再核对整排。
             capture = self.executor.method
@@ -493,12 +494,8 @@ class Task(Navigator, BaseTask):
             dx, dy = self._wait(lambda: self._stock() == stock and shop_origin(self.ocr()),
                                 "商品刷新，丢弃本次报价", timeout=15)
             x, y = x + dx - origin[0], y + dy - origin[1]
-        # 取光标尖端上方的边框，避开箭头自身。
-        if self.frame[y-16:y-6, x-5:x+5].max() < 80:
-            if not self.click(x, y, key="right", name="右键关闭货商"):
-                raise RuntimeError("货商窗口右键未执行")
-        else:
-            self._click_once(Box(dx+576, dy+45, 14, 14, name="关闭货商"), "关闭货商")
+        if not self.click(x, y, key=key, name="关闭货商"):
+            raise RuntimeError("货商窗口关闭点击未执行")
         self._wait(lambda: self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES and shop_origin(self.ocr()) is None, "货商窗口未关闭")
 
 

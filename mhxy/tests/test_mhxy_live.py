@@ -75,6 +75,6 @@ def test_click_during_warmup_and_task_failure(tmp_path, monkeypatch):
     capture.bot.close.assert_called_once()
     logs = tmp_path / "mhxy/logs"
     assert "模拟点击异常" in (logs / "background.log").read_text("utf8")
-    folder, = (logs / "errors").iterdir()
+    folder, = (logs / "screenshots").glob("*_异常")
     assert (folder / "preview.png").exists()
     assert "模拟点击异常" in (folder / "error.txt").read_text("utf8")

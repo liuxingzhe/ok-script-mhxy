@@ -33,7 +33,7 @@ def setup_trace(tmp_path, monkeypatch):
     mouse.reference = capture.get_frame()
     mouse.origin = capture.origin
     mouse._click_button = Mock()
-    yield capture, mouse, tmp_path / "mhxy/logs/interactions"
+    yield capture, mouse, tmp_path / "mhxy/logs/screenshots"
     mouse.close()
 
 
@@ -86,7 +86,7 @@ def test_first_failure_kept_even_if_retry_succeeds(setup_trace):
     assert info["尝试"] == 1 and info["原因"] == "未打开"
     assert info["检测框xywh"] == [100, 100, 40, 80]
     assert set(info["帧"]) == {"before"}
-    assert not (root.parent / "timeouts").exists()
+    assert "_交互_" in folder.name
     assert task._click_once.call_count == 2 and mouse.trace is None
 
 

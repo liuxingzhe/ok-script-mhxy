@@ -58,7 +58,8 @@ def test_wrong_tab_never_clicks():
 
 
 def test_ticket_walk_exit_and_merchant(monkeypatch):
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0., .5]))
+    from itertools import count
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=count(0, .5)))
     nav = Navigator()
     nav.carrying_ticket = True
     assert "guojing.diyu_exit.to_diyu" in nav.routes
@@ -117,14 +118,18 @@ def test_walk_clicks_once_and_confirms_twice(mode):
         ("长安城", (386, 268)), ("长安城", (386, 268)),
     ]
     panels = [None] + [changan_panel()] * (2 if mode == "auto" else 4) + [None]
-    with patch("mhxy.core.tab_map.locate_tab", side_effect=panels):
+    with patch("mhxy.core.tab_map.locate_tab", side_effect=panels), patch(
+            "mhxy.core.window_close.choice", side_effect=lambda areas: areas[int(mode == "right")]):
         assert Walker(capture, interaction).walk("长安城", 385, 268) == ("长安城", 386, 268)
     interaction.click.assert_any_call(*changan_panel().project(385, 268), map_target=(385, 268))
     interaction.press_tab.assert_called_once_with()
     assert interaction.click.call_count == (1 if mode == "auto" else 2)
     if mode != "auto":
-        point = (370, 91) if mode == "right" else (590, 61)
-        interaction.click.assert_called_with(*point, key=mode)
+        x, y = interaction.click.call_args.args
+        assert interaction.click.call_args.kwargs["key"] == mode
+        assert y == 61 and (123 <= x <= 203 if mode == "right" else x == 590)
+        assert changan_panel().can_close(x, y, mode)
+        assert not changan_panel().can_close(x, 425, "right")
 
 
 def test_reject_unmapped_scene_and_changed_origin():
@@ -226,7 +231,7 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
     far = Box(10, 100, 43, 64)
     moving = Box(375, 135, 43, 64)
     near = Box(334, 133, 43, 64)
-    nav._npc = Mock(side_effect=[far, far, None, moving, near, near])
+    nav._npc = Mock()
 
     def wait(check, **kwargs):
         for _ in range(8):
@@ -235,10 +240,38 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
         pytest.fail("未确认传送点或地府")
 
     nav.wait_until = wait
-    nav.goto("diyu", start="guojing")
+    nav.f9_used = True  # 前面的 NPC 已经用过 F9
+    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1, 2, 3]), patch(
+            "mhxy.core.npc.scene_still", side_effect=[False, True]):
+        nav._npc.side_effect = [far, far, None, None, None, moving, near, near]
+        nav.goto("diyu", start="guojing")
     nav.executor.interaction.press_f9.assert_called_once()
     nav._click_once.assert_called_once_with(near, "地府入口")
-    assert nav._npc.call_count == 6
+    assert nav._npc.call_count == 8
+
+
+def test_diyu_entrance_hides_players_without_waiting_for_stop():
+    nav = Navigator()
+    nav.executor = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.is_battle_scene.return_value = False
+    nav._scene = lambda scene: scene == "guojing"
+    nav._npc = Mock(return_value=None)
+
+    def wait(check, **kwargs):
+        nav.frame = shot("地府跑北俱/win1_20261212_183644_621.png")
+        assert check() is None
+        nav.executor.interaction.press_f9.assert_not_called()
+        nav.frame = shot("地府跑北俱/win1_20261212_183647_687.png")
+        assert check() is None
+        nav.executor.interaction.press_f9.assert_called_once()
+        assert check() is None
+        nav.executor.interaction.press_f9.assert_called_once()
+        return True
+
+    nav.wait_until = wait
+    with patch("mhxy.core.npc.monotonic", return_value=0):
+        nav._target("guojing.diyu_exit", portal_destination="地府")
 
 
 def test_scene_motion_on_diyu_screenshots():

@@ -24,7 +24,7 @@
 
 ## NPC 交互现场
 
-双机通过 `interact()` 打开 NPC 对话时自动采集。在 `mhxy/config/mhxy_config.py` 修改 `SAVE_INTERACTIONS` 后重启。默认 `all` 保存成功和失败尝试，`error` 只保存失败尝试，`off` 关闭交互截图。每次尝试独立保存到 `mhxy/logs/interactions/时间_目标ID_结果/`。此开关不影响独立的超时和任务异常诊断。尚未找到 NPC 的定位超时、后续交易超时仍使用 `mhxy/logs/timeouts/`。
+双机通过 `interact()` 打开 NPC 对话时自动采集。在 `mhxy/config/mhxy_config.py` 修改 `SAVE_INTERACTIONS` 后重启。默认 `all` 保存成功和失败尝试，`error` 只保存失败尝试，`off` 关闭交互截图。所有现场统一保存到 `mhxy/logs/screenshots/`，每次按时间单独建目录，后缀为 `_交互_目标ID_结果`、`_超时` 或 `_异常`。交互截图开关不影响超时和任务异常诊断。
 
 - `before.png` 是选定 NPC 的决策帧。
 - `hover.png` 是按下前全屏校验时的游戏窗口裁剪。
