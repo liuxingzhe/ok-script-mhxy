@@ -91,7 +91,9 @@ def test_ground_miss_reacquires_shifted_merchant(npc):
     npc._npc = Mock(return_value=new)
     npc.wait_until.side_effect = [None, "我要交易"]
     assert npc.interact("changan.goods_merchant", lambda: None, "未确认") == "我要交易"
-    assert [c.args[0] for c in npc.click_box.call_args_list] == [old, new]
+    first, retry = [c.args[0] for c in npc.click_box.call_args_list]
+    assert (first.x, first.y, first.width, first.height) == (old.center()[0]-2, old.center()[1]-2, 5, 5)
+    assert (retry.x, retry.y) == (new.center()[0]-2, new.center()[1]-6)
     npc.click.assert_not_called()
 
 
@@ -113,3 +115,31 @@ def test_all_click_boxes_use_same_area(npc, width, height):
     interaction.click.assert_called_once_with(*box.center(), option_box=box)
     npc.click_box.assert_not_called()
     npc.executor.reset_scene.assert_called_once()
+
+
+def test_merchant_retry_waits_for_walk_to_stop(npc):
+    del npc._target
+    npc._npc = Mock(return_value=Box(280, 130, 38, 77))
+    npc.npc_vision.read_position.side_effect = [("长安城", x, 114) for x in (299, 300, 301, 301)]
+    npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or check()
+    assert npc._target("changan.merchant") is npc._npc.return_value
+    assert npc.npc_vision.read_position.call_count == 4
+
+
+def test_stationary_merchant_miss_does_not_click_ground(npc):
+    npc._target.return_value = Box(280, 130, 38, 77)
+    npc._npc = Mock(return_value=npc._target.return_value)
+    npc.wait_until.return_value = None
+    with pytest.raises(InteractionTimeout):
+        npc.interact("changan.merchant", lambda: None, "未打开对话")
+    assert npc._target.call_count == npc.click_box.call_count == 2
+    npc.click.assert_not_called()
+
+
+def test_merchant_moves_before_press(npc):
+    from mhxy.core.mouse import MerchantMoved
+    npc._target.return_value = Box(280, 130, 38, 77)
+    npc.click_box.side_effect = [MerchantMoved(), True]
+    assert npc.interact("changan.merchant", lambda: None, "未打开对话") == "我要交易"
+    assert npc._target.call_count == 2
+    npc.click.assert_not_called()

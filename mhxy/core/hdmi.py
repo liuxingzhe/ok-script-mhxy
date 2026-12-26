@@ -44,7 +44,11 @@ class HdmiCapture(BaseCaptureMethod):
         if previous is not None and frame_id <= previous:
             return None
         self.frame_id = frame_id
-        return self.crop_window(full)
+        frame = self.crop_window(full)
+        trace = getattr(self.bot.hardware, "trace", None)
+        if trace is not None and trace.clicked:
+            trace.record("after", frame, frame_id, self.origin)
+        return frame
 
     def crop_window(self, full):
         """按双锚点裁剪；实时采集和离线原帧共用。"""

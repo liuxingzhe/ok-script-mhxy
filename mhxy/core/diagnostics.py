@@ -1,11 +1,14 @@
 """识别超时只保存游戏窗口，诊断失败不覆盖原始错误。"""
 import json
 import logging
+from contextlib import contextmanager
 from datetime import datetime
+from time import monotonic
 
 import cv2
 import numpy as np
 
+from mhxy.config.device import WINDOW
 from mhxy.config.mhxy_config import ROOT
 from mhxy.core.shop_digits import amount, stock_count
 
@@ -41,3 +44,68 @@ def save_timeout(frame, reason, vision):
         logging.warning("识别超时现场已保存 %s", path)
     except Exception:
         logging.exception("超时留图失败")
+
+
+class InteractionTrace:
+    """只引用本次交互的游戏窗口帧，失败时才编码写盘。"""
+
+    def __init__(self, pid, name, attempt, box):
+        self.start = monotonic()
+        self.frames = {}
+        self.clicked = False
+        self.data = {"目标": pid, "名称": name, "尝试": attempt + 1,
+                     "检测框xywh": [box.x, box.y, box.width, box.height],
+                     "置信度": box.confidence, "点击状态": "未发送", "帧": {}}
+
+    def record(self, stage, frame, number, origin):
+        if stage in self.frames or not isinstance(frame, np.ndarray) or frame.shape[:2] != WINDOW[::-1]:
+            return
+        self.frames[stage] = frame
+        self.data["帧"][stage] = {"帧号": number, "窗口原点": origin,
+                               "记录时间ms": round((monotonic()-self.start)*1000)}
+
+    def save(self, capture, error):
+        if self.clicked and "after" in self.frames:
+            self.record("result", capture.decision_frame, capture.frame_id, capture.origin)
+        self.data.update(原因=str(error), 异常=type(error).__name__,
+                         耗时ms=round((monotonic()-self.start)*1000))
+        folder = ROOT / "mhxy/logs/interactions" / (
+            datetime.now().strftime("%Y%m%d_%H%M%S_%f") + "_" + self.data["目标"])
+        folder.mkdir(parents=True)
+        for stage, frame in self.frames.items():
+            (folder / f"{stage}.png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
+            try:
+                self.data["帧"][stage]["人物位置"] = capture.bot.vision.read_location(frame)
+            except Exception:
+                logging.exception("现场地名读取失败")
+        result = self.frames.get("result")
+        if result is not None and self.clicked:
+            try:
+                hits = capture.bot.vision.detect(result)
+                self.data["结果帧检测到对话窗口"] = any(h["name"] == "对话窗口" for h in hits)
+            except Exception:
+                logging.exception("现场窗口检测失败")
+        (folder / "info.json").write_text(json.dumps(self.data, ensure_ascii=False, indent=2,
+                                                      default=lambda n: n.item() if isinstance(n, np.generic) else str(n)), encoding="utf8")
+        logging.warning("NPC 交互现场已保存 %s", folder)
+
+
+@contextmanager
+def trace_interaction(capture, pid, name, attempt, box):
+    if not isinstance(getattr(capture, "decision_frame", None), np.ndarray):
+        yield
+        return
+    mouse = capture.bot.hardware
+    trace = InteractionTrace(pid, name, attempt, box)
+    trace.record("before", capture.decision_frame, capture.frame_id, capture.origin)
+    mouse.trace = trace
+    try:
+        yield
+    except Exception as error:
+        try:
+            trace.save(capture, error)
+        except Exception:
+            logging.exception("NPC 交互留图失败")
+        raise
+    finally:
+        mouse.trace = None

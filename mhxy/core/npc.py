@@ -6,12 +6,17 @@ from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
 from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.diagnostics import save_timeout
+from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import stable
+from mhxy.core.mouse import MerchantMoved
 
 
 class InteractionTimeout(RuntimeError):
     pass
+
+
+def is_merchant(point):
+    return point["yolo_class"] == "商人" and "trade" in point["uses"]
 
 
 def nearby_ground(frame, box, hits):
@@ -65,7 +70,11 @@ class NpcInteraction:
     def _prepare_retry(self, pid, box):
         if not self._scene(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
             return False
-        current = self._npc(WORLD.points[pid]["yolo_class"])
+        point = WORLD.points[pid]
+        if is_merchant(point):
+            # 交易对话没打开时不再补点地面。由 _target 从新帧重新定位。
+            return not any(h["name"].endswith("窗口") for h in self.npc_vision.detect(self.frame))
+        current = self._npc(point["yolo_class"])
         if not current:
             return False
         if max(abs(a-b) for a, b in zip(current.center(), box.center())) > 5:
@@ -92,12 +101,22 @@ class NpcInteraction:
                 box = self._wait(lambda: self._npc(name), f"未唯一识别{name}")
             self._click_once(box, name)
             return self._wait(option, reason)
+        point = WORLD.points[pid]
+        merchant = is_merchant(point)
         for attempt in range(2):
             box = self._target(pid)
-            self._click_once(box, WORLD.points[pid]["name"])
+            capture = getattr(getattr(self, "executor", None), "method", None)
             try:
-                return self._wait(option, reason)
-            except InteractionTimeout:
+                with trace_interaction(capture, pid, point["name"], attempt, box):
+                    if merchant and isinstance(box, Box):
+                        # 保留完整检测框供诊断，实际只点躯干中心 5×5，重试上移 4 像素。
+                        x, y = box.center()
+                        if box.width < 10 or box.height < 20:
+                            raise RuntimeError("商人检测框过小，取消点击")
+                        box = Box(x-2, y-2-4*attempt, 5, 5, name="商人躯干")
+                    self._click_once(box, point["name"])
+                    return self._wait(option, reason)
+            except (InteractionTimeout, MerchantMoved):
                 self.next_frame()
                 confirmed = option()
                 if confirmed:
@@ -109,7 +128,9 @@ class NpcInteraction:
         result = self.wait_until(condition, time_out=timeout, settle_time=0)
         if not result:
             capture = getattr(getattr(self, "executor", None), "method", None)
-            save_timeout(getattr(capture, "decision_frame", None), reason, getattr(self, "npc_vision", None))
+            hardware = getattr(getattr(capture, "bot", None), "hardware", None)
+            if not isinstance(getattr(hardware, "trace", None), InteractionTrace):
+                save_timeout(getattr(capture, "decision_frame", None), reason, getattr(self, "npc_vision", None))
             raise InteractionTimeout(reason)
         return result
 
@@ -153,6 +174,7 @@ class NpcInteraction:
         point = WORLD.points[pid]
         previous = None
         misses = 0
+        merchant = is_merchant(point)
         arrived = stable(lambda: self._scene(portal_destination))
 
         def detect():
@@ -165,7 +187,8 @@ class NpcInteraction:
             if not self._scene(scene):
                 previous = None
                 return None
-            if "trade" in point["uses"] and not self.npc_vision.read_position(self.frame):
+            position = self.npc_vision.read_position(self.frame) if "trade" in point["uses"] else None
+            if "trade" in point["uses"] and not position:
                 box = self._npc(point["name"], point["yolo_class"])
             else:
                 box = self._npc(point["yolo_class"])
@@ -184,8 +207,10 @@ class NpcInteraction:
                 return None
             x, y = box.center()
             last = previous
-            previous = (x, y)
-            if last and max(abs(last[0]-x), abs(last[1]-y)) <= 4:
+            previous = (x, y, position)
+            if not last or (merchant and position != last[2]):
+                return None
+            if max(abs(last[0]-x), abs(last[1]-y)) <= (2 if merchant else 4):
                 return box
             return None
 

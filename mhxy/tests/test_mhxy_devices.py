@@ -311,3 +311,29 @@ def test_battle_escape_rechecks_button_before_click(changed):
     else:
         mouse.escape_battle()
         mouse._click_button.assert_called_once_with("left")
+
+
+@pytest.mark.parametrize("targets", [[], ["对话窗口"], ["商人", "商人"], ["商人", "对话窗口"], ["偏离"], ["商人"]])
+def test_merchant_final_frame_even_when_background_unchanged(targets):
+    from mhxy.core.mouse import MerchantMoved
+    from ok.feature.Box import Box
+
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = frame
+    mouse.vision.blocked.return_value = False
+    mouse._start_cursor = Mock(return_value=((120, 140), frame))
+    mouse._verified_frame = Mock(return_value=((120, 140), frame))
+    mouse._click_button = Mock()
+    mouse.vision.detect.return_value = [
+        dict(name="商人", xyxy=(115, 100, 155, 180)) if name == "偏离"
+        else dict(name=name, xyxy=(100, 100, 140, 180)) for name in targets]
+    box = Box(118, 138, 5, 5, name="商人躯干")
+    if targets == ["商人"]:
+        mouse.mouse_click(120, 140, option_box=box)
+        mouse._click_button.assert_called_once_with("left")
+    else:
+        with pytest.raises(MerchantMoved):
+            mouse.mouse_click(120, 140, option_box=box)
+        mouse._click_button.assert_not_called()

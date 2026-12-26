@@ -36,6 +36,10 @@ def name_highlight(before, after, *, on_map=False):
     return w >= 18 and h >= 6 and 35 <= cv2.countNonZero(strokes) < w*h*.65
 
 
+class MerchantMoved(RuntimeError):
+    """按下前商人位置失效，尚未发送按键。"""
+
+
 class Mouse:
     screen_width, screen_height = SCREEN
 
@@ -47,6 +51,7 @@ class Mouse:
         self.origin = None
         self.reference = None
         self.last_target = None
+        self.trace = None
         self._checks = ThreadPoolExecutor(1, thread_name_prefix="cursor-check")
 
     def close(self):
@@ -161,6 +166,10 @@ class Mouse:
         tip = pending.result()
         if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
             raise RuntimeError("未确认唯一游戏窗口或窗口已移动")
+        if self.trace is not None and self.trace.data.get("预计落点") is not None:
+            self.trace.record("hover", windows[0]["frame"], sample[1], self.origin)
+            self.trace.data["实际落点"] = None if tip is None else (tip[0]-self.origin[0], tip[1]-self.origin[1])
+            self.trace.data["修正次数"] = max(0, len(self.errors)-1)
         return tip, windows[0]["frame"]
 
     def _verified_frame(self, expected):
@@ -237,6 +246,8 @@ class Mouse:
                 x, y = randint(x1, x2), randint(y1, y2)
         self.last_target = (self.origin, (x-left, y-top), monotonic())
         self.errors = []
+        if self.trace is not None:
+            self.trace.data.update(预计落点=self.last_target[1], 修正误差=self.errors)
         command_x, command_y = x, y
         frame = None
         for _ in range(4):
@@ -382,11 +393,29 @@ class Mouse:
                     if v >= 22 and (old[0]+w < u-10 or old[1] >= v):
                         above = (slice(v-22, v-3), slice(u-10, u+16))
                         diff = cv2.absdiff(final[above], self.reference[above])
-        if diff.mean() > 30:
+        if getattr(option_box, "name", None) == "商人躯干":
+            # 即便局部像素没变也必须验证实测尖端仍在唯一商人的躯干内。
+            if self.vision.blocked(final):
+                raise RuntimeError("点击前画面异常，取消商人点击")
+            hits = self.vision.detect(final)
+            merchants = [h for h in hits if h["name"] == "商人"]
+            if len(merchants) != 1 or any(h["name"].endswith("窗口") for h in hits):
+                raise MerchantMoved("点击前商人不唯一或被遮挡")
+            l, t, r, b = merchants[0]["xyxy"]
+            if not (l+(r-l)//3 <= u < r-(r-l)//3 and t+(b-t)//3 <= v < b-(b-t)//3):
+                raise MerchantMoved("点击前光标偏离商人躯干")
+        elif diff.mean() > 30:
             # NPC 待机动画和悬停高亮会改变像素，复核两帧的目标中心与类别。
             if panel or not self._same_target(final, u, v, option_box):
                 raise RuntimeError("点击前目标附近画面已变化")
+        if self.exit_event.is_set():
+            raise RuntimeError("已停止")
+        if self.trace is not None:
+            self.trace.data["点击状态"] = "尝试发送，结果未知"
         self._click_button(button)
+        if self.trace is not None:
+            self.trace.clicked = True
+            self.trace.data["点击状态"] = "已发送"
         return tip
 
     def escape_battle(self):
