@@ -1,6 +1,7 @@
 """跑商任务：领票、长安比价、驿站过图。"""
 import json
 import re
+from random import choice
 from uuid import uuid4
 from time import time
 
@@ -14,7 +15,7 @@ from mhxy.config.mhxy_config import ROOT
 from mhxy.core.tab_map import Walker, locate_tab
 from mhxy.core.window_close import close_areas, close_window
 from mhxy.core.world_map import WORLD
-from mhxy.core.navigator import Navigator
+from mhxy.core.navigator import Navigator, plan_route
 from mhxy.core.checks import stable, text_at
 from mhxy.core.shop_digits import amount, stock_count
 from mhxy.core.diagnostics import save_timeout
@@ -85,10 +86,15 @@ def cargo_slots(frame, boxes, vision):
     return cargo
 
 
-def leave_diyu(cash, cargo):
-    # 续跑时没有两家实时报价，按最低基准价的一半保守估计。
+def leave_diyu(cash, cargo, quotes=()):
     local = REFERENCE_PRICES["地府"]
-    return bool(local.keys() & cargo.keys()) and cash * 2 < min(local.values())
+    if not local.keys() & cargo.keys():
+        return False
+    if sum(n for _, n in cargo.values()) >= CAPACITY:
+        return True
+    # 两家本轮价格齐全时用实际最低价，否则沿用低余额估算。
+    prices = [min(shop.values()) for shop in quotes if shop]
+    return cash < min(prices) if len(prices) == 2 else cash * 2 < min(local.values())
 
 
 def price_covered(frame, dx, dy):
@@ -182,7 +188,8 @@ class Task(Navigator, BaseTask):
         return len(self.ocr(x=18/640, y=25/480, to_x=137/640, to_y=43/480, match=pattern)) == 1
 
     def _has_ticket(self):
-        return True
+        if not self.receive_only:  # 保留双机续跑的持票调试设置
+            return True
         return bool(self.ocr(x=.75, y=.10, to_x=.999, to_y=.50,
                              match=re.compile(r"白虎(?:堂)?任务|为帮派赚够")))
 
@@ -266,6 +273,8 @@ class Task(Navigator, BaseTask):
                    "逃跑后未确认恢复白虎任务，停止重复操作", timeout=60)
 
     def _transfer(self, edge, destination):
+        if edge["from"] == "aolai.huaguo_exit":
+            self._sample_market("aolai.merchant")
         for attempt in range(3):
             try:
                 return Navigator._transfer(self, edge, destination)
@@ -288,10 +297,31 @@ class Task(Navigator, BaseTask):
         if self.npc_vision.is_battle_scene(self.frame) is True:
             self._escape_battle()
             self.next_frame()
-        if self._dismiss_open_window() is True:
-            return self.goto("北俱芦洲")
         self.ticket_id = None
-        if self.npc_vision.read_scene(self.frame) in ("大唐国境", "地府"):
+        leave = self._dismiss_open_window() is True
+        scene = self.npc_vision.read_scene(self.frame)
+        north = plan_route("地府", "北俱", carrying_ticket=True, allowed=Navigator.routes)
+        if leave:
+            return self._depart_north()
+        if scene in ("大唐国境", "傲来国", "花果山", "北俱芦洲"):
+            latest = max((ROOT / "mhxy/logs/trades").glob("*.jsonl"), default=None)
+            if latest:
+                rows = latest.read_text(encoding="utf8").splitlines()
+                last = json.loads(rows[-1]) if rows else {}
+                if scene == "大唐国境":
+                    leave = last.get("操作") == "前往北俱"
+                elif last.get("操作") == "买入" and last.get("商人ID", "").startswith("aolai."):
+                    if last["银票"] < min(REFERENCE_PRICES["傲来国"].values()) // 2:
+                        self.log_info("傲来已补货，下一站长寿村")
+                        return
+                    return self._market("aolai", "长寿村")
+                elif last.get("操作") == "卖出" and last.get("商人ID", "").startswith("beiju.") and last.get("清仓"):
+                    return self._restock()
+        if leave or any(scene == name for name, _ in north[1:]):
+            if scene != "北俱芦洲":
+                self.goto("北俱芦洲")
+            return self._sell_north()
+        if scene in ("大唐国境", "地府"):
             if not self._has_ticket():
                 raise RuntimeError("未确认白虎任务，停止续走")
         else:
@@ -311,7 +341,8 @@ class Task(Navigator, BaseTask):
         history = logs / "prices"
         book = price_book(history, start, SECOND_REFRESH)
 
-        pid = b if a in book and b not in book else a
+        direct = key == "aolai" and can_buy(scene, "盐", book.get(a, {}).get("买价", {}).get("盐"))
+        pid = b if a in book and b not in book and not direct else a
         if pid == b:
             self.log_info(f"本轮{first_name}已采集，直接从{second_name}继续")
         for attempt in range(2):
@@ -319,7 +350,7 @@ class Task(Navigator, BaseTask):
             active = None
             for shop in (pid, b if pid == a else a):
                 previous = book.get(shop)
-                if observed and previous and (shop == a or cargo.keys() <= previous["卖价"].keys()):
+                if observed and previous and (shop == a or cargo.keys() - REFERENCE_PRICES[scene].keys() <= previous["卖价"].keys()):
                     observed[shop] = (previous["买价"], previous["库存"],
                                       {k: v for k, v in previous["卖价"].items() if k in cargo}, previous["记录时间"])
                     self.log_info(f"复用本轮{WORLD.points[shop]['name']}报价，库存为上次观测值")
@@ -327,9 +358,10 @@ class Task(Navigator, BaseTask):
                 if active:
                     self._close_shop(slots)
                 buy, balance, stock, current, sell, slots = self._shop(shop, previous)
-                if key == "diyu" and leave_diyu(balance, current):
+                other = book.get(b if shop == a else a, {}).get("买价")
+                if key == "diyu" and leave_diyu(balance, current, (buy, other)):
                     self._close_shop(slots)
-                    self.goto(destination)
+                    self._depart_north()
                     return {}
                 active = shop
                 now = time()
@@ -350,6 +382,16 @@ class Task(Navigator, BaseTask):
                               卖价={k: v for k, v in sell.items() if k not in previous.get("卖价", {})})
                 cash, cargo = balance, current
                 observed[shop] = buy, stock, sell, local_time(now)
+                if key == "aolai" and len(observed) == 1:
+                    price = buy.get("盐")
+                    if "盐" not in cargo and can_buy(scene, "盐", price) and price <= cash:
+                        live = self._quote("盐", slots["盐"])
+                        if can_buy(scene, "盐", live) and live <= cash:
+                            self._buy_max(shop, "盐", slots, cash, live, now)
+                            cash, _, cargo = self._shop_state(shop, slots)
+                    if cash < min(REFERENCE_PRICES[scene].values()) // 2 or sum(n for _, n in cargo.values()) >= CAPACITY:
+                        self._close_shop()
+                        return {}
             if len(observed) == 2:
                 break
         first, left, sale1, left_time = observed[a]
@@ -375,8 +417,8 @@ class Task(Navigator, BaseTask):
                                     "报价时间": recorded, first_name+"库存时间": left_time, second_name+"库存时间": right_time,
                                     "卖价": resale, "行囊高价方": sales, "下一站": destination},
                                    ensure_ascii=False, indent=2), encoding="utf8")
-        if key == "diyu" and (cargo or cash < before):
-            self.goto(destination)
+        if key == "diyu" and (cargo.keys() & REFERENCE_PRICES[scene].keys() or cash < before):
+            self._depart_north()
         return prices
 
     def _purchase(self, scene, observed, cash, cargo, quoted_at, active=None, slots=None):
@@ -384,9 +426,10 @@ class Task(Navigator, BaseTask):
         fallback = scene == "地府" and not (cargo.keys() & REFERENCE_PRICES["长安城"].keys())
         # 优先选相对本地基准价折扣最大的商品，同折扣优先单价低、当前店。
         offers = [(price, pid, item) for pid, (buy, _, _, _) in observed.items()
-                  for item, price in buy.items() if can_buy(scene, item, price, fallback=fallback)]
+                  for item, price in buy.items() if can_buy(scene, item, price, fallback=fallback)
+                  and not (scene == "傲来国" and (item in cargo or (item != "盐" and len(observed) < 2)))]
         base = REFERENCE_PRICES[scene]
-        offers.sort(key=lambda row: (row[0] / base[row[2]], row[0], row[1] != active))
+        offers.sort(key=lambda row: (row[2] != "盐", row[0] / base[row[2]], row[0], row[1] != active))
         for price, pid, item in offers:
             if price > cash:
                 continue
@@ -438,7 +481,108 @@ class Task(Navigator, BaseTask):
         self.log_info(f"{item}按最大数量买入，最新银票 {balance}")
         return balance
 
-    def _balance(self, pid, before=None):
+    def _sample_market(self, pid):
+        history = ROOT / "mhxy/logs/prices"
+        start = time()
+        cached = price_book(history, start, SECOND_REFRESH).get(pid)
+        if cached:
+            return
+        buy, cash, stock, _, sell, slots = self._shop(pid)
+        now = time()
+        scene = WORLD.scene(pid.split(".")[0])["name"]
+        if market_cycle(start) != market_cycle(now) or phase(start, now-start, SECOND_REFRESH) == "跨二刷":
+            self._close_shop()
+            raise RuntimeError("询价跨刷新，停止使用旧报价")
+        append_record(history, now, 大刷=period(now), 二刷设置=SECOND_REFRESH,
+                      阶段=phase(now, 0, SECOND_REFRESH), 地图=scene,
+                      商人ID=pid, 商人=WORLD.points[pid]["name"], 库存=stock, 买价=buy, 卖价=sell)
+        self.log_info(f"{pid} 买价 {buy}，行囊卖价 {sell}，银票 {cash}")
+        self._close_shop(slots)
+
+    def _depart_north(self):
+        append_record(ROOT / "mhxy/logs/trades", time(), 票号=self.ticket_id, 操作="前往北俱")
+        self.goto("北俱芦洲")
+        return self._sell_north()
+
+    def _sell_north(self, opened=None):
+        """北俱只询问地府货的行囊卖价，不点当地货架。"""
+        offers = {}
+        active = None
+        history = ROOT / "mhxy/logs/prices"
+        book = price_book(history, time(), SECOND_REFRESH)
+        for pid in sorted(("beiju.goods_merchant", "beiju.merchant"), key=lambda p: (p != opened, p in book)):
+            cached = book.get(pid, {}).get("卖价", {})
+            if active and items <= cached.keys():
+                offers[pid] = cached
+                break
+            if active:
+                self._close_shop()
+            stock = self._stock() if pid == opened else self._open_shop(pid)
+            active = pid
+            cash, _, cargo = self._shop_state(pid, stock)
+            items = cargo.keys() & REFERENCE_PRICES["地府"].keys()
+            if not items:
+                self._close_shop()
+                self.log_info("北俱行囊未确认地府货物，停止交易")
+                return
+            offers[pid] = {item: self._quote(item, cargo[item][0], selling=True) for item in sorted(items)}
+            now = time()
+            append_record(history, now, 大刷=period(now), 二刷设置=SECOND_REFRESH,
+                          阶段=phase(now, 0, SECOND_REFRESH), 地图="北俱芦洲", 商人ID=pid,
+                          商人=WORLD.points[pid]["name"], 库存={}, 买价={}, 卖价=offers[pid])
+        for item in sorted(items):
+            if not all(item in prices for prices in offers.values()):
+                raise RuntimeError(f"{item}两家报价不完整，停止卖出")
+            offer = best_sale(offers, item, cargo[item][1])
+            if active != offer.merchant:
+                self._close_shop()
+                active = offer.merchant
+                stock = self._open_shop(active)
+            cash, _, current = self._shop_state(active, stock)
+            if item not in current or current[item][1] != offer.quantity:
+                raise RuntimeError(f"{item}数量已变化，停止卖出")
+            slot = current[item][0]
+            live = self._quote(item, slot, selling=True)
+            if live < offer.price:
+                raise RuntimeError(f"{item}卖价下降，停止卖出")
+            offer = best_sale({active: {item: live}}, item, offer.quantity)
+            self._sell_max(active, item, slot, cash, offer, cleared=len(current) == 1)
+        self._close_shop()
+        self._restock()
+
+    def _restock(self):
+        pid = "aolai.merchant"
+        book = price_book(ROOT / "mhxy/logs/prices", time(), SECOND_REFRESH)
+        prices = book.get(pid, {}).get("买价", {})
+        other = book.get("aolai.goods_merchant", {}).get("买价", {})
+        if prices and other and not any(can_buy("傲来国", item, price)
+                                        for shop in (prices, other) for item, price in shop.items()):
+            self.log_info("傲来本轮均超限，建议直接前往长寿村")
+            return
+        return self._market("aolai", "长寿村")
+
+    def _sell_max(self, pid, item, slot, cash, offer, *, cleared=False):
+        origin = shop_origin(self.ocr())
+        if origin is None:
+            raise RuntimeError("未确认卖出窗口")
+        dx, dy = origin
+        self._click_once(Box(dx+345, dy+340, 62, 12, name="最大数量"), "最大数量")
+
+        def order():
+            boxes = self.ocr()
+            return (shop_origin(boxes) == origin
+                    and selected_price(self.frame, boxes, slot, selling=True) == offer.price
+                    and amount(self.frame[dy+334:dy+359, dx+465:dx+578]) == offer.quantity
+                    and amount(self.frame[dy+362:dy+387, dx+465:dx+578]) == offer.total
+                    and amount(self.frame[dy+390:dy+414, dx+465:dx+578]) == cash)
+
+        self._wait(stable(order), f"{item}卖出数量、总额或银票未确认", timeout=6)
+        self._click_once(Box(dx+372, dy+396, 37, 12, name="确定卖出"), "确定卖出")
+        balance = self._balance(pid, before=cash, expected=cash+offer.total)
+        append_record(ROOT / "mhxy/logs/trades", time(), 票号=self.ticket_id, 操作="卖出",
+                      商人ID=pid, 商品=item, 单价=offer.price, 数量=offer.quantity, 银票=balance, 清仓=cleared)
+
+    def _balance(self, pid, before=None, *, expected=None):
         dismissed = False
 
         def read():
@@ -446,7 +590,7 @@ class Task(Navigator, BaseTask):
             boxes = self.ocr()
             if before is not None:
                 self._check_merchant_notice(boxes)
-                receipt = text_at(boxes, r"买入了|买到了|购买了|买下了|购得|购买成功|交易成功|你花费了", (55, 130, 585, 355))
+                receipt = text_at(boxes, r"卖出|出售|买入了|买到了|购买了|买下了|购得|购买成功|交易成功|你花费了", (55, 130, 585, 355))
                 dialogs = [h for h in self.npc_vision.detect(self.frame) if h["name"] == "对话窗口"]
                 if receipt or dialogs:
                     if not dismissed and len(dialogs) <= 1:
@@ -454,11 +598,11 @@ class Task(Navigator, BaseTask):
                             # 仅点击对话正文上部，避开交易窗口下方的确认按钮。
                             l, t, r, b = dialogs[0]["xyxy"]
                             receipt = Box((l+r)//2-10, t+(b-t)//4, 20, 8, name="交易提示")
-                        self._click_once(receipt, "关闭买入提示")
+                        self._click_once(receipt, "关闭卖出提示" if expected else "关闭买入提示")
                         dismissed = True
                     return None
             values = shop_numbers(boxes, {}, self.frame, self.npc_vision)
-            if values and (before is None or values[0] < before):
+            if values and (values[0] == expected if expected is not None else before is None or values[0] < before):
                 return (values[0],)  # 余额为零也是有效结果
 
         return self._wait(stable(read), f"{WORLD.points[pid]['name']}银票未确认", timeout=8)[0]
@@ -477,9 +621,9 @@ class Task(Navigator, BaseTask):
                         self._close_shop()
                         return True
                 self._close_shop()
-            elif (text_at(boxes, r"^(长安|地府)(货商|商人)$", (80, 200, 215, 231))
+            elif (text_at(boxes, r"^(长安|地府|北俱)(货商|商人)$", (80, 200, 215, 231))
                   and text_at(boxes, "^我要交易$", (60, 265, 214, 300))):
-                leave = text_at(boxes, "^[路跳]过啦[！!。]?$", (60, 290, 214, 330))
+                leave = self._dialog("路过啦") or text_at(boxes, "^[路跳]过啦[！!。]?$", (60, 290, 214, 330))
                 self._click_once(leave or Box(581, 236, 14, 14, name="关闭对话"), "关闭商人对话")
                 self._wait(lambda: not self._unique("我要交易") and self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES,
                            "商人对话未关闭")
@@ -528,7 +672,7 @@ class Task(Navigator, BaseTask):
             boxes = self.ocr()
             self._check_merchant_notice(boxes)
             if text_at(boxes, f"^{name}$", (80, 200, 215, 231)):
-                return text_at(boxes, "^我要交易$", (60, 265, 214, 300))
+                return self._dialog("我要交易") or text_at(boxes, "^我要交易$", (60, 265, 214, 300))
 
         return self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
 
@@ -570,10 +714,14 @@ class Task(Navigator, BaseTask):
         x = dx + (334 if selling else 63) + 51*(slot % 5)
         y = dy + (75 if selling else 76) + 51*(slot // 5)
         self._click_once(Box(x, y, 41, 41, name=item), item)
+        if selling and hasattr(self.executor.method, "bot"):
+            self.executor.method.bot.hardware.clear_tooltip(x+20, dy+289)
         obscured = misses = 0
 
         def quote():
             nonlocal obscured, misses
+            if self.frame is None:
+                return None
             # 先核对选中框并匹配单价数字。仅连续漏读时调用全窗口 OCR。
             price = selected_price(self.frame, (), slot, selling=selling, origin=origin)
             if not price:
@@ -619,6 +767,8 @@ class Task(Navigator, BaseTask):
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
         areas = close_areas(dx+583, dy+52, (dx+248, dx+391), dy+425)
+        if len(areas) == 3 and choice((True, False)):
+            areas[0], areas[1] = areas[1], areas[0]
 
         def same_shop():
             pos = shop_origin(self.ocr())

@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 120, in monitor
+    result = pending.result()
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 23, in read_view
+    sample = bot.capture.wait_frame(after, timeout=1)
+  File "D:\projects\ok-script-mhxy\mhxy\core\camera.py", line 95, in wait_frame
+    raise self.error
+  File "D:\projects\ok-script-mhxy\mhxy\core\camera.py", line 43, in _read
+    raise RuntimeError(f"无法打开 HDMI 设备 {CAMERA}，检查 MHXY_CAMERA")
+RuntimeError: 无法打开 HDMI 设备 0，检查 MHXY_CAMERA

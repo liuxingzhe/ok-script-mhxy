@@ -41,4 +41,4 @@ def price_book(folder, start, refresh):
                     entry["买价"] = row["买价"]
                 if refresh and row["二刷设置"] == refresh and row["阶段"] == stage:
                     entry["卖价"].update(row["卖价"])
-    return {pid: entry for pid, entry in book.items() if "买价" in entry}
+    return {pid: entry for pid, entry in book.items() if "买价" in entry or entry["卖价"] and pid.startswith("beiju.")}

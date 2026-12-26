@@ -142,7 +142,7 @@ class Navigator(NpcInteraction):
 
         def option():
             if edge["option_match"] == "contains":
-                return self._dialog(label)
+                return self._dialog(label) or text_at(self.ocr(), re.escape(label), (62, 270, 410, 390))
             boxes = self.ocr()
             if edge.get("prompt"):
                 if not text_at(boxes, edge["prompt"], (60, 232, 560, 268)):

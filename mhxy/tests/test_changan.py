@@ -71,6 +71,57 @@ def test_quotes_follow_shelf_order():
     task._close_shop.assert_not_called()
 
 
+@pytest.mark.parametrize("price,first", [(6000, "盐"), (6001, "酒")])
+def test_aolai_salt_limit(price, first):
+    task = Mock()
+    task._balance.return_value = 9000
+    task._quote.return_value = 3100
+    task._buy_max.return_value = 0
+    offers = {"aolai.merchant": ({"酒": 3100, "盐": price}, {}, {}, None),
+              "aolai.goods_merchant": ({"酒": 3200}, {}, {}, None)}
+    with patch("mhxy.task.paoshang.time", return_value=100):
+        Task._purchase(task, "傲来国", offers, 9000, {}, 100, "aolai.merchant", {"盐": 0, "酒": 1})
+    assert task._buy_max.call_args.args[1] == first
+
+
+def test_salt_then_compare_before_spending_remainder(tmp_path):
+    task = Mock(ticket_id=None)
+    task._shop.side_effect = [
+        ({"盐": 5727, "蜡烛": 1840}, 55235, {}, {}, {}, {"盐": 0, "蜡烛": 1}),
+        ({"蜡烛": 1650}, 3692, {}, {"盐": (16, 9)}, {}, {"蜡烛": 2})]
+    task._shop_state.return_value = 3692, {}, {"盐": (16, 9)}
+    task._quote.side_effect = [5727, 1650]
+    task._balance.return_value = 3692
+    task._buy_max.side_effect = [3692, 392]
+    task._purchase.side_effect = lambda *args: Task._purchase(task, *args)
+    with patch("mhxy.task.paoshang.ROOT", tmp_path):
+        Task._market(task, "aolai", "长寿村")
+    assert [c.args[:2] for c in task._buy_max.call_args_list] == [
+        ("aolai.merchant", "盐"), ("aolai.goods_merchant", "蜡烛")]
+    assert [c[0] for c in task.mock_calls if c[0] in ("_shop", "_buy_max")] == [
+        "_shop", "_buy_max", "_shop", "_buy_max"]
+
+
+def test_north_only_visits_missing_shop(tmp_path):
+    task = Mock()
+    task._shop_state.return_value = (1059, {}, {"纸钱": (16, 16)})
+    task._quote.return_value = 3386
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.price_book",
+            return_value={"beiju.merchant": {"卖价": {"纸钱": 3250}}}):
+        Task._sell_north(task)
+    task._open_shop.assert_called_once_with("beiju.goods_merchant")
+    assert task._sell_max.call_args.args[-1].total == 54176
+
+
+def test_close_from_footer_first():
+    task = Mock()
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch(
+            "mhxy.task.paoshang.choice", return_value=True):
+        Task._close_shop(task)
+    assert task.click.call_args.args[1] == 425
+    assert task.click.call_args.kwargs["key"] == "right"
+
+
 @pytest.mark.parametrize("failures, key, lo, hi, row", [
     (0, "right", 258, 401, 57),
     (1, "right", 183, 428, 430),
@@ -83,7 +134,8 @@ def test_close_shop_retries_only_unsent_move(failures, key, lo, hi, row):
     task.executor.method.origin = (0, 0)
     move = task.executor.method.bot.hardware.move_verified
     move.side_effect = [TargetChanged()] * failures + [None]
-    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)):
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)), patch(
+            "mhxy.task.paoshang.choice", return_value=False):
         Task._close_shop(task, {"纸钱": 1})
     task.click.assert_called_once()
     x, y = task.click.call_args.args
@@ -106,6 +158,7 @@ def test_close_excludes_game_edges_and_does_not_repeat_unknown_result():
 @pytest.mark.parametrize("label", ["路过啦", "跳过啦", None])
 def test_close_merchant_dialog(label):
     task = Mock()
+    task._dialog.return_value = None
     task.frame = np.zeros((480, 640, 3), np.uint8)
     boxes = [Box(120, 210, 55, 16, name="长安货商"), Box(78, 269, 60, 17, name="我要交易")]
     if label:
@@ -503,7 +556,8 @@ def test_recheck_suspicious_paper_price_before_leaving():
     task._close_shop.assert_not_called()
 
 def test_diyu_low_cash_skips_both_quotes_and_goes_north(tmp_path):
-    task = Mock()
+    task = Mock(ticket_id=None)
+    task._depart_north.side_effect = lambda: Task._depart_north(task)
     task._shop.side_effect = lambda *args: Task._shop(task, *args)
     task._shop_state.return_value = 1059, {}, {"纸钱": (16, 16)}
     with patch("mhxy.task.paoshang.ROOT", tmp_path):
@@ -513,6 +567,7 @@ def test_diyu_low_cash_skips_both_quotes_and_goes_north(tmp_path):
     task._quotes.assert_not_called()
     task._close_shop.assert_called_once()
     task.goto.assert_called_once_with("北俱芦洲")
+    task._sell_north.assert_called_once()
 
 
 def test_diyu_north_route():
@@ -520,6 +575,9 @@ def test_diyu_north_route():
     from mhxy.task.paoshang import leave_diyu
     assert not leave_diyu(1059, {})
     assert not leave_diyu(3000, {"纸钱": (16, 16)})
+    assert leave_diyu(2000, {"纸钱": (16, 16)}, ({"纸钱": 2300}, {"纸钱": 2200}))
+    assert leave_diyu(4000, {"纸钱": (16, 19)})
+    assert not leave_diyu(2200, {"纸钱": (16, 16)}, ({"纸钱": 2300}, {"纸钱": 2200}))
     route = plan_route("地府", "北俱", carrying_ticket=True, allowed=Task.routes)
     assert [name for name, _ in route] == [
         "大唐国境", "赤水洲", "女魃墓", "东海岩洞", "东海湾", "傲来国", "花果山", "北俱芦洲"]

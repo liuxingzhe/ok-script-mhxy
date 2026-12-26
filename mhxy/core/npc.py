@@ -6,7 +6,7 @@ import cv2
 from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
-from mhxy.core.vision import diyu_entrance_visible, portal_glow_matches
+from mhxy.core.vision import Vision, diyu_entrance_visible, portal_glow_matches, stalls_visible
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
@@ -261,12 +261,13 @@ class NpcInteraction:
         arrived = stable(lambda: self._scene(portal_destination))
         portal_sample = None
         can_step = walking and merchant
+        hid_stalls = False
         if can_step:
             self.f9_used = False
         stopped = None
 
         def detect():
-            nonlocal previous, misses, portal_sample, can_step, stopped
+            nonlocal previous, misses, portal_sample, can_step, stopped, hid_stalls
             now = monotonic() if merchant else None
             if portal_destination and arrived():
                 return True
@@ -282,12 +283,18 @@ class NpcInteraction:
             position = self.npc_vision.read_position(self.frame) if merchant else None
             # 到点后直接用唯一的 YOLO 框，交易前由对话标题区分商人和货商。
             box = self._npc(point["yolo_class"])
+            if (box is None and self.f9_used and misses >= 3 and not hid_stalls and isinstance(self.npc_vision, Vision)
+                    and stalls_visible(self.frame)):
+                self.executor.interaction.press_alt_h()
+                hid_stalls = True
+                self.sleep(.4)
+                return None
             if box is not None and portal_destination:
-                # 偏离中心时须同时确认岩壁和检测框内的蓝色光圈。
+                # 地图边缘的出口不会居中，直接核对检测框附近的蓝光。
                 h, w = self.frame.shape[:2]
                 x, y = box.center()
                 if (abs(x-w//2) > w//5 or abs(y-h//2) > h//4) and not (
-                    entrance and portal_glow_matches(self.frame, self.frame, x, y)
+                    portal_glow_matches(self.frame, self.frame, x, y)
                 ):
                     box = None
             if box is None:
