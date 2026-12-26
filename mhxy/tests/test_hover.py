@@ -190,7 +190,7 @@ def test_map_hover_reacquires_without_moving(offsets, success):
     ([None, 0, 0, 0], True),
     ([0, 1, 1], True),
     ([0, None, 0, None, 0], False),
-    ([None]*5, False),
+    ([None]*5 + [None, 0, 0, 0], True),
     ([0, 1, 0], True),
     ([4], False),
     ([0, 0, 1], True),
@@ -209,6 +209,7 @@ def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):
     mouse._cursor_frame = Mock(side_effect=[
         (None if dx is None else (x+dx, y), frame) for dx in offsets])
     mouse._click_button = Mock()
+    mouse._recover_cursor = Mock()
     with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
         "mhxy.core.mouse.read_hover", return_value=point
     ):
@@ -219,5 +220,7 @@ def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):
             with pytest.raises(RuntimeError, match="光标"):
                 mouse.mouse_click(x, y, map_target=point)
             mouse._click_button.assert_not_called()
-    mouse.move_verified.assert_called_once()
+    recovered = len(offsets) > 5
+    assert mouse._recover_cursor.call_count == int(recovered)
+    assert mouse.move_verified.call_count == 1 + int(recovered)
     assert mouse._cursor_frame.call_count == len(offsets)

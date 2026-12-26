@@ -1,4 +1,5 @@
 import struct
+from functools import wraps
 from random import randint
 from math import hypot
 from concurrent.futures import ThreadPoolExecutor
@@ -48,6 +49,27 @@ class TargetChanged(RuntimeError):
 
 class MerchantMoved(TargetChanged):
     """按下前商人位置失效，尚未发送按键。"""
+
+
+class CursorLost(TargetChanged):
+    """仅在发送按键之前抛出。"""
+
+
+def retry_cursor(func):
+    @wraps(func)
+    def run(mouse, *args, **kwargs):
+        try:
+            return func(mouse, *args, **kwargs)
+        except CursorLost:
+            _, frame = mouse._cursor_frame()
+            if mouse.reference is not None and locate_tab(frame) != locate_tab(mouse.reference):
+                raise TargetChanged("光标丢失期间地图已变化")
+            mouse._recover_cursor(frame)
+        try:
+            return func(mouse, *args, **kwargs)
+        except CursorLost as error:
+            raise TargetChanged(f"归位重试后仍未定位：{error}") from error
+    return run
 
 
 class Mouse:
@@ -172,7 +194,7 @@ class Mouse:
             last = tip
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
-        raise TargetChanged("无法确认光标新位置")
+        raise CursorLost("无法确认光标新位置")
 
     def _cursor_frame(self):
         """并行检查同一张全屏新帧，保留唯一窗口和唯一光标约束。"""
@@ -204,6 +226,8 @@ class Mouse:
                 if l <= tip[0] <= r and t <= tip[1] <= b:
                     return tip, frame
         reason = f"点击前光标未确认：预计 {expected}，实测 {tip}"
+        if tip is None:
+            raise CursorLost(reason)
         if self.trace is None:
             save_timeout(frame, reason, self.vision)
         raise TargetChanged(reason)
@@ -212,10 +236,13 @@ class Mouse:
         tip, frame = self._cursor_frame()
         if tip is not None:
             return tip, frame
-        # 仅在起步丢失光标时唤醒一次。悬停和按下前的复核不允许移动。
+        return self._recover_cursor(frame, near_target=True)
+
+    def _recover_cursor(self, frame, *, near_target=False):
+        """只移动不点击。移动中丢失时回到窗口中央，避开原目标。"""
         cx = self.origin[0] + WINDOW[0]//2
         cy = self.origin[1] + WINDOW[1]//2
-        if self.last_target and self.last_target[0] == self.origin:
+        if near_target and self.last_target and self.last_target[0] == self.origin:
             u, v = self.last_target[1]
             cx = self.origin[0] + min(max(u, 16), WINDOW[0]-17)
             cy = self.origin[1] + min(max(v, 16), WINDOW[1]-17)
@@ -260,6 +287,7 @@ class Mouse:
         return x1, y1, x2, y2
 
     @record_input("移动")
+    @retry_cursor
     def move_verified(self, x, y, *, tolerance=2, option_box=None, randomize=False):
         """只移动光标并复核位置，返回实际落点和游戏画面。"""
         if self.origin is None:
@@ -347,6 +375,8 @@ class Mouse:
                 reason = (f"地图悬停未识别到唯一光标，目标 {target}" if tip is None else
                           f"地图悬停未稳定，最后光标 {local}，读数 {actual}，目标 {target}")
                 save_timeout(frame, reason, self.vision)
+                if tip is None:
+                    raise CursorLost(reason)
                 raise TargetChanged(reason)
             if within_map_target(actual, target):
                 return tip, frame, actual
@@ -359,6 +389,7 @@ class Mouse:
         raise RuntimeError("地图悬停坐标修正三次仍超差")
 
     @record_input("点击")
+    @retry_cursor
     def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")

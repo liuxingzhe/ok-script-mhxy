@@ -194,7 +194,7 @@ def test_stationary_cursor_rechecks_new_frame_before_click(last_tip, left):
     camera, vision = Mock(), Mock()
     first = np.zeros((480, 640, 3), np.uint8)
     final = first.copy()
-    camera.capture_hdmi.side_effect = [(first, 1, 0)] + [(final, i, i) for i in range(2, 6)]
+    camera.capture_hdmi.side_effect = [(first, 1, 0)] + [(final, i, i) for i in range(2, 6)] + [None]
     vision.extract_windows.side_effect = [
         [dict(left=0, top=0, frame=first)]] + [[dict(left=left, top=0, frame=final)]]*4
     vision.blocked.return_value = False
@@ -421,3 +421,25 @@ def test_portal_final_check(case):
         with pytest.raises(TargetChanged):
             mouse.mouse_click(359, 166, option_box=box)
         mouse._click_button.assert_not_called()
+
+
+@pytest.mark.parametrize("stage", ["move", "before_click"])
+def test_recenter_and_resume_before_single_click(stage):
+    from mhxy.core.mouse import CursorLost
+
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
+    mouse.vision.blocked.return_value = False
+    mouse.vision.extract_windows.return_value = [dict(left=100, top=50, frame=frame)]
+    center, target = (408, 290), (200, 150)
+    mouse._glide = Mock()
+    mouse._move = Mock()
+    mouse._click_button = Mock()
+    tips = [(150, 100)] + ([None]*4 if stage == "before_click" else [])
+    mouse._cursor_frame = Mock(side_effect=[(p, frame) for p in tips + [None, center, center, center, target]])
+    first = CursorLost("无法确认光标新位置") if stage == "move" else (target, frame)
+    mouse._settled = Mock(side_effect=[first, (target, frame)])
+    assert mouse.mouse_click(*target) == target
+    mouse._move.assert_called_once_with(*center)
+    mouse._click_button.assert_called_once_with("left")
