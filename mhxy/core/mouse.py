@@ -11,6 +11,8 @@ from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
 from mhxy.core.vision import locations, template
 from mhxy.core.tab_map import locate_tab
 from mhxy.core.hover import read_hover
+from mhxy.core.checks import scene_still
+from mhxy.core.diagnostics import save_timeout
 
 
 def cursor_tip(frame):
@@ -36,7 +38,11 @@ def name_highlight(before, after, *, on_map=False):
     return w >= 18 and h >= 6 and 35 <= cv2.countNonZero(strokes) < w*h*.65
 
 
-class MerchantMoved(RuntimeError):
+class TargetChanged(RuntimeError):
+    """按下前发现目标变化，可以换新帧重新定位，尚未发送点击。"""
+
+
+class MerchantMoved(TargetChanged):
     """按下前商人位置失效，尚未发送按键。"""
 
 
@@ -301,16 +307,19 @@ class Mouse:
                     previous = None
                     continue
                 if max(abs(tip[0]-anchor[0]), abs(tip[1]-anchor[1])) > 3:
-                    raise RuntimeError(f"地图悬停时光标偏移过大：{anchor} → {tip}")
+                    reason = f"地图悬停时光标偏移过大：{anchor} → {tip}，目标 {target}"
+                    save_timeout(frame, reason, self.vision)
+                    raise TargetChanged(reason)
                 local = tip[0]-left, tip[1]-top
                 actual = read_hover(frame, local)
                 if actual is not None and previous == (tip, actual):
                     break
                 previous = (tip, actual)
             else:
-                if tip is None:
-                    raise RuntimeError("地图悬停未稳定识别到唯一光标，取消点击")
-                raise RuntimeError(f"地图悬停未稳定，最后光标 {local}，读数 {actual}，目标 {target}")
+                reason = (f"地图悬停未识别到唯一光标，目标 {target}" if tip is None else
+                          f"地图悬停未稳定，最后光标 {local}，读数 {actual}，目标 {target}")
+                save_timeout(frame, reason, self.vision)
+                raise TargetChanged(reason)
             dx, dy = target[0]-actual[0], target[1]-actual[1]
             if max(abs(dx), abs(dy)) <= 1:
                 return tip, frame, actual
@@ -321,6 +330,20 @@ class Mouse:
             if not (l <= u < r and t <= v < b) or max(abs(u-start[0]), abs(v-start[1])) > 8:
                 raise RuntimeError("地图坐标修正越界，取消点击")
         raise RuntimeError("地图悬停坐标修正三次仍超差")
+
+    def _merchant_highlighted(self, final, u, v):
+        """光标遮挡商人时，重查原框和同一位置的名字笔画。"""
+        if not scene_still(self.reference, final):
+            return False
+        merchants = [h for h in self.vision.detect(self.reference) if h["name"] == "商人"]
+        if len(merchants) != 1:
+            return False
+        l, t, r, b = merchants[0]["xyxy"]
+        if not (l+(r-l)//3 <= u < r-(r-l)//3 and t+(b-t)//3 <= v < b-(b-t)//3):
+            return False
+        center = (l+r)//2
+        area = (slice(b, b+22), slice(max(0, center-40), center+40))
+        return name_highlight(self.reference[area], final[area])
 
     def _same_target(self, final, u, v, box=None):
         cx, cy = box.center() if box is not None else (u, v)
@@ -412,15 +435,18 @@ class Mouse:
                 raise RuntimeError("点击前画面异常，取消商人点击")
             hits = self.vision.detect(final)
             merchants = [h for h in hits if h["name"] == "商人"]
-            if len(merchants) != 1 or any(h["name"].endswith("窗口") for h in hits):
+            if len(merchants) > 1 or any(h["name"].endswith("窗口") for h in hits):
                 raise MerchantMoved("点击前商人不唯一或被遮挡")
-            l, t, r, b = merchants[0]["xyxy"]
-            if not (l+(r-l)//3 <= u < r-(r-l)//3 and t+(b-t)//3 <= v < b-(b-t)//3):
-                raise MerchantMoved("点击前光标偏离商人躯干")
+            if merchants:
+                l, t, r, b = merchants[0]["xyxy"]
+                if not (l+(r-l)//3 <= u < r-(r-l)//3 and t+(b-t)//3 <= v < b-(b-t)//3):
+                    raise MerchantMoved("点击前光标偏离商人躯干")
+            elif not self._merchant_highlighted(final, u, v):
+                raise MerchantMoved("商人框消失且未确认原地名字高亮")
         elif diff.mean() > 30:
             # NPC 待机动画和悬停高亮会改变像素，复核两帧的目标中心与类别。
             if panel or not self._same_target(final, u, v, option_box):
-                raise RuntimeError("点击前目标附近画面已变化")
+                raise TargetChanged("点击前目标附近画面已变化")
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         if self.trace is not None:

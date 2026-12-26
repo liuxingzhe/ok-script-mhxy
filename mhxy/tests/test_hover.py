@@ -158,7 +158,8 @@ def test_map_hover_reacquires_without_moving(offsets, success):
     ([4], False),
     ([0, 0, 1], False),
 ])
-def test_hover_recovers_only_after_two_stable_samples(offsets, success):
+@patch("mhxy.core.mouse.save_timeout")
+def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):
     panel = changan_panel()
     point = (299, 114)
     x, y = panel.project(*point)
