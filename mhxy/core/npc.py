@@ -52,7 +52,9 @@ class NpcInteraction:
         scene = pid.split(".")[0]
         x, y = WORLD.position(pid)
         point = WORLD.points[pid]
-        self.walker.walk(scene, x, y, tolerance=7 if "trade" in point["uses"] else 3)
+        position = self.walker.walk(scene, x, y, tolerance=7 if "trade" in point["uses"] else 3)
+        if position is None:
+            return self._target(pid, walking=True)
         self.next_frame()
         if "trade" not in point["uses"] or self._npc(point["yolo_class"]):
             return
@@ -219,7 +221,7 @@ class NpcInteraction:
                 return None
         return Box(x1, y1, x2 - x1, y2 - y1, name=hit["name"], confidence=hit["confidence"])
 
-    def _target(self, pid, *, portal_destination=None, retry=False, probe=False):
+    def _target(self, pid, *, portal_destination=None, retry=False, probe=False, walking=False):
         scene = pid.split(".")[0]
         point = WORLD.points[pid]
         previous = None
@@ -241,7 +243,7 @@ class NpcInteraction:
             # 入口探测需连续两帧。岩壁可见时省去逐帧菜单 OCR，按键前仍由交互层复核。
             if portal_destination and not entrance and self.npc_vision.is_battle_scene(self.frame):
                 raise RuntimeError("步行过图遇到战斗")
-            position = self.npc_vision.read_position(self.frame) if "trade" in point["uses"] else None
+            position = self.npc_vision.read_position(self.frame) if merchant else None
             # 到点后直接用唯一的 YOLO 框，交易前由对话标题区分商人和货商。
             box = self._npc(point["yolo_class"])
             if box is not None and portal_destination:
@@ -279,14 +281,15 @@ class NpcInteraction:
                 drift = max(abs(px-x), abs(py-y))
                 if not merchant and drift <= 4:
                     return box
-                if merchant and drift <= 2 and position == pos:
+                if merchant and drift <= 2 and not (position and pos and position != pos):
                     if now - since < .45:
                         return None
-                    if position or scene_still(frame, self.frame):
+                    if (position and pos) or scene_still(frame, self.frame):
                         return box
-            previous = (x, y, position, now, self.frame if merchant and not position else None)
+            previous = (x, y, position, now, self.frame if merchant else None)
             return None
 
         if probe:
             return self.wait_until(detect, time_out=5, settle_time=0)
-        return self._wait(detect, f"未稳定识别 {point['name']}", timeout=3 if retry else (90 if portal_destination else 16))
+        timeout = 3 if retry else (90 if portal_destination or walking else 16)
+        return self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)

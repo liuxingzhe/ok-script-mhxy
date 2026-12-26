@@ -122,8 +122,9 @@ def label_target(frame, panel, x, y, vision):
     roi = frame[top:min(b, v+18), left:min(r, u+49)]
     if np.ptp(roi) < 40:
         return x, y
-    result = vision.reader(cv2.resize(roi, None, fx=3, fy=3), use_cls=False)
-    if result.boxes is None or not result.txts:
+    # RapidOCR 沿用上次调用的模式，读取单行数字后须重新开启文字定位。
+    result = vision.reader(cv2.resize(roi, None, fx=3, fy=3), use_det=True, use_cls=False, use_rec=True)
+    if getattr(result, "boxes", None) is None or not result.txts:
         return x, y
     matches = [box / 3 + (left, top) for box, text, score in
                zip(result.boxes, result.txts, result.scores)
@@ -175,15 +176,18 @@ class Walker:
         raise RuntimeError(reason)
 
     def walk(self, scene, x, y, tolerance=3):
+        """有坐标时确认到达。返回 None 表示已提交，调用方还必须确认画面目标。"""
         data = WORLD.scene(scene)
         scene = data["name"]
-        if not data["supports_tab_map"] or data["id"] != "changan":
+        if not data["supports_tab_map"] or (scene != "长安城" and scene not in PANELS):
             raise ValueError(f"尚未标定地图 {scene}")
-        changan_panel().project(x, y)
         frame = self.frame()
         position = self.vision.read_position(frame)
-        if not position or position[0] != scene:
-            raise RuntimeError("请从已关闭地图的长安城画面开始")
+        if position is None:
+            self.start_walk(scene, x, y)
+            return None
+        if position[0] != scene:
+            raise RuntimeError(f"请从已关闭地图的{scene}画面开始")
         if self.arrived(position, scene, x, y, tolerance):
             frame = self.frame()
             if self.vision.read_position(frame) != position:
@@ -198,13 +202,14 @@ class Walker:
             if location and location[0] != scene:
                 raise RuntimeError(f"意外进入 {location[0]}")
             position = (scene, *location[1]) if location and location[1] is not None else None
-            if self.arrived(position, scene, x, y, tolerance):
+            if location == (scene, None) or self.arrived(position, scene, x, y, tolerance):
                 # 60 FPS 下连续两帧可能仍在同一格，跨过走路动画再确认。
                 self.capture.exit_event.wait(.5)
                 if self.vision.read_location(self.frame()) == location:
-                    return position
+                    return location
 
-        return self.wait(reached, timeout, f"未确认到达 {scene} {(x, y)}")
+        name, pos = self.wait(reached, timeout, f"未确认到达 {scene} {(x, y)}")
+        return (name, *pos) if pos is not None else None
 
     def start_walk(self, scene, x, y):
         """只提交一次寻路。由调用方按坐标、过图或 NPC 身份确认到达。"""

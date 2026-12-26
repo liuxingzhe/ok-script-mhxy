@@ -36,8 +36,8 @@
       "name": "地府",
       "aliases": [],
       "points": [
-        {"id": "diyu.merchant", "navigation": "tab", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "diyu.goods_merchant", "navigation": "tab", "name": "地府货商", "type": "npc", "uses": ["trade"], "position": [68,50], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "diyu.merchant", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "diyu.goods_merchant", "name": "地府货商", "type": "npc", "uses": ["trade"], "position": [68,50], "position_status": "verified", "yolo_class": "商人"},
         {"id": "diyu.guojing_exit", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [146, 4], "position_status": "verified", "map_labels": ["大唐国境", "大唐国坑"], "map_point": [441,389], "map_roi": [0.51,0.77,0.72,0.84], "yolo_class": "传送点"}
       ]
     },

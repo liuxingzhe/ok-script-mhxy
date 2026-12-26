@@ -233,7 +233,7 @@ class Vision:
         return list(self._text_cache.get(frame, self._texts))
 
     def _texts(self, frame):
-        result = self.reader(frame)
+        result = self.reader(frame, use_det=True, use_cls=False, use_rec=True)
         if not result.txts:
             return []
         return [s for s, score in zip(result.txts, result.scores) if score >= .8]
@@ -262,20 +262,20 @@ class Vision:
         name = WORLD.maps[key]["name"]
         if line[:, :x].any():
             return None
-        if x == 62-width//2 and not line[:, x+width:].any():
+        if abs(x - (62-width//2)) <= 2 and not line[:, x+width:].any():
             return name, None
         label = cv2.resize(frame[25:43, 18:137], None, fx=3, fy=3)
         result = self.reader(label, use_det=False, use_cls=False)
         if not result.txts or len(result.txts) != 1 or result.scores[0] < .95:
-            return None
+            return name, None
         pair = re.fullmatch(r"[一-龥]+\[([0-9]{1,3})[,，]([0-9]{1,3})\]", result.txts[0])
         if not pair:
-            return None
+            return name, None
         a, b = pair.groups()
         # 中文字宽 12，数字宽 6。坐标每多一位，居中的地名左移 3 像素。
         # HDMI 画面中同一地名栏的横向定位可偏移 2 像素，仍小于一位数字的居中位移。
         if abs(x - (55-width//2-3*(len(a)+len(b)))) > 2:
-            return None
+            return name, None
         return name, (int(a), int(b))
 
     def read_scene(self, frame):

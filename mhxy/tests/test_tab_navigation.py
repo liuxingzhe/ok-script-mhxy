@@ -70,6 +70,16 @@ def test_covered_map_path_is_not_a_confirmed_panel():
     assert locate_tab(shot("win1_20261221_203755_264.png")) is None
 
 
+def test_map_after_single_line_ocr_falls_back_without_boxes():
+    from types import SimpleNamespace
+
+    frame = shot("地府跑北俱/win1_20261212_183653_825.png")
+    vision = Mock()
+    vision.reader.return_value = SimpleNamespace(txts=("地府货商",), scores=(.99,))
+    assert label_target(frame, locate_tab(frame), 68, 50, vision) == (68, 50)
+    assert vision.reader.call_args.kwargs["use_det"] is True
+
+
 def test_wrong_tab_never_clicks():
     capture = Mock(origin=(0, 0), exit_event=Event())
     capture.bot.vision = Vision()
@@ -235,7 +245,7 @@ def test_grid_only_moves(tmp_path):
     assert mouse.move_verified.call_count == 9
     mouse.mouse_click.assert_not_called()
 
-@pytest.mark.parametrize("scene", ["傲来国", "花果山", "北俱芦洲", "长寿村"])
+@pytest.mark.parametrize("scene", [m["name"] for m in WORLD.maps.values()])
 def test_map_only_label(scene):
     from mhxy.core.vision import Vision
 
@@ -252,6 +262,55 @@ def test_map_only_label(scene):
     assert vision.read_scene(frame) == scene
     frame[:, x:x+12] = 0
     assert vision.read_scene(frame) is None
+
+
+@pytest.mark.parametrize("stamp,scene", [
+    ("203236_096", "大唐国境"), ("203546_437", "东海湾"), ("203614_044", "傲来国"),
+    ("203813_668", "花果山"), ("203853_543", "北俱芦洲"), ("203921_147", "长寿郊外"),
+    ("203951_818", "长寿村"), ("205307_218", "地府"),
+])
+def test_real_map_header_without_coordinates(stamp, scene):
+    vision = Vision()
+    vision.reader = Mock()
+    assert vision.read_location(shot(f"win1_20261221_{stamp}.png")) == (scene, None)
+    vision.reader.assert_not_called()
+
+
+@pytest.mark.parametrize("pid", list(WORLD.points))
+def test_every_point_can_approach_without_player_coordinates(pid):
+    nav = Navigator()
+    nav.walker = Mock()
+    nav.walker.walk.return_value = None
+    nav._target = Mock()
+    key = pid.split(".")[0]
+    scene = WORLD.scene(key)
+    assert nav._approach(pid) is nav._target.return_value
+    if not scene["supports_tab_map"]:
+        assert not nav.walker.mock_calls
+    elif key == "changan":
+        nav.walker.walk.assert_called_once()
+    else:
+        nav.walker.start_walk.assert_called_once_with(key, *WORLD.position(pid))
+    assert nav._target.call_args.args == (pid,)
+
+
+def test_coordinate_ocr_failure_keeps_map_but_not_position():
+    vision = Vision()
+    vision.reader = Mock(return_value=Mock(txts=("长安城[3?,12]",), scores=(.8,)))
+    frame = shot("win1_20261221_202655_421.png")
+    assert vision.read_scene(frame) == "长安城"
+    assert vision.read_position(frame) is None
+
+
+def test_walking_loses_coordinates_without_resubmitting():
+    capture = Mock(origin=(0, 0), exit_event=Event())
+    vision = capture.bot.vision
+    vision.read_position.return_value = ("长安城", 12, 34)
+    vision.read_location.return_value = ("长安城", None)
+    walker = Walker(capture, Mock())
+    walker.start_walk = Mock()
+    assert walker.walk("长安城", 299, 114) is None
+    walker.start_walk.assert_called_once_with("长安城", 299, 114)
 
 
 @pytest.mark.parametrize("arrived", [True, False])

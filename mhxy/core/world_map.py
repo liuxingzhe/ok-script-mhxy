@@ -54,7 +54,7 @@ class WorldMap:
         scene = self.scene(pid.split(".")[0])
         if not scene["supports_tab_map"]:
             return "visible"
-        mode = self.points[pid].get("navigation", scene.get("navigation"))
+        mode = scene.get("navigation", "tab")
         if mode not in ("coordinate", "tab"):
             raise RuntimeError(f"尚未接入目标地点的寻路：{pid}")
         return mode

@@ -38,11 +38,11 @@ class Navigator(NpcInteraction):
         scene = pid.split(".")[0]
         mode = WORLD.navigation(pid)
         if mode == "coordinate":
-            self._walk_to(pid)
-        else:
-            if mode == "tab":
-                self.walker.start_walk(scene, *WORLD.position(pid))
-            return self._target(pid)
+            return self._walk_to(pid)
+        if mode == "tab":
+            self.walker.start_walk(scene, *WORLD.position(pid))
+            return self._target(pid, walking=True)
+        return self._target(pid)
 
     def goto(self, target, *, start=None):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
@@ -55,7 +55,7 @@ class Navigator(NpcInteraction):
             start = self.npc_vision.read_scene(self.frame)
             if not start:
                 start = self._wait(stable(lambda: self.npc_vision.read_scene(self.frame)),
-                                   "未确认起点地图，请检查左上角地图名称和坐标", timeout=3)
+                                   "未确认起点地图，请检查左上角地图名称", timeout=3)
         route = plan_route(start, goal, carrying_ticket=self.carrying_ticket, allowed=self.routes)
         for destination, edge in route:
             try:
