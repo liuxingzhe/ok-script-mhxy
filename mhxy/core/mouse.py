@@ -1,6 +1,6 @@
 import struct
 from functools import wraps
-from random import randint
+from random import randint, sample
 from math import hypot
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
@@ -241,14 +241,18 @@ class Mouse:
             return tip, frame
         return self._recover_cursor(frame)
 
-    def _recover_cursor(self, frame):
-        """只移动不点击。移动中丢失时回到窗口中央，避开原目标。"""
+    def _recovery_points(self):
+        """随机打乱中央三个区域，横向至少错开 24 像素。"""
         cx = self.origin[0] + WINDOW[0]//2
         cy = self.origin[1] + WINDOW[1]//2
+        for dx in sample((-56, 0, 56), 3):
+            yield cx + dx + randint(-16, 16), cy + randint(-48, 48)
+
+    def _recover_cursor(self, frame):
+        """只移动不点击，确认光标后立即结束归位。"""
         self.last_target = None
         panel = locate_tab(frame)
-        for dx, dy in ((0, 0), (-48, -32), (48, 32)):
-            x, y = cx+dx, cy+dy
+        for x, y in self._recovery_points():
             if self.vision.blocked(frame) or self.exit_event.is_set():
                 raise RuntimeError("画面异常或已停止，取消光标归位")
             self._move(x, y)

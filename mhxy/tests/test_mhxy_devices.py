@@ -68,6 +68,7 @@ def test_shop_icon_with_announcement():
 ])
 def test_cursor_recovery_only_moves(tips, moves):
     mouse = Mouse(Mock(), Mock(), Event())
+    mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     mouse._send = Mock()
     mouse.vision.blocked.return_value = False
@@ -250,6 +251,7 @@ def test_dialog_accepts_off_center_tip_without_correction():
 def test_recover_cursor_ignores_last_edge_target():
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse = Mouse(Mock(), Mock(), Event())
+    mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     mouse.last_target = (mouse.origin, (630, 10), 1)
     mouse.vision.blocked.return_value = False
@@ -330,6 +332,7 @@ def test_recenter_and_resume_before_single_click():
     from mhxy.core.mouse import CursorLost
 
     mouse = Mouse(Mock(), Mock(), Event())
+    mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
     mouse.vision.blocked.return_value = False
@@ -351,6 +354,7 @@ def test_lost_twice_recenters_before_next_close_area():
     from mhxy.core.window_close import close_areas, close_window
 
     mouse = Mouse(Mock(), Mock(), Event())
+    mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
     mouse.vision.blocked.return_value = False
@@ -367,3 +371,16 @@ def test_lost_twice_recenters_before_next_close_area():
         close_window(close_areas(583, 52, (248, 391), 425), attempt)
     assert [call.args for call in mouse._move.call_args_list] == [(420, 290)] * 2
     mouse._click_button.assert_called_once_with("right")
+
+
+def test_random_recovery_points_stay_central_and_separated():
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    for _ in range(100):
+        points = sorted(mouse._recovery_points())
+        assert len(points) == 3
+        assert all(abs(x-420) <= 72 and abs(y-290) <= 48 for x, y in points)
+        assert all(b[0]-a[0] >= 24 for a, b in zip(points, points[1:]))
+    with patch("mhxy.core.mouse.sample", return_value=[56, -56, 0]), patch(
+            "mhxy.core.mouse.randint", side_effect=[12, 23, -3, 14, 9, -10]):
+        assert list(mouse._recovery_points()) == [(488, 313), (361, 304), (429, 280)]
