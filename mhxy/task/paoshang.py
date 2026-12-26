@@ -90,8 +90,8 @@ def price_covered(frame, dx, dy):
     return (frame[dy+312:dy+324, dx+202:dx+295] > 130).mean() < .6
 
 
-def selected_price(frame, boxes, slot, *, selling=False):
-    origin = shop_origin(boxes)
+def selected_price(frame, boxes, slot, *, selling=False, origin=None):
+    origin = origin or shop_origin(boxes)
     if origin is None:
         return None
     dx, dy = origin
@@ -404,7 +404,7 @@ class Task(Navigator, BaseTask):
         def order():
             boxes = self.ocr()
             if (shop_origin(boxes) != origin or selected_price(self.frame, boxes, slots[item]) != price
-                    or (self._stock() or {}).get(item) != slots[item]):
+                    or (self._stock(boxes) or {}).get(item) != slots[item]):
                 return None
             return amount(self.frame[dy+390:dy+414, dx+195:dx+307]) == cash
 
@@ -459,8 +459,9 @@ class Task(Navigator, BaseTask):
             save_timeout(self.frame, reason, self.npc_vision)
             raise RuntimeError(reason)
 
-    def _stock(self):
-        boxes = self.ocr()
+    def _stock(self, boxes=None):
+        if boxes is None:
+            boxes = self.ocr()
         self._check_merchant_notice(boxes)
         origin = shop_origin(boxes)
         if origin is None:
@@ -514,19 +515,24 @@ class Task(Navigator, BaseTask):
             prices = self._quotes(stock)
         return prices, cash, counts, cargo, resale, stock
 
-    def _quote(self, item, slot, *, selling=False):
-        origin = shop_origin(self.ocr())
+    def _quote(self, item, slot, *, selling=False, origin=None):
+        origin = origin or shop_origin(self.ocr())
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
         x = dx + (334 if selling else 63) + 51*(slot % 5)
         y = dy + (75 if selling else 76) + 51*(slot // 5)
         self._click_once(Box(x, y, 41, 41, name=item), item)
-        obscured = 0
+        obscured = misses = 0
 
         def quote():
-            nonlocal obscured
-            price = selected_price(self.frame, self.ocr(), slot, selling=selling)
+            nonlocal obscured, misses
+            # 先核对选中框并匹配单价数字。仅连续漏读时调用全窗口 OCR。
+            price = selected_price(self.frame, (), slot, selling=selling, origin=origin)
+            if not price:
+                misses += 1
+                if misses >= 3:
+                    price = selected_price(self.frame, self.ocr(), slot, selling=selling)
             if obscured >= 2:
                 return price
             if price or not price_covered(self.frame, dx + (271 if selling else 0), dy):
@@ -543,9 +549,12 @@ class Task(Navigator, BaseTask):
         return self._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
 
     def _quotes(self, stock):
+        origin = shop_origin(self.ocr())
+        if origin is None:
+            raise RuntimeError("无法确认货商窗口位置")
         prices = {}
         for item, slot in sorted(stock.items(), key=lambda pair: pair[1]):
-            prices[item] = self._quote(item, slot)
+            prices[item] = self._quote(item, slot, origin=origin)
         return prices
 
     def _close_shop(self, stock=None):

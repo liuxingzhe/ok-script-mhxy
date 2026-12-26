@@ -111,7 +111,7 @@ def test_click_requires_stable_hover(save, samples, success, moves):
     mouse.move_verified = Mock(side_effect=lambda x, y, **kw: ((x, y), frame))
     u, v = panel.project(384, 224)
     with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
-        "mhxy.core.mouse.cursor_tip", side_effect=lambda _: mouse.move_verified.call_args.args
+        "mhxy.core.mouse.cursor_tip", side_effect=lambda *_: mouse.move_verified.call_args.args
     ), patch("mhxy.core.mouse.read_hover", side_effect=samples):
         if success:
             tip = mouse.mouse_click(u+100, v+50, map_target=(384, 224))

@@ -384,3 +384,13 @@ def test_random_recovery_points_stay_central_and_separated():
     with patch("mhxy.core.mouse.sample", return_value=[56, -56, 0]), patch(
             "mhxy.core.mouse.randint", side_effect=[12, 23, -3, 14, 9, -10]):
         assert list(mouse._recovery_points()) == [(488, 313), (361, 304), (429, 280)]
+
+
+def test_cursor_search_preserves_hdmi_coordinates_at_window_edge():
+    full = np.zeros((720, 1280, 3), np.uint8)
+    icon = template("cursor.png")[:, :, :3]
+    h, w = icon.shape[:2]
+    full[578:578+h, 838:838+w] = icon
+    assert cursor_tip(full, (200, 100)) == (839, 579)
+    full[180:180+h, 300:300+w] = icon
+    assert cursor_tip(full, (200, 100)) is None
