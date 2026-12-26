@@ -13,6 +13,11 @@ from mhxy.core.checks import scene_still, stable
 from mhxy.core.mouse import MerchantMoved, TargetChanged
 
 
+def trace_task(task, pid, name, attempt=0, box=None):
+    capture = getattr(getattr(task, "executor", None), "method", None)
+    return trace_interaction(capture, pid, name, attempt, box)
+
+
 class InteractionTimeout(RuntimeError):
     pass
 
@@ -112,8 +117,9 @@ class NpcInteraction:
 
     def select(self, box, label, confirm, reason, timeout=8):
         """只提交一次，返回后续画面确认的结果。"""
-        self._click_once(box, label)
-        return self._wait(confirm, reason, timeout=timeout)
+        with trace_task(self, "dialog", label, box=box):
+            self._click_once(box, label)
+            return self._wait(confirm, reason, timeout=timeout)
 
     def interact(self, pid, option, reason):
         """只重试打开对话。选项、交易和传送由调用方单次提交。"""
@@ -132,10 +138,12 @@ class NpcInteraction:
         point = WORLD.points[pid]
         merchant = is_merchant(point)
         for attempt in range(2):
-            box = self._target(pid)
-            capture = getattr(getattr(self, "executor", None), "method", None)
+            box = None
             try:
-                with trace_interaction(capture, pid, point["name"], attempt, box):
+                with trace_task(self, pid, point["name"], attempt) as trace:
+                    box = self._target(pid)
+                    if trace:
+                        trace.target(box, self.executor.method)
                     if merchant and isinstance(box, Box):
                         # 保留完整检测框供诊断，实际只点躯干中心 5×5，重试上移 4 像素。
                         x, y = box.center()
@@ -145,6 +153,8 @@ class NpcInteraction:
                     self._click_once(box, point["name"])
                     return self._wait(option, reason)
             except (InteractionTimeout, MerchantMoved):
+                if box is None:
+                    raise
                 self.next_frame()
                 confirmed = option()
                 if confirmed:
@@ -205,20 +215,20 @@ class NpcInteraction:
         merchant = is_merchant(point)
         arrived = stable(lambda: self._scene(portal_destination))
         portal_sample = None
-        portal_f9 = retry
 
         def detect():
-            nonlocal previous, misses, portal_sample, portal_f9
+            nonlocal previous, misses, portal_sample
             now = monotonic() if merchant else None
-            if portal_destination:
-                if arrived():
-                    return True
-                if self.npc_vision.is_battle_scene(self.frame):
-                    raise RuntimeError("步行过图遇到战斗")
+            if portal_destination and arrived():
+                return True
             if not self._scene(scene):
                 portal_sample = None
                 previous = None
                 return None
+            entrance = portal_destination and pid == "guojing.diyu_exit" and diyu_entrance_visible(self.frame)
+            # 入口探测需连续两帧。岩壁可见时省去逐帧菜单 OCR，按键前仍由交互层复核。
+            if portal_destination and not entrance and self.npc_vision.is_battle_scene(self.frame):
+                raise RuntimeError("步行过图遇到战斗")
             position = self.npc_vision.read_position(self.frame) if "trade" in point["uses"] else None
             if "trade" in point["uses"] and not position:
                 box = self._npc(point["name"], point["yolo_class"])
@@ -233,9 +243,9 @@ class NpcInteraction:
             if box is None:
                 previous = None
                 misses += 1
-                if portal_destination and not portal_f9:
+                if portal_destination and not retry and not self.f9_used:
                     # 先看入口地标，岩壁也被挡住时才用地形停稳兜底。
-                    hide = pid == "guojing.diyu_exit" and diyu_entrance_visible(self.frame)
+                    hide = entrance
                     if not hide:
                         stamp = monotonic()
                         if portal_sample is None:
@@ -245,7 +255,7 @@ class NpcInteraction:
                             portal_sample = None
                     if hide:
                         self.executor.interaction.press_f9()
-                        portal_f9 = True
+                        self.f9_used = True
                 elif not portal_destination and misses == 3 and not self.f9_used and point["type"] == "npc":
                     self.f9_used = True
                     self.executor.interaction.press_f9()
@@ -266,5 +276,5 @@ class NpcInteraction:
             return None
 
         if probe:
-            return self.wait_until(detect, time_out=2, settle_time=0)
+            return self.wait_until(detect, time_out=5, settle_time=0)
         return self._wait(detect, f"未稳定识别 {point['name']}", timeout=3 if retry else (90 if portal_destination else 16))

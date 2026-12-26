@@ -4,7 +4,7 @@ from collections import deque
 from mhxy.core.world_map import WORLD
 from mhxy.core.mouse import TargetChanged
 from mhxy.core.vision import diyu_entrance_visible
-from mhxy.core.npc import InteractionTimeout, NpcInteraction
+from mhxy.core.npc import InteractionTimeout, NpcInteraction, trace_task
 from mhxy.core.checks import stable, text_at
 
 
@@ -96,32 +96,44 @@ class Navigator(NpcInteraction):
             return False
 
         if edge["action"] == "walk_exit":
-            if WORLD.scene(source)["supports_tab_map"]:
-                portal = None
-                if edge.get("click_portal") and pid == "guojing.diyu_exit":
+            name = WORLD.points[pid]["name"]
+            tab = WORLD.scene(source)["supports_tab_map"]
+            click = edge.get("click_portal")
+            probe = False
+            if click:
+                self.f9_used = False
+                if pid == "guojing.diyu_exit":
                     self.next_frame()
-                    if self._scene(source) and diyu_entrance_visible(self.frame):
-                        portal = self._target(pid, portal_destination=destination, probe=True)
-                if not portal:
-                    self.walker.start_walk(source, *WORLD.position(pid))
-                if edge.get("click_portal"):
-                    for retry in (False, True):
-                        if retry or not portal:
-                            portal = self._target(pid, portal_destination=destination, retry=retry)
-                        if portal is True:
-                            return
-                        try:
-                            self._click_once(portal, WORLD.points[pid]["name"])
-                            break
-                        except TargetChanged:
-                            # 仅按键发送前的目标变化可以重新定位。
-                            if retry:
-                                raise
-                            self.next_frame()
-            else:
-                self._click_once(self._target(pid), WORLD.points[pid]["name"])
-            self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
-            return
+                    probe = self._scene(source) and diyu_entrance_visible(self.frame)
+            for attempt in range(2):
+                try:
+                    with trace_task(self, pid, name, attempt) as trace:
+                        box = None
+                        if probe and not attempt:
+                            box = self._target(pid, portal_destination=destination, probe=True)
+                            probe = diyu_entrance_visible(self.frame)
+                        if tab and not attempt and not box and not probe:
+                            if trace:
+                                self.executor.method.bot.hardware.trace = None
+                            self.walker.start_walk(source, *WORLD.position(pid))
+                            if trace:
+                                self.executor.method.bot.hardware.trace = trace
+                        if click or not tab:
+                            if tab and not box:
+                                box = self._target(pid, portal_destination=destination, retry=bool(attempt))
+                            elif not tab:
+                                box = self._target(pid)
+                            if box is True:
+                                return
+                            if trace:
+                                trace.target(box, self.executor.method)
+                            self._click_once(box, name)
+                        self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
+                        return
+                except TargetChanged:
+                    if attempt or not click:
+                        raise
+                    self.next_frame()
 
         if WORLD.scene(source)["supports_tab_map"] and getattr(self, "walker", None) is not None:
             self.next_frame()

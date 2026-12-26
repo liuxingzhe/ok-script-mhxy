@@ -74,7 +74,7 @@
       "name": "东海湾",
       "aliases": [],
       "points": [
-        {"id": "donghai.boatman", "name": "船夫", "type": "npc", "uses": ["transfer"], "position": [150, 100], "position_status": "verified", "map_labels": ["傲来国"], "yolo_class": "驿站老板"}
+        {"id": "donghai.boatman", "name": "船夫", "type": "npc", "uses": ["transfer"], "position": [64, 16], "position_status": "verified", "map_labels": ["傲来国"], "yolo_class": "驿站老板"}
       ]
     },
     {

@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 default_window_title = re.compile(r"^梦幻西游\s*ONLINE\b", re.IGNORECASE)
 
-SAVE_INTERACTIONS = "all"  # all 全部，error 仅失败，off 关闭 NPC 交互截图
+SAVE_INTERACTIONS = "all"  # all 全部，error 仅失败，off 关闭交互和传送截图
 if SAVE_INTERACTIONS not in ("all", "error", "off"):
     raise ValueError("SAVE_INTERACTIONS 只能是 all、error 或 off")
 

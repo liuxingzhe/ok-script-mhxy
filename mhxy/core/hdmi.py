@@ -46,8 +46,11 @@ class HdmiCapture(BaseCaptureMethod):
         self.frame_id = frame_id
         frame = self.crop_window(full)
         trace = getattr(self.bot.hardware, "trace", None)
-        if trace is not None and trace.clicked:
-            trace.record("after", frame, frame_id, self.origin)
+        if trace is not None:
+            if "before_f9" in trace.frames:
+                trace.record("after_f9", frame, frame_id, self.origin)
+            if trace.clicked:
+                trace.record("after", frame, frame_id, self.origin)
         return frame
 
     def crop_window(self, full):

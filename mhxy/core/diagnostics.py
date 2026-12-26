@@ -14,9 +14,9 @@ from mhxy.config.mhxy_config import ROOT, SAVE_INTERACTIONS
 from mhxy.core.shop_digits import amount, stock_count
 
 
-def _screenshot_folder(label):
+def _screenshot_folder(label, directory="screenshots"):
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    folder = ROOT / "mhxy/logs/screenshots" / f"{stamp}_{label}"
+    folder = ROOT / "mhxy/logs" / directory / f"{stamp}_{label}"
     folder.mkdir(parents=True)
     return folder
 
@@ -61,8 +61,17 @@ class InteractionTrace:
         self.frames = {}
         self.clicked = False
         self.data = {"目标": pid, "名称": name, "尝试": attempt + 1,
-                     "检测框xywh": [box.x, box.y, box.width, box.height],
-                     "置信度": box.confidence, "点击状态": "未发送", "帧": {}}
+                     "点击状态": "未发送", "帧": {}}
+        if box is not None:
+            self.target(box)
+
+    def target(self, box, capture=None):
+        if capture is not None and capture.decision_frame is not self.frames.get("before"):
+            self.snapshot("target", capture)
+        self.data.update(检测框xywh=[box.x, box.y, box.width, box.height], 置信度=box.confidence)
+
+    def snapshot(self, stage, capture):
+        self.record(stage, capture.decision_frame, capture.frame_id, capture.origin)
 
     def record(self, stage, frame, number, origin):
         if stage in self.frames or not isinstance(frame, np.ndarray) or frame.shape[:2] != WINDOW[::-1]:
@@ -72,13 +81,13 @@ class InteractionTrace:
                                "记录时间ms": round((monotonic()-self.start)*1000)}
 
     def save(self, capture, error):
-        if self.clicked and "after" in self.frames:
-            self.record("result", capture.decision_frame, capture.frame_id, capture.origin)
+        if self.clicked or capture.decision_frame is not self.frames.get("before"):
+            self.snapshot("result", capture)
         status = "成功" if error is None else "失败"
         self.data.update(结果=status, 耗时ms=round((monotonic()-self.start)*1000))
         if error is not None:
             self.data.update(原因=str(error), 异常=type(error).__name__)
-        folder = _screenshot_folder(f"交互_{self.data['目标']}_{status}")
+        folder = _screenshot_folder(f"交互_{self.data['目标']}_{status}", "interactions")
         for stage, frame in self.frames.items():
             (folder / f"{stage}.png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
             try:
@@ -94,21 +103,21 @@ class InteractionTrace:
                 logging.exception("现场窗口检测失败")
         (folder / "info.json").write_text(json.dumps(self.data, ensure_ascii=False, indent=2,
                                                       default=lambda n: n.item() if isinstance(n, np.generic) else str(n)), encoding="utf8")
-        logging.info("NPC 交互现场已保存 %s", folder)
+        logging.info("交互现场已保存 %s", folder)
 
 
 @contextmanager
-def trace_interaction(capture, pid, name, attempt, box):
+def trace_interaction(capture, pid, name, attempt=0, box=None):
     if SAVE_INTERACTIONS == "off" or not isinstance(getattr(capture, "decision_frame", None), np.ndarray):
         yield
         return
     mouse = capture.bot.hardware
     trace = InteractionTrace(pid, name, attempt, box)
-    trace.record("before", capture.decision_frame, capture.frame_id, capture.origin)
+    trace.snapshot("before", capture)
     mouse.trace = trace
     failure = None
     try:
-        yield
+        yield trace
     except Exception as error:
         failure = error
         raise
@@ -118,7 +127,7 @@ def trace_interaction(capture, pid, name, attempt, box):
             try:
                 trace.save(capture, failure)
             except Exception:
-                logging.exception("NPC 交互留图失败")
+                logging.exception("交互留图失败")
 
 
 def save_failure(decision, preview):

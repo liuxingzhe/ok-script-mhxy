@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from mhxy.core.calibration import check_grid
-from mhxy.core.tab_map import Walker, changan_panel, locate_tab
+from mhxy.core.tab_map import Walker, changan_panel, label_target, locate_tab
 from mhxy.core.vision import Vision, template
 from mhxy.core.hover import read_hover
 from mhxy.core.mouse import cursor_tip, name_highlight
@@ -35,6 +35,18 @@ def test_merchant_name_highlight():
     ("跑商/win1_20261212_182727_279.png", "大唐国境", (88, 252)),
     ("地府跑北俱/win1_20261212_183653_825.png", "地府", (84, 11)),
     ("地府跑北俱/win1_20261212_184403_189.png", "地府", (70, 52)),
+    ("地府跑北俱/win1_20261212_183844_233.png", "赤水洲", (60, 58)),
+    ("地府跑北俱/win1_20261212_183914_909.png", "女魃墓", (45, 51)),
+    ("地府跑北俱/win1_20261212_183917_973.png", "女魃墓", (6, 6)),
+    ("win1_20261221_203521_898.png", "东海岩洞", (86, 30)),
+    ("win1_20261221_203601_774.png", "东海湾", (64, 16)),
+    ("win1_20261221_203617_110.png", "傲来国", (123, 88)),
+    ("win1_20261221_203816_735.png", "花果山", (24, 103)),
+    ("win1_20261221_204952_139.png", "花果山", (3, 8)),
+    ("win1_20261221_204240_517.png", "北俱芦洲", (154, 115)),
+    ("win1_20261221_203902_744.png", "北俱芦洲", (193, 5)),
+    ("win1_20261221_203927_281.png", "长寿郊外", (159, 167)),
+    ("win1_20261221_203954_886.png", "长寿村", (136, 50)),
 ])
 def test_tab_projection_against_hover(name, scene, coord):
     frame = shot(name)
@@ -43,6 +55,12 @@ def test_tab_projection_against_hover(name, scene, coord):
     tip = cursor_tip(frame)
     assert read_hover(frame, tip) == coord
     assert max(abs(a-b) for a, b in zip(panel.project(*coord), tip)) <= 2
+    for point in WORLD.scene(scene)["points"]:
+        panel.project(*WORLD.position(point["id"]))
+
+
+def test_covered_map_path_is_not_a_confirmed_panel():
+    assert locate_tab(shot("win1_20261221_203755_264.png")) is None
 
 
 def test_wrong_tab_never_clicks():
@@ -55,6 +73,35 @@ def test_wrong_tab_never_clicks():
     with pytest.raises(RuntimeError, match="地图发生变化"):
         Walker(capture, interaction).start_walk("guojing", 48, 326)
     interaction.click.assert_not_called()
+
+
+@pytest.mark.parametrize("scene,pos,label", [
+    ("长安城", (299, 114), "长安商人"),
+    ("长安城", (280, 43), "驿站老板"),
+    ("大唐国境", (48, 326), "地府"),
+    ("地府", (146, 4), "大唐国境"),
+])
+def test_local_label_search(scene, pos, label):
+    images = {"长安城": "跑商/win1_20261212_182509_282.png",
+              "大唐国境": "跑商/win1_20261212_182727_279.png",
+              "地府": "地府跑北俱/win1_20261212_183653_825.png"}
+    frame = shot(images[scene])
+    panel = locate_tab(frame)
+    x, y = panel.project(*pos)
+    l, t, r, b = panel.bounds
+    left, top = max(l, x-48), max(t, y-17)
+    box = (np.array([[x-15, y-8], [x+6, y-8], [x+6, y+1], [x-15, y+1]]) - (left, top))*3
+    vision = Mock()
+    result = vision.reader.return_value
+    result.boxes, result.txts, result.scores = [box], [label], [.97]
+    target = label_target(frame, panel, *pos, vision)
+    assert vision.reader.call_args.args[0].shape[:2] == ((min(b, y+18)-top)*3, (min(r, x+49)-left)*3)
+    assert panel.project(*target)[1] < y
+    assert max(abs(i-j) for i, j in zip(target, pos)) <= 6
+    result.txts = ["其他目标"]
+    assert label_target(frame, panel, *pos, vision) == pos
+    result.txts, result.scores, result.boxes = [label]*2, [.99]*2, [box]*2
+    assert label_target(frame, panel, *pos, vision) == pos
 
 
 def test_ticket_walk_exit_and_merchant(monkeypatch):
@@ -302,11 +349,11 @@ def test_resume_at_diyu_entrance(visible):
     nav._click_once = Mock()
     nav._scene = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
     near = Box(341, 137, 36, 58, name="传送点")
-    nav._npc = lambda label: near if visible or nav.walker.start_walk.called else None
+    nav._npc = Mock(side_effect=[near, near] if visible else [None, None, near, near])
     nav.wait_until = lambda check, **kwargs: check() or check()
     nav.goto("diyu", start="guojing")
-    if visible:
-        nav.walker.start_walk.assert_not_called()
-    else:
-        nav.walker.start_walk.assert_called_once_with("guojing", 48, 326)
+    nav.walker.start_walk.assert_not_called()
+    nav.npc_vision.is_battle_scene.assert_not_called()
+    if not visible:
+        nav.executor.interaction.press_f9.assert_called_once()
     nav._click_once.assert_called_once_with(near, "地府入口")

@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 
 from mhxy.core.diagnostics import trace_interaction
+from mhxy.core.ch9329 import CH9329Interaction
+from mhxy.core.navigator import Navigator
 from mhxy.core.hdmi import HdmiCapture
 from mhxy.core.mouse import Mouse
 from mhxy.core.npc import NpcInteraction
@@ -33,7 +35,7 @@ def setup_trace(tmp_path, monkeypatch):
     mouse.reference = capture.get_frame()
     mouse.origin = capture.origin
     mouse._click_button = Mock()
-    yield capture, mouse, tmp_path / "mhxy/logs/screenshots"
+    yield capture, mouse, tmp_path / "mhxy/logs/interactions"
     mouse.close()
 
 
@@ -56,6 +58,41 @@ def test_real_click_path_records_only_window_and_first_after(setup_trace):
         assert info["帧"][stage]["帧号"] == number
     assert mouse.trace is None
     mouse._click_button.assert_called_once()
+
+
+def test_portal_records_occlusion_and_arrival(setup_trace, monkeypatch):
+    capture, mouse, root = setup_trace
+    monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", "all")
+    nav = Navigator()
+    interaction = CH9329Interaction(capture, enabled=True)
+    nav.executor = SimpleNamespace(method=capture, interaction=interaction)
+    nav.next_frame = Mock()
+    nav.frame = capture.decision_frame
+    nav._scene = Mock(return_value=True)
+    nav.walker = Mock()
+
+    def assert_detached(*args):
+        assert mouse.trace is None
+
+    nav.walker.start_walk.side_effect = assert_detached
+
+    def locate(*args, **kwargs):
+        interaction.press_f9()
+        capture.get_frame()
+        capture.get_frame()
+        return Box(300, 150, 40, 60, confidence=.78)
+
+    nav._target = locate
+    nav._click_once = lambda *_: setattr(mouse.trace, "clicked", True)
+    nav._wait = lambda *args, **kwargs: (capture.get_frame(), capture.get_frame())
+    with patch.object(interaction, "_check_keyboard"), patch.object(mouse, "press_f9"):
+        nav.goto("diyu", start="guojing")
+    folder, = root.iterdir()
+    info = json.loads((folder / "info.json").read_text("utf8"))
+    assert info["目标"] == "guojing.diyu_exit" and info["结果"] == "成功"
+    assert {k: v["帧号"] for k, v in info["帧"].items()} == {
+        "before": 1, "before_f9": 1, "after_f9": 2, "target": 3, "after": 4, "result": 5}
+    assert mouse.trace is None
 
 
 def test_success_and_write_failure(setup_trace):

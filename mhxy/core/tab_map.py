@@ -1,5 +1,6 @@
 """640×480 窗口内 TAB 地图的标定与投影。"""
 from dataclasses import dataclass
+from random import choice
 from time import monotonic
 
 import cv2
@@ -21,7 +22,7 @@ class TabMap:
 
     def close_areas(self):
         left, top, right, _ = self.bounds
-        cross = right + (-3 if self.scene == "长安城" else 71)
+        cross = right + (-3 if self.scene in ("长安城", "东海岩洞") else 71)
         return close_areas(cross, top-49, (left+75, left+155))
 
     def can_close(self, x, y, button):
@@ -42,33 +43,47 @@ def changan_panel(left=48, top=110):
     return TabMap("长安城", (left + .074, bottom - 2.436), (left, top, right, bottom), (.99216, .97797))
 
 
-# 外框两边间距 → 地图、路径末项相对标题的左移量、每格像素。悬停数字仍须复核。
+# 外框宽高、标题与路径末项横向差、每格像素。地府和花果山同尺寸。
 PANELS = {
-    (471, 428): ("大唐国境", 105, (1.076, 1.06)),
-    (463, 344): ("地府", 188, (2.32, 2.28)),
+    "大唐国境": (471, 428, 105, (1.076, 1.06)),
+    "地府": (463, 344, 188, (2.32, 2.28)),
+    "赤水洲": (604, 372, 171, (3.169, 3.157)),
+    "女魃墓": (314, 398, -62, (2.33, 2.26)),
+    "东海岩洞": (571, 356, -20, (2.885, 2.894)),
+    "东海湾": (370, 344, -34, (2.33, 2.28)),
+    "傲来国": (504, 344, 121, (1.835, 1.816)),
+    "花果山": (463, 344, 13, (2.32, 2.29)),
+    "北俱芦洲": (461, 344, 187, (1.616, 1.612)),
+    "长寿郊外": (410, 344, 74, (1.649, 1.633)),
+    "长寿村": (361, 418, 50, (1.675, 1.639)),
 }
 
 
 def _border_panel(frame):
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    bright = gray > 135
-    rows = bright.sum(axis=1) > 390
+    bright = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) > 135
+    # 所有标定窗口都跨过画面中部。边框外可能有亮色地形或交易窗口。
+    rows = bright[:, 230:420].mean(axis=1) >= .95  # 允许光标遮住一小段下边框
     cols = bright.sum(axis=0) > 285
     panels = []
-    for (w, h), (scene, shift, scale) in PANELS.items():
-        ys = np.flatnonzero(rows[:-h] & rows[h:])
+    for scene, (w, h, shift, scale) in PANELS.items():
+        ys = np.flatnonzero(rows[:-h] & rows[h:] & ~rows[1:1-h])
         xs = np.flatnonzero(cols[:-w] & cols[w:])
-        if len(xs) != 1 or len(ys) != 1:
-            continue
-        left, top = int(xs[0]), int(ys[0])
-        # 对比标题与路径末项的白字，排除同尺寸的其它窗口。
-        x, y = left + (w+1)//2 - 7*len(scene), top+3
-        width = 14*len(scene)
-        title = bright[y:y+14, x:x+width]
-        path = bright[y+29:y+43, x-shift:x-shift+width]
-        if .2 < title.mean() < .65 and (title ^ path).mean() < .09:
-            l, t, r, b = left+10, top+59, left+w-84, top+h-9
-            panels.append(TabMap(scene, (l, b-2), (l, t, r, b), scale))
+        for top in ys.tolist():
+            for left in xs.tolist():
+                # 坐标提示框会盖住一侧约 25 像素，另一侧仍须完整。
+                sides = bright[top+20:top+h-8, [left, left+w]].mean(axis=0)
+                if sides.min() < .88 or sides.max() < .97:
+                    continue
+                # 对比标题与路径末项的白字，排除同尺寸的其它窗口。
+                x, y = left + (w+1)//2 - 7*len(scene), top+3
+                width = 14*len(scene)
+                title = bright[y:y+14, x:x+width]
+                path = bright[y+29:y+43, x-shift:x-shift+width]
+                if .2 < title.mean() < .65 and (title ^ path).mean() < .09:
+                    l, t, r, b = left+10, top+59, left+w-84, top+h-9
+                    if scene == "东海岩洞":
+                        r, b = left+w-10, top+h-38
+                    panels.append(TabMap(scene, (l, b-2), (l, t, r, b), scale))
     return panels[0] if len(panels) == 1 else None
 
 
@@ -88,6 +103,44 @@ def locate_tab(frame):
     if left < 0 or top < 0 or right > frame.shape[1] or bottom > frame.shape[0]:
         return None
     return panel
+
+
+def label_target(frame, panel, x, y, vision):
+    """只在已知地点附近读名字。返回文字内部、仍满足到达容差的游戏坐标。"""
+    points = [p for p in WORLD.scene(panel.scene)["points"]
+              if p["position"] == [x, y] and p["position_status"] == "verified"]
+    if len(points) != 1:
+        return x, y
+    point = points[0]
+    labels = {point["name"], point["name"].removesuffix("入口"), *point.get("map_labels", ())}
+    u, v = panel.project(x, y)
+    l, t, r, b = panel.bounds
+    left, top = max(l, u-48), max(t, v-17)
+    roi = frame[top:min(b, v+18), left:min(r, u+49)]
+    if np.ptp(roi) < 40:
+        return x, y
+    result = vision.reader(cv2.resize(roi, None, fx=3, fy=3), use_cls=False)
+    if result.boxes is None or not result.txts:
+        return x, y
+    matches = [box / 3 + (left, top) for box, text, score in
+               zip(result.boxes, result.txts, result.scores)
+               if score >= .8 and text.strip() in labels]
+    if len(matches) != 1:
+        return x, y
+    # 给悬浮读数预留一格误差，不能为了点字走出目标附近。
+    radius = 6 if "trade" in point["uses"] or point["type"] == "portal" else 2
+    contour = matches[0].astype(np.float32)
+    center_y = contour[:, 1].mean()
+    candidates = []
+    for i in range(max(0, x-radius), x+radius+1):
+        for j in range(max(0, y-radius), y+radius+1):
+            try:
+                pixel = panel.project(i, j)
+            except ValueError:
+                continue
+            if abs(pixel[1]-center_y) <= 3 and cv2.pointPolygonTest(contour, pixel, True) >= 2:
+                candidates.append((i, j))
+    return choice(candidates) if candidates else (x, y)
 
 
 class Walker:
@@ -153,7 +206,7 @@ class Walker:
     def start_walk(self, scene, x, y):
         """只提交一次寻路。由调用方按坐标、过图或 NPC 身份确认到达。"""
         scene = WORLD.scene(scene)["name"]
-        if scene != "长安城" and not any(scene == name for name, _, _ in PANELS.values()):
+        if scene != "长安城" and scene not in PANELS:
             raise ValueError(f"尚未标定地图 {scene}")
         frame = self.frame()
         if self.vision.read_scene(frame) != scene or locate_tab(frame):
@@ -162,8 +215,9 @@ class Walker:
             raise RuntimeError("存在遮挡窗口，停止导航")
         self.interaction.press_tab()
         panel = self.wait(locate_tab, 6, f"无法确认{scene} TAB 地图")
-        if panel.scene != scene or locate_tab(self.frame()) != panel:
+        if panel.scene != scene or locate_tab(frame := self.frame()) != panel:
             raise RuntimeError("地图发生变化")
+        x, y = label_target(frame, panel, x, y, self.vision)
         self.interaction.click(*panel.project(x, y), map_target=(x, y))
         if locate_tab(self.frame()) == panel:
             self.close_map(panel)
