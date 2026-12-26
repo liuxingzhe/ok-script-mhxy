@@ -476,3 +476,27 @@ def test_shelf_fast_path_reads_twice_without_full_ocr():
         assert Task._quote(task, "纸钱", 2, origin=(0, 0)) == 2764
     task.ocr.assert_not_called()
     assert read.call_count == 2
+
+
+@pytest.mark.parametrize("detected", ["text", "dialog", "none"])
+def test_purchase_dismisses_receipt_once_before_balance(detected):
+    task = Mock()
+    popup = [Box(120, 255, 80, 18, name="你购买了纸钱")] if detected == "text" else []
+    hits = [{"name": "对话窗口", "xyxy": (44, 220, 600, 370)}] if detected == "dialog" else []
+    task.ocr.side_effect = [popup, popup, [], []]
+    task.npc_vision.detect.side_effect = [hits, hits, [], []]
+    task._wait.side_effect = lambda check, *args, **kwargs: check() or check() or check() or check()
+    with patch("mhxy.task.paoshang.shop_numbers", return_value=(1059, {})):
+        assert Task._balance(task, "diyu.goods_merchant", before=38919) == 1059
+    assert task._click_once.call_count == int(detected != "none")
+
+
+def test_recheck_suspicious_paper_price_before_leaving():
+    task = Mock()
+    task._quote.return_value = 2128
+    task.executor.method.origin = (100, 50)
+    task._wait.side_effect = lambda check, *args, **kwargs: check() or check()
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch(
+            "mhxy.task.paoshang.selected_price", return_value=2728):
+        assert Task._quotes(task, {"纸钱": 2}) == {"纸钱": 2728}
+    task._close_shop.assert_not_called()
