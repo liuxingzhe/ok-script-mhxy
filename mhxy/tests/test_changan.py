@@ -31,22 +31,31 @@ def test_compare_only_shared_items():
 
 
 @pytest.mark.parametrize("selling, slot", [(True, 18), (False, 1)])
-def test_quote_moves_off_item_before_reading(selling, slot):
+@pytest.mark.parametrize("covered", [False, True])
+def test_quote_moves_only_if_price_covered(selling, slot, covered):
     task = Mock()
     task.executor.method.origin = (100, 50)
     move = task.executor.method.bot.hardware.move_verified
-    task._wait.side_effect = lambda check, *a, **kw: check() or check() or check()
 
-    def read(*args, **kwargs):
-        move.assert_called_once_with(430, 230, tolerance=3)
-        task.next_frame.assert_called_once()
-        assert kwargs["selling"] == selling
-        return next(values)
+    def wait(check, *args, **kwargs):
+        task.frame = np.full((480, 640, 3), 182, np.uint8)
+        x = 212 + (271 if selling else 0)
+        task.frame[317:329, x:x+93] = 75 if covered else 182
+        assert check() is None
+        if covered:
+            assert check() is None
+            task.frame[:] = 182
+            assert check() is None
+        return check()
 
-    values = iter([None, 1779, 1779])
+    task._wait.side_effect = wait
     with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)), patch(
-            "mhxy.task.paoshang.selected_price", side_effect=read):
+            "mhxy.task.paoshang.selected_price", return_value=1779):
         assert Task._quote(task, "纸钱", slot, selling=selling) == 1779
+    if covered:
+        move.assert_called_once_with(430, 480, tolerance=3)
+    else:
+        move.assert_not_called()
     task._click_once.assert_called_once()
     box = task._click_once.call_args.args[0]
     assert (box.x, box.y) == ((497, 233) if selling else (124, 81))

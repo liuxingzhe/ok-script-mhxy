@@ -85,6 +85,11 @@ def cargo_slots(frame, boxes, vision):
     return cargo
 
 
+def price_covered(frame, dx, dy):
+    # 商品说明会使单价栏的浅色底变暗。
+    return (frame[dy+312:dy+324, dx+202:dx+295] > 130).mean() < .6
+
+
 def selected_price(frame, boxes, slot, *, selling=False):
     origin = shop_origin(boxes)
     if origin is None:
@@ -93,8 +98,7 @@ def selected_price(frame, boxes, slot, *, selling=False):
     selected = []
     if selling:
         dx += 271
-    # 说明框淡出前，单价栏会变暗，不能采用透过遮罩读到的数字。
-    if (frame[dy+312:dy+324, dx+202:dx+295] > 130).mean() < .6:
+    if price_covered(frame, dx, dy):
         return None
     for index in range(20 if selling else 4):
         x = dx + 58 + 51 * (index % 5)
@@ -459,13 +463,18 @@ class Task(Navigator, BaseTask):
         x = dx + (334 if selling else 63) + 51*(slot % 5)
         y = dy + (75 if selling else 76) + 51*(slot // 5)
         self._click_once(Box(x, y, 41, 41, name=item), item)
-        # 停在两栏之间的窄边上，只移动，不点击，也不会悬停到另一件商品。
-        capture = self.executor.method
-        left, top = capture.origin
-        capture.bot.hardware.move_verified(left+dx+320, top+dy+175, tolerance=3)
-        self.next_frame()
+        moved = False
 
         def quote():
+            nonlocal moved
+            if price_covered(self.frame, dx + (271 if selling else 0), dy):
+                if not moved:
+                    # 底部空白带远离两侧商品，即使水平偏移也不会触发其他说明。
+                    capture = self.executor.method
+                    left, top = capture.origin
+                    capture.bot.hardware.move_verified(left+dx+320, top+dy+425, tolerance=3)
+                    moved = True
+                return None
             return selected_price(self.frame, self.ocr(), slot, selling=selling)
 
         label = "行囊卖价" if selling else "单价"
