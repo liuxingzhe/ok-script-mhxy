@@ -57,17 +57,17 @@ class CursorLost(TargetChanged):
 def retry_cursor(func):
     @wraps(func)
     def run(mouse, *args, **kwargs):
-        try:
-            return func(mouse, *args, **kwargs)
-        except CursorLost:
-            _, frame = mouse._cursor_frame()
-            if mouse.reference is not None and locate_tab(frame) != locate_tab(mouse.reference):
-                raise TargetChanged("光标丢失期间地图已变化")
-            mouse._recover_cursor(frame)
-        try:
-            return func(mouse, *args, **kwargs)
-        except CursorLost as error:
-            raise TargetChanged(f"归位重试后仍未定位：{error}") from error
+        for attempt in range(2):
+            try:
+                return func(mouse, *args, **kwargs)
+            except CursorLost as error:
+                _, frame = mouse._cursor_frame()
+                if mouse.reference is not None and locate_tab(frame) != locate_tab(mouse.reference):
+                    raise TargetChanged("光标丢失期间地图已变化")
+                mouse._recover_cursor(frame)
+                if attempt:
+                    # 已回到中央，交给关窗等上层操作换落点，不能把归位当作到达。
+                    raise TargetChanged("目标处光标不可见，已回到游戏中央，未点击") from error
     return run
 
 
@@ -239,27 +239,25 @@ class Mouse:
         tip, frame = self._cursor_frame()
         if tip is not None:
             return tip, frame
-        return self._recover_cursor(frame, near_target=True)
+        return self._recover_cursor(frame)
 
-    def _recover_cursor(self, frame, *, near_target=False):
+    def _recover_cursor(self, frame):
         """只移动不点击。移动中丢失时回到窗口中央，避开原目标。"""
         cx = self.origin[0] + WINDOW[0]//2
         cy = self.origin[1] + WINDOW[1]//2
-        if near_target and self.last_target and self.last_target[0] == self.origin:
-            u, v = self.last_target[1]
-            cx = self.origin[0] + min(max(u, 16), WINDOW[0]-17)
-            cy = self.origin[1] + min(max(v, 16), WINDOW[1]-17)
+        self.last_target = None
         panel = locate_tab(frame)
-        for dx in (-12, 12, 0):
+        for dx, dy in ((0, 0), (-48, -32), (48, 32)):
+            x, y = cx+dx, cy+dy
             if self.vision.blocked(frame) or self.exit_event.is_set():
                 raise RuntimeError("画面异常或已停止，取消光标归位")
-            self._move(cx+dx, cy)
+            self._move(x, y)
             if self.exit_event.wait(.12):
                 raise RuntimeError("已停止")
             tip, frame = self._cursor_frame()
             if locate_tab(frame) != panel:
                 raise RuntimeError("归位期间地图发生变化")
-            if tip and max(abs(tip[0]-cx), abs(tip[1]-cy)) <= 40:
+            if tip and max(abs(tip[0]-x), abs(tip[1]-y)) <= 40:
                 current, frame = self._cursor_frame()
                 if locate_tab(frame) != panel:
                     raise RuntimeError("归位期间地图发生变化")

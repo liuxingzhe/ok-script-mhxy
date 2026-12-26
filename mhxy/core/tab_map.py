@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from mhxy.core.vision import locations
-from mhxy.core.window_close import close_areas, close_point
+from mhxy.core.window_close import close_areas, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.diagnostics import save_timeout
 
@@ -241,8 +241,13 @@ class Walker:
         frame = self.frame()
         if locate_tab(frame) != panel:
             return
-        x, y, key = close_point(panel.close_areas())
-        self.interaction.click(x, y, key=key)
+
+        def attempt(x, y, key, retry):
+            if retry and locate_tab(self.frame()) != panel:
+                raise RuntimeError("关窗期间地图已变化")
+            self.interaction.click(x, y, key=key)
+
+        close_window(panel.close_areas(), attempt)
         self.wait(lambda f: locate_tab(f) is None and self.vision.read_scene(f), 5, "地图未关闭")
 
     @staticmethod

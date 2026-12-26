@@ -12,7 +12,7 @@ from mhxy.core.records import append_record, local_time, period, price_book
 from mhxy.core.trade import best_sale, market_cycle, phase, plan_buy
 from mhxy.config.mhxy_config import ROOT
 from mhxy.core.tab_map import Walker, locate_tab
-from mhxy.core.window_close import close_areas, close_point
+from mhxy.core.window_close import close_areas, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.navigator import Navigator
 from mhxy.core.checks import stable, text_at
@@ -98,8 +98,6 @@ def selected_price(frame, boxes, slot, *, selling=False):
     selected = []
     if selling:
         dx += 271
-    if price_covered(frame, dx, dy):
-        return None
     for index in range(20 if selling else 4):
         x = dx + 58 + 51 * (index % 5)
         y = dy + 68 + 51 * (index // 5)
@@ -109,7 +107,9 @@ def selected_price(frame, boxes, slot, *, selling=False):
             side = frame[y+9:y+48, x-4:x+6]
             if ((side[:, :, 2] > 240) & (side[:, :, 1] > 155)).sum(axis=0).max() < 32:
                 continue
-        if ((border[:, :, 2] > 240) & (border[:, :, 1] > 155)).sum(axis=1).max() >= 35:
+        # 选中框为金色，光标悬停的白框不算选中。
+        gold = (border[:, :, 2] > 230) & (border[:, :, 1] > 155) & (border[:, :, 0] < 190)
+        if gold.sum(axis=1).max() >= 35:
             selected.append(index)
     if selected != [slot]:
         return None
@@ -463,19 +463,22 @@ class Task(Navigator, BaseTask):
         x = dx + (334 if selling else 63) + 51*(slot % 5)
         y = dy + (75 if selling else 76) + 51*(slot // 5)
         self._click_once(Box(x, y, 41, 41, name=item), item)
-        moved = False
+        obscured = 0
 
         def quote():
-            nonlocal moved
-            if price_covered(self.frame, dx + (271 if selling else 0), dy):
-                if not moved:
-                    # 底部空白带远离两侧商品，即使水平偏移也不会触发其他说明。
-                    capture = self.executor.method
-                    left, top = capture.origin
-                    capture.bot.hardware.move_verified(left+dx+320, top+dy+425, tolerance=3)
-                    moved = True
-                return None
-            return selected_price(self.frame, self.ocr(), slot, selling=selling)
+            nonlocal obscured
+            price = selected_price(self.frame, self.ocr(), slot, selling=selling)
+            if obscured >= 2:
+                return price
+            if price or not price_covered(self.frame, dx + (271 if selling else 0), dy):
+                obscured = 0
+                return price
+            obscured += 1
+            if obscured == 2:
+                # 货架下行为空，行囊则移至格子下沿外的文字带。
+                capture = self.executor.method
+                left, top = capture.origin
+                capture.bot.hardware.move_verified(left+x+20, top+dy+(289 if selling else 145), tolerance=3)
 
         label = "行囊卖价" if selling else "单价"
         return self._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
@@ -493,17 +496,26 @@ class Task(Navigator, BaseTask):
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
         areas = close_areas(dx+583, dy+52, (dx+248, dx+391), dy+425)
-        x, y, key = close_point(areas)
-        if stock is not None:
-            # 顺路移到关窗位置，让最后一个图标露出，再核对整排。
-            capture = self.executor.method
-            left, top = capture.origin
-            capture.bot.hardware.move_verified(left+x, top+y, tolerance=4, randomize=True)
-            dx, dy = self._wait(lambda: self._stock() == stock and shop_origin(self.ocr()),
-                                "商品刷新，丢弃本次报价", timeout=15)
-            x, y = x + dx - origin[0], y + dy - origin[1]
-        if not self.click(x, y, key=key, name="关闭货商"):
-            raise RuntimeError("货商窗口关闭点击未执行")
+
+        def same_shop():
+            pos = shop_origin(self.ocr())
+            return pos and abs(pos[0]-dx) <= 3 and abs(pos[1]-dy) <= 3
+
+        def attempt(x, y, key, retry):
+            if retry:
+                self.next_frame()
+                if not same_shop():
+                    raise RuntimeError("关窗期间货商窗口已变化")
+            if stock is not None:
+                capture = self.executor.method
+                left, top = capture.origin
+                capture.bot.hardware.move_verified(left+x, top+y, tolerance=4, randomize=True)
+                self._wait(lambda: self._stock() == stock and same_shop(),
+                           "商品刷新或窗口变化，丢弃本次报价", timeout=15)
+            if not self.click(x, y, key=key, name="关闭货商"):
+                raise RuntimeError("货商窗口关闭点击未执行")
+
+        close_window(areas, attempt)
         self._wait(lambda: self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES and shop_origin(self.ocr()) is None, "货商窗口未关闭")
 
 

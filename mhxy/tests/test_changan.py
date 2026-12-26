@@ -14,13 +14,14 @@ def test_price_uses_unique_selection_and_window_offset():
     frame = np.zeros((480, 640, 3), np.uint8)
     boxes = [Box(x, y+15, 4, 4, name=name) for x, y, name in
              [(185, 50, "货商"), (166, 316, "单价"), (214, 316, "6625")]]
-    frame[85, 109:160] = 255
+    frame[85, 109:160] = (10, 223, 245)
+    frame[85, 160:211] = 255
     frame[327:339, 202:295] = 75
-    assert selected_price(frame, boxes, 1) is None
+    assert selected_price(frame, boxes, 1) == 6625
     frame[327:339, 202:295] = 182
     assert selected_price(frame, boxes, 1) == 6625
     assert selected_price(frame, boxes, 0) is None
-    frame[85, 58:109] = 255
+    frame[85, 58:109] = (10, 223, 245)
     assert selected_price(frame, boxes, 1) is None
 
 
@@ -31,8 +32,8 @@ def test_compare_only_shared_items():
 
 
 @pytest.mark.parametrize("selling, slot", [(True, 18), (False, 1)])
-@pytest.mark.parametrize("covered", [False, True])
-def test_quote_moves_only_if_price_covered(selling, slot, covered):
+@pytest.mark.parametrize("covered, unreadable", [(False, False), (True, False), (False, True), (True, True)])
+def test_quote_moves_only_if_price_covered(selling, slot, covered, unreadable):
     task = Mock()
     task.executor.method.origin = (100, 50)
     move = task.executor.method.bot.hardware.move_verified
@@ -42,7 +43,7 @@ def test_quote_moves_only_if_price_covered(selling, slot, covered):
         x = 212 + (271 if selling else 0)
         task.frame[317:329, x:x+93] = 75 if covered else 182
         assert check() is None
-        if covered:
+        if unreadable:
             assert check() is None
             task.frame[:] = 182
             assert check() is None
@@ -50,10 +51,10 @@ def test_quote_moves_only_if_price_covered(selling, slot, covered):
 
     task._wait.side_effect = wait
     with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)), patch(
-            "mhxy.task.paoshang.selected_price", return_value=1779):
+            "mhxy.task.paoshang.selected_price", side_effect=([None, None] if unreadable else []) + [1779, 1779]):
         assert Task._quote(task, "纸钱", slot, selling=selling) == 1779
-    if covered:
-        move.assert_called_once_with(430, 480, tolerance=3)
+    if covered and unreadable:
+        move.assert_called_once_with(*((617, 344) if selling else (244, 200)), tolerance=3)
     else:
         move.assert_not_called()
     task._click_once.assert_called_once()
@@ -69,21 +70,36 @@ def test_quotes_follow_shelf_order():
     task._close_shop.assert_called_once_with(stock)
 
 
-@pytest.mark.parametrize("index, key, lo, hi, row", [
-    (0, "left", 593, 593, 57),
-    (1, "right", 258, 401, 57),
-    (2, "right", 88, 568, 430),
+@pytest.mark.parametrize("failures, key, lo, hi, row", [
+    (0, "right", 258, 401, 57),
+    (1, "right", 183, 428, 430),
+    (2, "left", 593, 593, 57),
 ])
-def test_close_shop_uses_only_one_button(index, key, lo, hi, row):
+def test_close_shop_retries_only_unsent_move(failures, key, lo, hi, row):
+    from mhxy.core.mouse import TargetChanged
+
     task = Mock()
-    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)), patch(
-            "mhxy.core.window_close.choice", side_effect=lambda areas: areas[index]):
-        Task._close_shop(task)
+    task.executor.method.origin = (0, 0)
+    move = task.executor.method.bot.hardware.move_verified
+    move.side_effect = [TargetChanged()] * failures + [None]
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)):
+        Task._close_shop(task, {"纸钱": 1})
     task.click.assert_called_once()
     x, y = task.click.call_args.args
     assert lo <= x <= hi and y == row
     assert task.click.call_args.kwargs["key"] == key
-    task._wait.assert_called_once()
+    assert move.call_count == failures+1
+
+
+def test_close_excludes_game_edges_and_does_not_repeat_unknown_result():
+    from mhxy.core.window_close import close_areas, close_window
+
+    areas = close_areas(607, 42, (250, 390), 450)
+    assert areas == [(250, 390, 42, "right")]
+    attempt = Mock(side_effect=RuntimeError("发送结果未知"))
+    with pytest.raises(RuntimeError, match="发送结果未知"):
+        close_window(close_areas(583, 52, (248, 391), 425), attempt)
+    attempt.assert_called_once()
 
 
 @pytest.mark.parametrize("label", ["路过啦", "跳过啦", None])

@@ -206,12 +206,15 @@ def test_walk_clicks_once_and_confirms_twice(mode):
         ("长安城", (386, 268)), ("长安城", (386, 268)),
     ]
     panels = [None] + [changan_panel()] * (2 if mode == "auto" else 4) + [None]
-    with patch("mhxy.core.tab_map.locate_tab", side_effect=panels), patch(
-            "mhxy.core.window_close.choice", side_effect=lambda areas: areas[int(mode == "right")]):
+    if mode == "left":
+        from mhxy.core.mouse import TargetChanged
+        interaction.click.side_effect = [None, TargetChanged(), None]
+        panels.insert(-1, changan_panel())
+    with patch("mhxy.core.tab_map.locate_tab", side_effect=panels):
         assert Walker(capture, interaction).walk("长安城", 385, 268) == ("长安城", 386, 268)
     interaction.click.assert_any_call(*changan_panel().project(385, 268), map_target=(385, 268))
     interaction.press_tab.assert_called_once_with()
-    assert interaction.click.call_count == (1 if mode == "auto" else 2)
+    assert interaction.click.call_count == {"auto": 1, "right": 2, "left": 3}[mode]
     if mode != "auto":
         x, y = interaction.click.call_args.args
         assert interaction.click.call_args.kwargs["key"] == mode

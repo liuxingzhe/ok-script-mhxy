@@ -62,8 +62,8 @@ def test_shop_icon_with_announcement():
 
 
 @pytest.mark.parametrize("tips,moves", [
-    ([None, (408, 290), (408, 290)], 1),
-    ([None, (409, 290), None, (432, 290), (432, 290)], 2),
+    ([None, (420, 290), (420, 290)], 1),
+    ([None, (409, 290), None, (372, 258), (372, 258)], 2),
     ([None]*4, 3),
 ])
 def test_cursor_recovery_only_moves(tips, moves):
@@ -247,16 +247,16 @@ def test_dialog_accepts_off_center_tip_without_correction():
     mouse._click_button.assert_called_once_with("left")
 
 
-def test_recover_cursor_near_last_target():
+def test_recover_cursor_ignores_last_edge_target():
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (100, 50)
-    mouse.last_target = (mouse.origin, (115, 320), 1)
+    mouse.last_target = (mouse.origin, (630, 10), 1)
     mouse.vision.blocked.return_value = False
     mouse._move = Mock()
-    mouse._cursor_frame = Mock(side_effect=[(None, frame), ((203, 370), frame), ((203, 370), frame)])
-    assert mouse._start_cursor()[0] == (203, 370)
-    mouse._move.assert_called_once_with(203, 370)
+    mouse._cursor_frame = Mock(side_effect=[(None, frame), ((420, 290), frame), ((420, 290), frame)])
+    assert mouse._start_cursor()[0] == (420, 290)
+    mouse._move.assert_called_once_with(420, 290)
 
 
 @pytest.mark.parametrize("button", ["left", "right"])
@@ -334,7 +334,7 @@ def test_recenter_and_resume_before_single_click():
     frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
     mouse.vision.blocked.return_value = False
     mouse.vision.extract_windows.return_value = [dict(left=100, top=50, frame=frame)]
-    center, target = (408, 290), (200, 150)
+    center, target = (420, 290), (200, 150)
     mouse._glide = Mock()
     mouse._move = Mock()
     mouse._click_button = Mock()
@@ -345,3 +345,25 @@ def test_recenter_and_resume_before_single_click():
     assert mouse.mouse_click(*target) == target
     mouse._move.assert_called_once_with(*center)
     mouse._click_button.assert_called_once_with("left")
+
+def test_lost_twice_recenters_before_next_close_area():
+    from mhxy.core.mouse import CursorLost
+    from mhxy.core.window_close import close_areas, close_window
+
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
+    mouse.vision.blocked.return_value = False
+    mouse._cursor_frame = Mock(return_value=((420, 290), frame))
+    mouse._move = Mock()
+    mouse._glide = Mock()
+    mouse._click_button = Mock()
+    mouse._settled = Mock(side_effect=[CursorLost(), CursorLost(), ((420, 475), frame)])
+
+    def attempt(x, y, key, retry):
+        return mouse.mouse_click(100+x, 50+y, button=key)
+
+    with patch("mhxy.core.window_close.randint", return_value=320):
+        close_window(close_areas(583, 52, (248, 391), 425), attempt)
+    assert [call.args for call in mouse._move.call_args_list] == [(420, 290)] * 2
+    mouse._click_button.assert_called_once_with("right")
