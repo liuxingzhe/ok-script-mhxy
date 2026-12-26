@@ -257,6 +257,7 @@ def test_goto_uses_current_map(start, target, transfers, walk):
 
 def test_goto_refuses_partial_route():
     task = Task.__new__(Task)
+    task.routes = Task.routes - {"huaguo.land_god.to_beiju"}
     task._transfer = Mock()
     with pytest.raises(RuntimeError, match="无可用路线"):
         task.goto("北俱芦洲", start="无名城")
@@ -500,3 +501,25 @@ def test_recheck_suspicious_paper_price_before_leaving():
             "mhxy.task.paoshang.selected_price", return_value=2728):
         assert Task._quotes(task, {"纸钱": 2}) == {"纸钱": 2728}
     task._close_shop.assert_not_called()
+
+def test_diyu_low_cash_skips_both_quotes_and_goes_north(tmp_path):
+    task = Mock()
+    task._shop.side_effect = lambda *args: Task._shop(task, *args)
+    task._shop_state.return_value = 1059, {}, {"纸钱": (16, 16)}
+    with patch("mhxy.task.paoshang.ROOT", tmp_path):
+        Task._market(task, "diyu", "北俱芦洲")
+    task._open_shop.assert_called_once()
+    task._quote.assert_not_called()
+    task._quotes.assert_not_called()
+    task._close_shop.assert_called_once()
+    task.goto.assert_called_once_with("北俱芦洲")
+
+
+def test_diyu_north_route():
+    from mhxy.core.navigator import plan_route
+    from mhxy.task.paoshang import leave_diyu
+    assert not leave_diyu(1059, {})
+    assert not leave_diyu(3000, {"纸钱": (16, 16)})
+    route = plan_route("地府", "北俱", carrying_ticket=True, allowed=Task.routes)
+    assert [name for name, _ in route] == [
+        "大唐国境", "赤水洲", "女魃墓", "东海岩洞", "东海湾", "傲来国", "花果山", "北俱芦洲"]

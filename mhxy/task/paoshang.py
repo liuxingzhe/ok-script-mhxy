@@ -85,6 +85,12 @@ def cargo_slots(frame, boxes, vision):
     return cargo
 
 
+def leave_diyu(cash, cargo):
+    # 续跑时没有两家实时报价，按最低基准价的一半保守估计。
+    local = REFERENCE_PRICES["地府"]
+    return bool(local.keys() & cargo.keys()) and cash * 2 < min(local.values())
+
+
 def price_covered(frame, dx, dy):
     # 商品说明会使单价栏的浅色底变暗。
     return (frame[dy+312:dy+324, dx+202:dx+295] > 130).mean() < .6
@@ -282,7 +288,8 @@ class Task(Navigator, BaseTask):
         if self.npc_vision.is_battle_scene(self.frame) is True:
             self._escape_battle()
             self.next_frame()
-        self._dismiss_open_window()
+        if self._dismiss_open_window() is True:
+            return self.goto("北俱芦洲")
         self.ticket_id = None
         if self.npc_vision.read_scene(self.frame) in ("大唐国境", "地府"):
             if not self._has_ticket():
@@ -320,6 +327,10 @@ class Task(Navigator, BaseTask):
                 if active:
                     self._close_shop(slots)
                 buy, balance, stock, current, sell, slots = self._shop(shop, previous)
+                if key == "diyu" and leave_diyu(balance, current):
+                    self._close_shop(slots)
+                    self.goto(destination)
+                    return {}
                 active = shop
                 now = time()
                 if (market_cycle(start) != market_cycle(now)
@@ -357,12 +368,15 @@ class Task(Navigator, BaseTask):
         append_record(logs / "trades", now, 票号=self.ticket_id, 操作="核对", 地图=scene,
                       银票=cash, 持货={item: n for item, (_, n) in cargo.items()})
         self.log_info(f"{scene}比价 {prices}，行囊高价方 {sales}，当前银票 {cash}")
+        before = cash
         cash = self._purchase(scene, observed, cash, cargo, now, active, slots)
         path = history / f"{key}-prices.json"
         path.write_text(json.dumps({**quotes, "比价": prices, "库存": inventory, "银票": cash,
                                     "报价时间": recorded, first_name+"库存时间": left_time, second_name+"库存时间": right_time,
                                     "卖价": resale, "行囊高价方": sales, "下一站": destination},
                                    ensure_ascii=False, indent=2), encoding="utf8")
+        if key == "diyu" and (cargo or cash < before):
+            self.goto(destination)
         return prices
 
     def _purchase(self, scene, observed, cash, cargo, quoted_at, active=None, slots=None):
@@ -457,6 +471,11 @@ class Task(Navigator, BaseTask):
             boxes = self.ocr()
             self._check_merchant_notice(boxes)
             if shop_origin(boxes):
+                if self._scene("地府"):
+                    cash, _, cargo = self._shop_state("diyu.merchant", {})
+                    if leave_diyu(cash, cargo):
+                        self._close_shop()
+                        return True
                 self._close_shop()
             elif (text_at(boxes, r"^(长安|地府)(货商|商人)$", (80, 200, 215, 231))
                   and text_at(boxes, "^我要交易$", (60, 265, 214, 300))):
@@ -526,8 +545,13 @@ class Task(Navigator, BaseTask):
     def _shop(self, pid, cached=None):
         stock = self._open_shop(pid)
         cash, counts, cargo = self._shop_state(pid, stock)
+        scene = WORLD.scene(pid.split(".")[0])["name"]
+        if scene == "地府" and leave_diyu(cash, cargo):
+            return {}, cash, counts, cargo, {}, stock
         resale = {}
         for item, (slot, _) in sorted(cargo.items(), key=lambda pair: pair[1]):
+            if item in REFERENCE_PRICES[scene]:
+                continue
             if cached and item in cached["卖价"]:
                 resale[item] = cached["卖价"][item]
                 continue
