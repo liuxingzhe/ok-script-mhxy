@@ -55,6 +55,16 @@ class _FrameResult:
             return self.value
 
 
+def diyu_entrance_visible(frame):
+    """国境入口上方的连片紫色岩壁，仅用于提前隐藏玩家。"""
+    hsv = cv2.cvtColor(frame[65:260, 100:480], cv2.COLOR_BGR2HSV)
+    purple = cv2.inRange(hsv, (125, 85, 90), (155, 255, 255))
+    if cv2.countNonZero(purple) < 2000:
+        return False
+    stats = cv2.connectedComponentsWithStats(purple)[2]
+    return bool(np.any(stats[1:, cv2.CC_STAT_AREA] >= 2000))
+
+
 class Vision:
     def __init__(self):
         self._predict_lock = Lock()
