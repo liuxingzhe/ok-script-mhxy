@@ -209,3 +209,46 @@ def test_ground_changed_stops_on_new_map(npc, monkeypatch):
     with pytest.raises(TargetChanged):
         npc._walk_beside(Box(290, 155, 48, 80))
     npc.click.assert_called_once()
+
+
+@pytest.mark.parametrize("hidden", [True, False])
+def test_tab_walk_steps_aside_once_then_relocates(npc, monkeypatch, hidden):
+    del npc._target
+    npc.frame = np.random.default_rng(7).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    npc.f9_used = True
+    npc.npc_vision.read_position.return_value = None
+    covered = None if hidden else Box(300, 160, 40, 80)
+    exposed = Box(220, 160, 40, 80)
+    npc._npc = Mock(side_effect=[covered, covered, exposed, exposed])
+    npc._walk_beside = Mock(return_value=True)
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 2.6]))
+
+    def wait(check, **kwargs):
+        assert check() is None
+        npc._walk_beside.assert_not_called()
+        assert check() is None
+        npc._walk_beside.assert_called_once()
+        assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target("diyu.merchant", walking=True) is exposed
+    npc._walk_beside.assert_called_once()
+
+
+def test_no_step_while_walking(npc, monkeypatch):
+    del npc._target
+    npc.f9_used = True
+    npc.npc_vision.read_position.return_value = None
+    npc._walk_beside = Mock()
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3]))
+
+    def wait(check, **kwargs):
+        assert check() is None
+        npc.frame = np.random.default_rng(8).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+        assert check() is None
+        return True
+
+    npc.wait_until.side_effect = wait
+    npc._target("diyu.merchant", walking=True)
+    npc._walk_beside.assert_not_called()

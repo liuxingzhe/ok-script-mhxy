@@ -68,8 +68,12 @@ class NpcInteraction:
         # 同列相差两格仍可能上下遮挡，识别失败时从角色脚边让开。
         pos = self.npc_vision.read_position(self.frame)
         if pos and pos[0] == WORLD.scene(scene)["name"] and abs(pos[1]-x) <= 1 and abs(pos[2]-y) <= 2:
-            h, w = self.frame.shape[:2]
-            self._walk_beside(Box(w//2-24, h//2-80, 48, 80))
+            self._step_aside()
+
+    def _step_aside(self):
+        """以角色脚下为中心向侧面走一步，即使 NPC 被完全遮住也可让位。"""
+        h, w = self.frame.shape[:2]
+        return self._walk_beside(Box(w//2-24, h//2-80, 48, 80))
 
     def _walk_beside(self, box):
         before = self.frame
@@ -229,13 +233,16 @@ class NpcInteraction:
         merchant = is_merchant(point)
         arrived = stable(lambda: self._scene(portal_destination))
         portal_sample = None
+        can_step = walking and merchant
+        stopped = None
 
         def detect():
-            nonlocal previous, misses, portal_sample
+            nonlocal previous, misses, portal_sample, can_step, stopped
             now = monotonic() if merchant else None
             if portal_destination and arrived():
                 return True
             if not self._scene(scene):
+                stopped = None
                 portal_sample = None
                 previous = None
                 return None
@@ -273,7 +280,18 @@ class NpcInteraction:
                 elif not portal_destination and misses == 3 and not self.f9_used and point["type"] == "npc":
                     self.f9_used = True
                     self.executor.interaction.press_f9()
+                elif can_step and self.f9_used and not position:
+                    # 无坐标地图上，F9 后仍找不到商人，地形停稳才尝试一次。
+                    if stopped is None:
+                        stopped = now, self.frame
+                    elif now - stopped[0] >= 1.2:
+                        if scene_still(stopped[1], self.frame) and not any(
+                                hit["name"] == point["yolo_class"] for hit in self.npc_vision.detect(self.frame)):
+                            can_step = False
+                            self._step_aside()
+                        stopped = None
                 return None
+            stopped = None
             portal_sample = None
             x, y = box.center()
             if previous:
@@ -285,6 +303,12 @@ class NpcInteraction:
                     if now - since < .45:
                         return None
                     if (position and pos) or scene_still(frame, self.frame):
+                        h, w = self.frame.shape[:2]
+                        if can_step and abs(x-w//2) <= 24 and h//2-80 <= y <= h//2:
+                            can_step = False
+                            if self._step_aside():
+                                previous = None
+                                return None
                         return box
             previous = (x, y, position, now, self.frame if merchant else None)
             return None
