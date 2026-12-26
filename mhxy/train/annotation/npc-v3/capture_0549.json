@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "传送点",
+      "points": [
+        [
+          148,
+          3
+        ],
+        [
+          254,
+          109
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "大唐国境地府入口，洞口及传送圈",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_0549.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

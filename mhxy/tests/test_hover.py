@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 
-from mhxy.config.device import ASSETS
+from mhxy.core.templates import template
 from mhxy.core.hover import read_hover
 from mhxy.core.mouse import Mouse
 from mhxy.core.tab_map import changan_panel
@@ -39,7 +39,7 @@ def test_small_move_reports_stationary_tip_for_bounded_correction(stuck):
 @pytest.mark.parametrize("text", ["384,224", "283,64", "151,5", "86,30"])
 def test_hover_digits_and_missing_separator(text):
     frame = np.zeros((480, 640, 3), np.uint8)
-    digits = np.load(ASSETS / "hover_digits.npy")
+    digits = np.stack([template(f"digits/{i}.png") for i in range(10)])
     radius = 4*(len(text)+1)
     left = 320-radius
     box = frame[209:235, left-9:320+radius+10]

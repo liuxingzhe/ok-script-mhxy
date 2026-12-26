@@ -1,0 +1,32 @@
+{
+  "version": "2.5.0",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "shapes": [
+    {
+      "label": "商人",
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "attributes": {},
+      "description": "对话窗口上方可见部分",
+      "points": [
+        [
+          255,
+          147
+        ],
+        [
+          277,
+          185
+        ]
+      ],
+      "score": null
+    }
+  ],
+  "imagePath": "capture_1465.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

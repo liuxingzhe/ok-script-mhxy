@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "商人",
+      "points": [
+        [
+          290,
+          193
+        ],
+        [
+          312,
+          265
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1321.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

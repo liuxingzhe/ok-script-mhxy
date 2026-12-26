@@ -1,28 +1,7 @@
 {
   "version": "2.5.0",
   "flags": {},
-  "shapes": [
-    {
-      "label": "对话窗口",
-      "score": 0.9147722721099854,
-      "points": [
-        [
-          27.24102783203125,
-          206.88436889648438
-        ],
-        [
-          613.9886474609375,
-          420.2351989746094
-        ]
-      ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
-      "shape_type": "rectangle",
-      "flags": {},
-      "attributes": {}
-    }
-  ],
+  "shapes": [],
   "imagePath": "微信图片_20261217084302_158_1254.png",
   "imageData": null,
   "imageHeight": 480,

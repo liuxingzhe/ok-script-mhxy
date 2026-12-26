@@ -4,7 +4,7 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
-from mhxy.config.device import ASSETS
+from mhxy.core.templates import template
 
 
 def _features(gray):
@@ -13,7 +13,7 @@ def _features(gray):
 
 @lru_cache(maxsize=1)
 def _digits():
-    return _features(np.load(ASSETS / "hover_digits.npy"))
+    return _features(np.stack([template(f"digits/{i}.png") for i in range(10)]))
 
 
 def read_hover(frame, tip):

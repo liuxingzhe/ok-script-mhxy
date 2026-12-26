@@ -1,0 +1,41 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "商人",
+      "score": null,
+      "points": [
+        [
+          252.18085106382978,
+          149.04255319148936
+        ],
+        [
+          278.0,
+          149.04255319148936
+        ],
+        [
+          278.0,
+          189.0
+        ],
+        [
+          252.18085106382978,
+          189.0
+        ]
+      ],
+      "group_id": null,
+      "description": "",
+      "difficult": true,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "after_alt_h.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

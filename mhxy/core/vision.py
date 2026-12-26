@@ -1,22 +1,14 @@
 import re
 from threading import Lock
-from functools import cached_property, lru_cache
+from functools import cached_property
 
 import cv2
 import numpy as np
 
+from mhxy.core.templates import template, template_group
 from mhxy.core.world_map import WORLD
 from mhxy.core.ui_windows import window_hits
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
-
-
-@lru_cache(maxsize=64)
-def template(name):
-    path = ASSETS / "templates" / name
-    image = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_UNCHANGED)
-    if image is None:
-        raise ValueError(f"模板无法读取 {path}")
-    return image
 
 
 def locations(frame, name, threshold=.94, *, rows=None):
@@ -122,10 +114,10 @@ class Vision:
     def _detect(self, frame):
         with self._predict_lock:
             result = self.model.predict(frame, conf=.5, verbose=False)[0]
-        return [dict(name=result.names[int(label)], confidence=float(score),
+        return [dict(name=name, confidence=float(score),
                      xyxy=tuple(round(v) for v in coords))
                 for *coords, score, label in result.boxes.data.tolist()
-                if not result.names[int(label)].endswith("窗口")]
+                if (name := result.names[int(label)].strip()) != "光标" and not name.endswith("窗口")]
 
     def draw_debug(self, frame, data):
         image = frame.copy()
@@ -272,8 +264,8 @@ class Vision:
 
     @cached_property
     def map_font(self):
-        with np.load(ASSETS / "map_font.npz") as font:
-            return dict(font)
+        return {key: (image > 127).astype(np.uint8)
+                for key, image in template_group("maps/names").items()}
 
     def read_location(self, frame):
         return self._location.get(frame, self._read_location)

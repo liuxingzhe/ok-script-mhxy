@@ -176,7 +176,7 @@ def test_ticket_walk_exit_and_merchant(monkeypatch):
 
 def test_title_pair_and_projection():
     frame = np.zeros((480, 640, 3), np.uint8)
-    title = template("changan_title.png")
+    title = template("maps/titles/长安城.png")
     frame[52:70, 296:346] = title
     assert locate_tab(frame) is None
     frame[81:99, 232:282] = title
@@ -471,3 +471,22 @@ def test_tab_retry_only_on_clear_scene(window, repeats):
             "mhxy.core.tab_map.monotonic", side_effect=[0, 2, 3, 4]):
         assert walker._wait_for_map("地府") is panel
     assert interaction.press_tab.call_count == repeats
+
+
+def test_tab_rejects_identical_but_wrong_title_and_path():
+    frame = shot("地府跑北俱/win1_20261212_183653_825.png")
+    panel = locate_tab(frame)
+    x, y = panel.bounds[0] - 10 + 232 - 14, panel.bounds[1] - 56
+    wrong = frame[y:y+14, x:x+28][:, ::-1].copy()
+    frame[y:y+14, x:x+28] = wrong
+    frame[y+29:y+43, x-188:x-160] = wrong
+    assert locate_tab(frame) is None
+
+def test_tab_with_broadcast_over_path():
+    path = Path(__file__).resolve().parents[1] / "train/annotation/npc-v3/capture_1761.png"
+    if not path.exists():
+        pytest.skip("缺少公告遮挡截图")
+    frame = cv2.imdecode(np.fromfile(path, np.uint8), 1)
+    assert locate_tab(frame).scene == "北俱芦洲"
+    frame[48:83, 92:130] = 0
+    assert locate_tab(frame) is None

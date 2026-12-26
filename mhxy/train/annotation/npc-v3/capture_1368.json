@@ -1,0 +1,32 @@
+{
+  "version": "2.5.0",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "shapes": [
+    {
+      "label": "接引守卫",
+      "points": [
+        [
+          115,
+          112
+        ],
+        [
+          189,
+          194
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1368.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

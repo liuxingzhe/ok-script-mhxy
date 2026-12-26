@@ -6,7 +6,7 @@ from time import monotonic
 import cv2
 import numpy as np
 
-from mhxy.config.device import ASSETS
+from mhxy.core.templates import template
 from mhxy.core.vision import locations
 from mhxy.core.ui_windows import window_hits
 from mhxy.core.window_close import close_areas, close_window
@@ -61,8 +61,7 @@ PANELS = {
 }
 
 
-with np.load(ASSETS / "tab_titles.npz") as _titles:
-    TAB_TITLES = dict(_titles)
+TAB_TITLES = {scene: template(f"maps/titles/{scene}.png") > 127 for scene in PANELS}
 
 
 def _border_panel(frame):
@@ -102,7 +101,7 @@ def _border_panel(frame):
 
 def locate_tab(frame):
     # 长安城截图中标题与当前地图路径末项重复，两个锚点必须同时出现。
-    hits = locations(frame, "changan_title.png")
+    hits = locations(frame, "maps/titles/长安城.png")
     if not hits:
         return _border_panel(frame)
     anchors = [(x, y) for x, y in hits if (x-64, y+29) in hits]

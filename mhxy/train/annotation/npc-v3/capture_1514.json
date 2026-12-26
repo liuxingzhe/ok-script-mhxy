@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "土地",
+      "points": [
+        [
+          186,
+          145
+        ],
+        [
+          231,
+          228
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1514.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

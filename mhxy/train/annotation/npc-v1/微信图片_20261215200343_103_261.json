@@ -2,68 +2,7 @@
   "version": "4.3.5",
   "flags": {},
   "checked": false,
-  "shapes": [
-    {
-      "review_status": "pending",
-      "label": "飞行旗窗口",
-      "score": null,
-      "points": [
-        [
-          31.052631578947363,
-          67.89473684210529
-        ],
-        [
-          612.1052631578947,
-          67.89473684210529
-        ],
-        [
-          612.1052631578947,
-          405.7894736842105
-        ],
-        [
-          31.052631578947363,
-          405.7894736842105
-        ]
-      ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
-      "shape_type": "rectangle",
-      "flags": {},
-      "attributes": {},
-      "kie_linking": []
-    },
-    {
-      "review_status": "pending",
-      "label": "光标",
-      "score": null,
-      "points": [
-        [
-          139.1860465116279,
-          255.6976744186047
-        ],
-        [
-          177.5581395348837,
-          255.6976744186047
-        ],
-        [
-          177.5581395348837,
-          290.5813953488372
-        ],
-        [
-          139.1860465116279,
-          290.5813953488372
-        ]
-      ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
-      "shape_type": "rectangle",
-      "flags": {},
-      "attributes": {},
-      "kie_linking": []
-    }
-  ],
+  "shapes": [],
   "imagePath": "微信图片_20261215200343_103_261.png",
   "imageData": null,
   "imageHeight": 480,

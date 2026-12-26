@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "传送点",
+      "points": [
+        [
+          225,
+          375
+        ],
+        [
+          319,
+          438
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1417.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

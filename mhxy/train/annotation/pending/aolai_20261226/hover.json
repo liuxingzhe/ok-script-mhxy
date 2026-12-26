@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "商人",
+      "points": [
+        [
+          251,
+          146
+        ],
+        [
+          278,
+          189
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "hover.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -2,38 +2,7 @@
   "version": "4.3.4",
   "flags": {},
   "checked": false,
-  "shapes": [
-    {
-      "review_status": "pending",
-      "label": "对话窗口",
-      "score": null,
-      "points": [
-        [
-          46.63043478260874,
-          223.69565217391306
-        ],
-        [
-          606.4130434782609,
-          223.69565217391306
-        ],
-        [
-          606.4130434782609,
-          410.6521739130435
-        ],
-        [
-          46.63043478260874,
-          410.6521739130435
-        ]
-      ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
-      "shape_type": "rectangle",
-      "flags": {},
-      "attributes": {},
-      "kie_linking": []
-    }
-  ],
+  "shapes": [],
   "imagePath": "微信图片_20261215200432_169_261.png",
   "imageData": null,
   "imageHeight": 480,

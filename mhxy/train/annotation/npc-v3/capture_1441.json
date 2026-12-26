@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "驿站老板",
+      "points": [
+        [
+          444,
+          205
+        ],
+        [
+          480,
+          263
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    },
+    {
+      "label": "驿站老板",
+      "points": [
+        [
+          487,
+          91
+        ],
+        [
+          521,
+          178
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1441.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

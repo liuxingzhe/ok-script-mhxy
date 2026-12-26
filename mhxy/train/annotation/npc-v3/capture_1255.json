@@ -1,0 +1,11 @@
+{
+  "version": "2.5.0",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "shapes": [],
+  "imagePath": "capture_1255.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

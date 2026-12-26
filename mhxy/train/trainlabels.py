@@ -33,6 +33,10 @@ LABEL_MAP = {
 }
 
 
+def is_template_label(label):
+    return label == "光标" or label.endswith("窗口")
+
+
 def main():
     samples = []
     class_counts = Counter()
@@ -80,7 +84,7 @@ def main():
             label = shape["label"].strip()
             label = LABEL_MAP.get(label, label)
 
-            if label == "光标" or label.endswith("窗口"):  # 模板识别，保留同图的 NPC 和传送点。
+            if is_template_label(label):  # 模板识别，保留同图的 NPC 和传送点。
                 continue
 
             points = shape["points"]

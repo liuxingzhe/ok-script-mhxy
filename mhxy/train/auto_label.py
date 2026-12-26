@@ -14,6 +14,11 @@ from pathlib import Path
 import torch
 from ultralytics import YOLO
 
+if __package__:
+    from .trainlabels import is_template_label
+else:
+    from trainlabels import is_template_label
+
 ROOT = Path(__file__).resolve().parent
 
 # 第一轮训练好的模型
@@ -56,7 +61,9 @@ def main():
 
         for box in result.boxes:
             x1, y1, x2, y2 = box.xyxy[0].tolist()
-            label = result.names[int(box.cls.item())]
+            label = result.names[int(box.cls.item())].strip()
+            if is_template_label(label):
+                continue
 
             shapes.append({
                 "label": label,

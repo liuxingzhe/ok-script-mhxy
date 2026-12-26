@@ -1,0 +1,32 @@
+{
+  "version": "2.5.0",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "shapes": [
+    {
+      "label": "驿站老板",
+      "points": [
+        [
+          441,
+          203
+        ],
+        [
+          478,
+          264
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1438.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

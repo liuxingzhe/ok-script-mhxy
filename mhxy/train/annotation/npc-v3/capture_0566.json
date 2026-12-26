@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "驿站老板",
+      "points": [
+        [
+          265,
+          180
+        ],
+        [
+          298,
+          268
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_0566.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

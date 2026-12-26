@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "接引守卫",
+      "points": [
+        [
+          144,
+          141
+        ],
+        [
+          221,
+          226
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1363.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

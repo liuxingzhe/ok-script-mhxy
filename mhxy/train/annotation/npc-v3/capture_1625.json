@@ -1,0 +1,32 @@
+{
+  "version": "2.5.0",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "shapes": [
+    {
+      "label": "商人",
+      "points": [
+        [
+          337,
+          160
+        ],
+        [
+          362,
+          220
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1625.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

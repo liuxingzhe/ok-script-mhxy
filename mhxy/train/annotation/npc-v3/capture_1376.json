@@ -1,0 +1,32 @@
+{
+  "version": "2.5.0",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "shapes": [
+    {
+      "label": "传送点",
+      "points": [
+        [
+          495,
+          352
+        ],
+        [
+          582,
+          421
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1376.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

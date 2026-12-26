@@ -1,0 +1,52 @@
+{
+  "version": "2.5.0",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "shapes": [
+    {
+      "label": "商人",
+      "points": [
+        [
+          97,
+          341
+        ],
+        [
+          123,
+          412
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    },
+    {
+      "label": "商人",
+      "points": [
+        [
+          270,
+          404
+        ],
+        [
+          300,
+          438
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "capture_1697.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
