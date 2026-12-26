@@ -1,6 +1,7 @@
 """脚本机实时监视。共享采集结果，预览刷新不等待 YOLO。"""
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
+import logging
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
@@ -11,6 +12,7 @@ from mhxy.core.mouse import cursor_tip
 from mhxy.core.camera import FrameRate
 
 
+logger = logging.getLogger("mhxy.background")
 PREVIEW_FPS = 15
 YOLO_FPS = 5
 
@@ -81,22 +83,32 @@ def render(frame, number, hits, tip, target, stats):
 def monitor(capture, task):
     app = QApplication.instance() or QApplication([])
     view = QLabel("正在连接 HDMI…")
-    view.setWindowTitle("梦幻西游 · HDMI " + ("任务监视" if task else "只读预览"))
+    title = "梦幻西游 · HDMI " + ("任务监视" if task else "只读预览")
+    view.setWindowTitle(title + " · 正在加载 YOLO，尚未操作游戏")
+    view.setText("正在连接 HDMI 并加载 YOLO…")
     view.setAlignment(Qt.AlignCenter)
     view.setFixedSize(WINDOW[0], WINDOW[1]+56)
     view.show()
     stop, bot = capture.exit_event, capture.bot
     rate = FrameRate()
-    job = inference = overlay = None
+    job = inference = overlay = view_frame = None
     cursor_job = tip = last_origin = None
     next_cursor = next_yolo = 0.
     with ThreadPoolExecutor(max_workers=4) as pool:
         pending = pool.submit(read_view, bot, 0)
+        # 相机连接和模型首次加载并行，主线程继续处理窗口消息。
+        warmup = pool.submit(bot.vision.warmup_yolo)
+        started = monotonic()
         try:
             while view.isVisible():
                 app.processEvents()
                 if not view.isVisible() or (job and job.done()):
                     break
+                if warmup is not None and warmup.done():
+                    warmup.result()
+                    warmup = None
+                    logger.info("YOLO 预热完成，耗时 %.2f 秒", monotonic()-started)
+                    view.setWindowTitle(title + " · 等待游戏窗口和首次识别")
                 if inference and inference.done():
                     overlay = (*source, inference.result())
                     inference = None
@@ -112,6 +124,7 @@ def monitor(capture, task):
                         after = bot.capture.sequence
                     else:
                         frame, after, stamp, origin, target = result
+                        view_frame = frame
                         now = monotonic()
                         rate.tick(now)
                         if origin != last_origin:
@@ -122,23 +135,35 @@ def monitor(capture, task):
                             cursor_origin = origin
                             cursor_job = pool.submit(cursor_tip, frame)
                             next_cursor = now + (.25 if tip else .05)
-                        if inference is None and now >= next_yolo:
+                        if warmup is None and inference is None and now >= next_yolo:
                             next_yolo = now + 1 / YOLO_FPS
                             source = (origin, stamp, after)
                             inference = pool.submit(bot.vision.detect, frame)
                         # 旧框只供显示，不参与任务决策。窗口移动或超过 350 ms 即隐藏。
-                        hits, label = [], "—"
+                        hits, label = [], "加载中" if warmup is not None else "—"
                         if overlay and overlay[0] == origin and now-overlay[1] <= .35:
                             hits, label = overlay[3], str(overlay[2])
                         stats = (f"HDMI {bot.capture.rate.fps:.1f} FPS    预览 {rate.fps:.1f} FPS"
                                  f"    帧龄 {(now-stamp)*1000:.0f} ms    YOLO 帧 {label}")
                         view.setPixmap(render(frame, after, hits, tip, target, stats))
-                        if task and job is None and overlay is not None:
-                            job = pool.submit(task, capture)
+                        if overlay and overlay[0] == origin and job is None:
+                            view.setWindowTitle(title)
+                            if task:
+                                logger.info("首次识别完成，启动任务")
+                                job = pool.submit(task, capture)
                     pending = pool.submit(read_view, bot, after, next_view)
                 sleep(.01)
+            if not view.isVisible():
+                logger.info("监控窗口已关闭，请求停止")
+                stop.set()
+            if job and job.done():
+                job.result()
+                logger.info("任务正常结束")
+        except Exception:
+            stop.set()
+            from mhxy.core.diagnostics import save_failure
+            save_failure(getattr(capture, "decision_frame", None), view_frame)
+            raise
         finally:
             stop.set()
             view.close()
-        if job:
-            job.result()

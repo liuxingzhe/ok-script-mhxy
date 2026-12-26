@@ -1,6 +1,7 @@
 """识别超时只保存游戏窗口，诊断失败不覆盖原始错误。"""
 import json
 import logging
+import traceback
 from contextlib import contextmanager
 from datetime import datetime
 from time import monotonic
@@ -109,3 +110,17 @@ def trace_interaction(capture, pid, name, attempt, box):
         raise
     finally:
         mouse.trace = None
+
+
+def save_failure(decision, preview):
+    """保留异常堆栈和已有的游戏画面，不再取帧或调用模型。"""
+    try:
+        folder = ROOT / "mhxy/logs/errors" / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        folder.mkdir(parents=True)
+        (folder / "error.txt").write_text(traceback.format_exc(), encoding="utf8")
+        for name, frame in (("decision", decision), ("preview", preview)):
+            if isinstance(frame, np.ndarray) and frame.shape[:2] == WINDOW[::-1]:
+                (folder / f"{name}.png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
+        logging.error("任务异常现场已保存 %s", folder)
+    except Exception:
+        logging.exception("任务异常留图失败")

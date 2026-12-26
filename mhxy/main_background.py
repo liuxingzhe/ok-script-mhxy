@@ -1,5 +1,6 @@
 """改好下方参数，直接运行。跑商会发送真实键鼠输入。"""
 import os
+import logging
 from threading import Event
 
 RUN_TASK = "paoshang"  # 任务名，见 config/mhxy_config.py 的 TASKS
@@ -20,7 +21,7 @@ from types import SimpleNamespace
 from ok.task.TaskExecutor import TaskExecutor
 from ok.util.GlobalConfig import GlobalConfig
 
-from mhxy.config.mhxy_config import TASKS, config
+from mhxy.config.mhxy_config import ROOT, TASKS, config
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.hdmi import open_hdmi
 
@@ -46,14 +47,33 @@ def main():
         raise SystemExit(f"未知任务 {RUN_TASK!r}，可选任务：{', '.join(TASKS)}")
     task_type = import_module(f"mhxy.task.{RUN_TASK}").Task
     from mhxy.ui.live import monitor
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    app = QApplication.instance() or QApplication([])
 
-    capture = open_hdmi(Event())
+    logs = ROOT / "mhxy/logs"
+    logs.mkdir(parents=True, exist_ok=True)
+    handler = logging.FileHandler(logs / "background.log", encoding="utf8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger = logging.getLogger("mhxy.background")
+    logger.setLevel(logging.INFO)
+    logger.addHandler(handler)
     try:
-        monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+        logger.info("启动 %s，采集卡 %s，串口 %s", RUN_TASK, RUN_CAMERA, RUN_PORT)
+        capture = open_hdmi(Event())
+        try:
+            monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+        finally:
+            capture.bot.close()
     except KeyboardInterrupt:
+        logger.info("键盘中断")
         raise SystemExit("已停止") from None
+    except Exception as error:
+        logger.exception("后台任务异常退出")
+        QMessageBox.critical(app.activeWindow(), "梦幻西游 · 任务已停止", f"{error}\n\n日志目录 {logs}")
+        raise
     finally:
-        capture.bot.close()
+        logger.removeHandler(handler)
+        handler.close()
 
 
 if __name__ == "__main__":

@@ -30,3 +30,51 @@ class LiveViewTest(TestCase):
         self.assertEqual(preview_tip(frame, (95, 84)), (101, 81))
         frame.fill(0)
         self.assertIsNone(preview_tip(frame, (101, 81)))
+
+
+def test_click_during_warmup_and_task_failure(tmp_path, monkeypatch):
+    import time
+    from threading import Event
+    import pytest
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtWidgets import QApplication, QMessageBox
+    from PySide6.QtGui import QMouseEvent
+    from PySide6.QtCore import QEvent, QPointF
+    from mhxy import main_background
+    from mhxy.ui import live
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    capture = Mock(exit_event=Event(), decision_frame=None)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    capture.bot.capture.rate.fps = 60
+    capture.bot.vision.detect.return_value = []
+    clicked = Event()
+    capture.bot.vision.warmup_yolo.side_effect = lambda: clicked.wait(2)
+    monkeypatch.setattr(main_background, "ROOT", tmp_path)
+    monkeypatch.setattr("mhxy.core.diagnostics.ROOT", tmp_path)
+    monkeypatch.setattr(main_background, "open_hdmi", lambda event: capture)
+    monkeypatch.setattr(main_background, "run_task", Mock(side_effect=RuntimeError("模拟点击异常")))
+    monkeypatch.setattr(live, "read_view", lambda *a: (frame, 1, time.monotonic(), (0, 0), None))
+    alert = Mock()
+    monkeypatch.setattr(QMessageBox, "critical", alert)
+
+    def click():
+        window = next(w for w in app.topLevelWidgets() if w.isVisible() and "HDMI" in w.windowTitle())
+        for kind, buttons in [(QEvent.MouseButtonPress, Qt.LeftButton), (QEvent.MouseButtonRelease, Qt.NoButton)]:
+            app.sendEvent(window, QMouseEvent(kind, QPointF(120, 120), QPointF(120, 120),
+                                              Qt.LeftButton, buttons, Qt.NoModifier))
+        if window.isVisible():
+            clicked.set()
+
+    QTimer.singleShot(50, click)
+    with pytest.raises(RuntimeError, match="模拟点击异常"):
+        main_background.main()
+    assert clicked.is_set() and capture.exit_event.is_set()
+    alert.assert_called_once()
+    capture.bot.close.assert_called_once()
+    logs = tmp_path / "mhxy/logs"
+    assert "模拟点击异常" in (logs / "background.log").read_text("utf8")
+    folder, = (logs / "errors").iterdir()
+    assert (folder / "preview.png").exists()
+    assert "模拟点击异常" in (folder / "error.txt").read_text("utf8")
