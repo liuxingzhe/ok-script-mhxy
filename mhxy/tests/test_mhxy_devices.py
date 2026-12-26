@@ -366,3 +366,37 @@ def test_merchant_hidden_by_hover_requires_still_highlight(highlight, moved):
         with pytest.raises(MerchantMoved):
             mouse.mouse_click(280, 223, option_box=box)
         mouse._click_button.assert_not_called()
+
+
+@pytest.mark.parametrize("case", ["glow", "shift", "window", "animated"])
+def test_portal_final_check(case):
+    from mhxy.core.mouse import TargetChanged
+    from ok.feature.Box import Box
+
+    frame = np.zeros((480, 640, 3), np.uint8)
+    frame[80:120, 250:330] = (200, 20, 170)
+    frame[155:177, 341:372] = (240, 100, 10)
+    final = frame.copy()
+    final[150:178, 331:357] = 255
+    if case == "shift":
+        final[150:200, 330:390] = 0
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = frame
+    mouse.vision.blocked.return_value = False
+    mouse.vision.read_scene.return_value = "大唐国境"
+    mouse.vision.detect.return_value = {
+        "window": [dict(name="地图窗口")],
+        "animated": [dict(name="传送点", xyxy=(320, 140, 380, 190))],
+    }.get(case, [])
+    mouse._start_cursor = Mock(return_value=((359, 166), frame))
+    mouse._verified_frame = Mock(return_value=((359, 166), final))
+    mouse._click_button = Mock()
+    box = Box(341, 137, 36, 58, name="传送点")
+    if case in ("animated", "glow"):
+        mouse.mouse_click(359, 166, option_box=box)
+        mouse._click_button.assert_called_once_with("left")
+    else:
+        with pytest.raises(TargetChanged):
+            mouse.mouse_click(359, 166, option_box=box)
+        mouse._click_button.assert_not_called()

@@ -65,6 +65,21 @@ def diyu_entrance_visible(frame):
     return bool(np.any(stats[1:, cv2.CC_STAT_AREA] >= 2000))
 
 
+def portal_glow_matches(before, after, x, y):
+    """光标可能遮挡一侧光圈，核对落点附近及更大范围的蓝光重合。"""
+    if not (70 <= x < 570 and 36 <= y < 444):
+        return False
+
+    def glow(frame):
+        roi = frame[y-36:y+36, x-70:x+70]
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        return cv2.inRange(hsv, (95, 100, 130), (122, 255, 255))
+
+    overlap = glow(before) & glow(after)
+    return (cv2.countNonZero(overlap) >= 180
+            and cv2.countNonZero(overlap[18:54, 52:88]) >= 45)
+
+
 class Vision:
     def __init__(self):
         self._predict_lock = Lock()

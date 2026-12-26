@@ -8,7 +8,7 @@ import cv2
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
-from mhxy.core.vision import locations, template
+from mhxy.core.vision import diyu_entrance_visible, locations, portal_glow_matches, template
 from mhxy.core.tab_map import locate_tab
 from mhxy.core.hover import read_hover
 from mhxy.core.checks import scene_still
@@ -225,7 +225,9 @@ class Mouse:
         if option_box is not None:
             box = option_box
             mx, my = box.width//7, box.height//6
-            if box.height >= 40 and box.height > box.width:
+            if box.name == "传送点":
+                mx, my = max(0, (box.width-5)//2), max(0, (box.height-5)//2)
+            elif box.height >= 40 and box.height > box.width:
                 # 人物框两侧、头饰和脚边常有透明区域，随机落在躯干内。
                 mx, my = box.width//3, box.height//3
             x1, x2 = left+box.x+mx, left+box.x+box.width-mx-1
@@ -429,7 +431,21 @@ class Mouse:
                     if v >= 22 and (old[0]+w < u-10 or old[1] >= v):
                         above = (slice(v-22, v-3), slice(u-10, u+16))
                         diff = cv2.absdiff(final[above], self.reference[above])
-        if getattr(option_box, "name", None) == "商人躯干":
+        if getattr(option_box, "name", None) == "传送点":
+            hits = self.vision.detect(final)
+            if self.vision.blocked(final) or any(h["name"].endswith("窗口") for h in hits):
+                raise TargetChanged("传送点被遮挡")
+            portals = [h["xyxy"] for h in hits if h["name"] == "传送点"]
+            if portals:
+                if len(portals) != 1:
+                    raise TargetChanged("传送点不唯一")
+                l, t, r, b = portals[0]
+                if not (l <= u < r and t <= v < b):
+                    raise TargetChanged("光标偏离传送点")
+            elif not (self.vision.read_scene(final) == "大唐国境" and diyu_entrance_visible(final)
+                      and portal_glow_matches(self.reference, final, u, v)):
+                raise TargetChanged("未确认原位置的传送光圈")
+        elif getattr(option_box, "name", None) == "商人躯干":
             # 即便局部像素没变也必须验证实测尖端仍在唯一商人的躯干内。
             if self.vision.blocked(final):
                 raise RuntimeError("点击前画面异常，取消商人点击")

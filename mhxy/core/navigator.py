@@ -2,6 +2,7 @@ import re
 from collections import deque
 
 from mhxy.core.world_map import WORLD
+from mhxy.core.mouse import TargetChanged
 from mhxy.core.npc import InteractionTimeout, NpcInteraction
 from mhxy.core.checks import stable, text_at
 
@@ -97,10 +98,18 @@ class Navigator(NpcInteraction):
             if WORLD.scene(source)["supports_tab_map"]:
                 self.walker.start_walk(source, *WORLD.position(pid))
                 if edge.get("click_portal"):
-                    portal = self._target(pid, portal_destination=destination)
-                    if portal is True:
-                        return
-                    self._click_once(portal, WORLD.points[pid]["name"])
+                    for retry in (False, True):
+                        portal = self._target(pid, portal_destination=destination, retry=retry)
+                        if portal is True:
+                            return
+                        try:
+                            self._click_once(portal, WORLD.points[pid]["name"])
+                            break
+                        except TargetChanged:
+                            # 仅按键发送前的目标变化可以重新定位。
+                            if retry:
+                                raise
+                            self.next_frame()
             else:
                 self._click_once(self._target(pid), WORLD.points[pid]["name"])
             self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
