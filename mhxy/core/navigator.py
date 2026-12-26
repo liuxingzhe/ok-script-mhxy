@@ -3,6 +3,7 @@ from collections import deque
 
 from mhxy.core.world_map import WORLD
 from mhxy.core.mouse import TargetChanged
+from mhxy.core.vision import diyu_entrance_visible
 from mhxy.core.npc import InteractionTimeout, NpcInteraction
 from mhxy.core.checks import stable, text_at
 
@@ -96,10 +97,17 @@ class Navigator(NpcInteraction):
 
         if edge["action"] == "walk_exit":
             if WORLD.scene(source)["supports_tab_map"]:
-                self.walker.start_walk(source, *WORLD.position(pid))
+                portal = None
+                if edge.get("click_portal") and pid == "guojing.diyu_exit":
+                    self.next_frame()
+                    if self._scene(source) and diyu_entrance_visible(self.frame):
+                        portal = self._target(pid, portal_destination=destination, probe=True)
+                if not portal:
+                    self.walker.start_walk(source, *WORLD.position(pid))
                 if edge.get("click_portal"):
                     for retry in (False, True):
-                        portal = self._target(pid, portal_destination=destination, retry=retry)
+                        if retry or not portal:
+                            portal = self._target(pid, portal_destination=destination, retry=retry)
                         if portal is True:
                             return
                         try:

@@ -197,7 +197,7 @@ class NpcInteraction:
                 return None
         return Box(x1, y1, x2 - x1, y2 - y1, name=hit["name"], confidence=hit["confidence"])
 
-    def _target(self, pid, *, portal_destination=None, retry=False):
+    def _target(self, pid, *, portal_destination=None, retry=False, probe=False):
         scene = pid.split(".")[0]
         point = WORLD.points[pid]
         previous = None
@@ -265,4 +265,6 @@ class NpcInteraction:
             previous = (x, y, position, now, self.frame if merchant and not position else None)
             return None
 
+        if probe:
+            return self.wait_until(detect, time_out=2, settle_time=0)
         return self._wait(detect, f"未稳定识别 {point['name']}", timeout=3 if retry else (90 if portal_destination else 16))

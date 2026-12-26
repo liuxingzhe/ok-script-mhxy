@@ -62,6 +62,8 @@ def test_ticket_walk_exit_and_merchant(monkeypatch):
     monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=count(0, .5)))
     nav = Navigator()
     nav.carrying_ticket = True
+    nav.next_frame = Mock()
+    nav.frame = shot("地府跑北俱/win1_20261212_183644_621.png")
     assert "guojing.diyu_exit.to_diyu" in nav.routes
     nav.npc_vision = Vision()
     nav._scene = lambda scene: nav.npc_vision.read_scene(nav.frame) == WORLD.scene(scene)["name"]
@@ -240,6 +242,7 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
         pytest.fail("未确认传送点或地府")
 
     nav.wait_until = wait
+    nav.next_frame = Mock()
     nav.f9_used = True  # 前面的 NPC 已经用过 F9
     with patch("mhxy.core.npc.monotonic", side_effect=[0, 1, 2, 3]), patch(
             "mhxy.core.npc.scene_still", side_effect=[False, True]):
@@ -284,3 +287,26 @@ def test_scene_motion_on_diyu_screenshots():
     assert not scene_still(frame("183650_760"), first)
     assert scene_still(first, frame("183656_890"))
     assert not scene_still(np.zeros_like(first), np.zeros_like(first))
+
+@pytest.mark.parametrize("visible", [True, False])
+def test_resume_at_diyu_entrance(visible):
+    from ok.feature.Box import Box
+
+    nav = Navigator()
+    nav.next_frame = Mock()
+    nav.frame = shot("地府跑北俱/win1_20261212_183647_687.png")
+    nav.walker = Mock()
+    nav.executor = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.is_battle_scene.return_value = False
+    nav._click_once = Mock()
+    nav._scene = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
+    near = Box(341, 137, 36, 58, name="传送点")
+    nav._npc = lambda label: near if visible or nav.walker.start_walk.called else None
+    nav.wait_until = lambda check, **kwargs: check() or check()
+    nav.goto("diyu", start="guojing")
+    if visible:
+        nav.walker.start_walk.assert_not_called()
+    else:
+        nav.walker.start_walk.assert_called_once_with("guojing", 48, 326)
+    nav._click_once.assert_called_once_with(near, "地府入口")
