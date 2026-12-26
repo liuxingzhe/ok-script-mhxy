@@ -1,0 +1,52 @@
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 424, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 81, in talk
+    located = self.goto(target)
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 76, in goto
+    return self._approach(target)
+           ~~~~~~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 44, in _approach
+    self.walker.start_walk(scene, *WORLD.position(pid))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 224, in start_walk
+    target = label_target(frame, panel, x, y, self.vision)
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 126, in label_target
+    if result.boxes is None or not result.txts:
+       ^^^^^^^^^^^^
+AttributeError: 'TextRecOutput' object has no attribute 'boxes'

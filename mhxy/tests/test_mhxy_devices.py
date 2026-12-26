@@ -347,8 +347,9 @@ def test_merchant_final_frame_even_when_background_unchanged(targets):
     mouse._verified_frame = Mock(return_value=((120, 140), frame))
     mouse._click_button = Mock()
     mouse.vision.detect.return_value = [
-        dict(name="商人", xyxy=(115, 100, 155, 180)) if name == "偏离"
-        else dict(name=name, xyxy=(100, 100, 140, 180)) for name in targets]
+        dict(name="商人", xyxy=(125, 100, 165, 180)) if name == "偏离"
+        # 悬停后框向右偏移，落点仍在商人身上，但不在新框的中央三分之一。
+        else dict(name=name, xyxy=(115, 100, 155, 180)) for name in targets]
     box = Box(118, 138, 5, 5, name="商人躯干")
     if targets == ["商人"]:
         mouse.mouse_click(120, 140, option_box=box)
@@ -360,7 +361,7 @@ def test_merchant_final_frame_even_when_background_unchanged(targets):
 
 
 @pytest.mark.parametrize("highlight, moved", [(True, False), (False, False), (True, True)])
-def test_merchant_hidden_by_hover_requires_still_highlight(highlight, moved):
+def test_merchant_hidden_by_hover_only_needs_still_scene(highlight, moved):
     from mhxy.core.mouse import MerchantMoved
     from ok.feature.Box import Box
 
@@ -374,12 +375,12 @@ def test_merchant_hidden_by_hover_requires_still_highlight(highlight, moved):
     mouse.origin = (0, 0)
     mouse.reference = before
     mouse.vision.blocked.return_value = False
-    mouse.vision.detect.side_effect = [[], [dict(name="商人", xyxy=(258, 176, 303, 271))]]
+    mouse.vision.detect.return_value = []
     mouse._start_cursor = Mock(return_value=((279, 225), after))
     mouse._verified_frame = Mock(return_value=((279, 225), after))
     mouse._click_button = Mock()
     box = Box(278, 221, 5, 5, name="商人躯干")
-    if highlight and not moved:
+    if not moved:
         mouse.mouse_click(280, 223, option_box=box)
         mouse._click_button.assert_called_once_with("left")
     else:

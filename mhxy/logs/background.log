@@ -1,0 +1,865 @@
+2026-12-26 13:10:14,363 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:14:18,393 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:14:43,881 INFO YOLO 预热完成，耗时 25.25 秒
+2026-12-26 13:14:43,992 INFO 首次识别完成，启动任务
+2026-12-26 13:19:06,153 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 60, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 257, in _transfer
+    return Navigator._transfer(self, edge, destination)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 100, in _transfer
+    portal = self._target(pid, portal_destination=destination)
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 250, in _target
+    return self._wait(detect, f"未稳定识别 {point['name']}", timeout=90 if portal_destination else 16)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 161, in _wait
+    raise InteractionTimeout(reason)
+mhxy.core.npc.InteractionTimeout: 未稳定识别 地府入口
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 191, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 288, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 311, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 422, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 80, in talk
+    self.goto(target)
+    ~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 63, in goto
+    self._wait(stable(lambda: self._scene(destination)),
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               f"复核未确认进入{destination}", timeout=3)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 161, in _wait
+    raise InteractionTimeout(reason)
+mhxy.core.npc.InteractionTimeout: 复核未确认进入地府
+2026-12-26 13:30:17,909 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:30:48,625 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:30:54,858 INFO YOLO 预热完成，耗时 6.04 秒
+2026-12-26 13:30:54,988 INFO 首次识别完成，启动任务
+2026-12-26 13:32:25,083 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 192, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 289, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 312, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 423, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 80, in talk
+    self.goto(target)
+    ~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 60, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 258, in _transfer
+    return Navigator._transfer(self, edge, destination)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 103, in _transfer
+    self._click_once(portal, WORLD.points[pid]["name"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 168, in _click_once
+    interaction.click(*box.center(), option_box=box)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\ch9329.py", line 35, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 449, in mouse_click
+    raise TargetChanged("点击前目标附近画面已变化")
+mhxy.core.mouse.TargetChanged: 点击前目标附近画面已变化
+2026-12-26 13:36:26,326 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:36:35,225 INFO YOLO 预热完成，耗时 8.69 秒
+2026-12-26 13:36:35,322 INFO 首次识别完成，启动任务
+2026-12-26 13:36:58,058 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:37:04,393 INFO YOLO 预热完成，耗时 6.15 秒
+2026-12-26 13:37:04,523 INFO 首次识别完成，启动任务
+2026-12-26 13:38:16,632 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 192, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 289, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 312, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 423, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 81, in talk
+    self.goto(target)
+    ~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 61, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 258, in _transfer
+    return Navigator._transfer(self, edge, destination)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 99, in _transfer
+    self.walker.start_walk(source, *WORLD.position(pid))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 169, in start_walk
+    self.close_map(panel)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 176, in close_map
+    self.interaction.click(x, y, key=key)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\ch9329.py", line 35, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 368, in mouse_click
+    _, final = self._verified_frame(tip)
+               ~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 186, in _verified_frame
+    raise RuntimeError(f"点击前光标已移动：{expected} → {tip}")
+RuntimeError: 点击前光标已移动：(983, 329) → (833, 394)
+2026-12-26 13:38:22,418 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:38:29,042 INFO YOLO 预热完成，耗时 6.43 秒
+2026-12-26 13:38:29,140 INFO 首次识别完成，启动任务
+2026-12-26 13:39:45,982 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:40:24,234 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:40:50,154 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:40:56,916 INFO YOLO 预热完成，耗时 6.57 秒
+2026-12-26 13:40:57,041 INFO 首次识别完成，启动任务
+2026-12-26 13:43:56,679 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 192, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 289, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 312, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 423, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 82, in talk
+    self.goto(target)
+    ~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 62, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 258, in _transfer
+    return Navigator._transfer(self, edge, destination)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 114, in _transfer
+    self._click_once(portal, WORLD.points[pid]["name"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 168, in _click_once
+    interaction.click(*box.center(), option_box=box)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\ch9329.py", line 35, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 368, in mouse_click
+    _, final = self._verified_frame(tip)
+               ~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 186, in _verified_frame
+    raise RuntimeError(f"点击前光标已移动：{expected} → {tip}")
+RuntimeError: 点击前光标已移动：(793, 457) → (792, 457)
+2026-12-26 13:46:57,028 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:47:03,596 INFO YOLO 预热完成，耗时 6.38 秒
+2026-12-26 13:47:03,696 INFO 首次识别完成，启动任务
+2026-12-26 13:48:25,095 INFO 监控窗口已关闭，请求停止
+2026-12-26 13:50:57,838 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:51:07,723 INFO YOLO 预热完成，耗时 9.69 秒
+2026-12-26 13:51:07,963 INFO 首次识别完成，启动任务
+2026-12-26 13:52:04,327 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:52:41,033 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 13:53:11,208 INFO YOLO 预热完成，耗时 29.35 秒
+2026-12-26 13:53:11,425 INFO 首次识别完成，启动任务
+2026-12-26 13:55:10,091 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 192, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 289, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 312, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 423, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 85, in talk
+    return self.select(box, option, confirm, f"{name}选择{option}后未确认结果")
+           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 116, in select
+    self._click_once(box, label)
+       ~~~~~~~~~~~~~^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 156, in _wait
+    if box is None:
+     ^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\ok\task\task.py", line 534, in wait_until
+    return self.executor.wait_condition(condition, time_out, pre_action, post_action, settle_time=settle_time,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                        raise_if_not_found=raise_if_not_found, refresh_frame=refresh_frame)
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 686, in wait_condition
+    result = condition()
+  File "D:\projects\ok-script-mhxy\mhxy\core\checks.py", line 35, in confirm
+    value = check()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 397, in _stock
+    self._check_merchant_notice(boxes)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 393, in _check_merchant_notice
+    raise RuntimeError(reason)
+RuntimeError: 商人拒绝交易「你我可没有业务往来哦！」，可能因长时间未交易失去商人资格，已停止跑商
+2026-12-26 14:35:17,296 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 14:35:23,678 INFO YOLO 预热完成，耗时 6.19 秒
+2026-12-26 14:35:23,802 INFO 首次识别完成，启动任务
+2026-12-26 14:35:31,737 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 192, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 282, in run_paoshang
+    raise RuntimeError("未确认白虎任务，停止续走")
+RuntimeError: 未确认白虎任务，停止续走
+2026-12-26 14:38:30,799 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 14:38:38,355 INFO YOLO 预热完成，耗时 7.36 秒
+2026-12-26 14:38:38,466 INFO 首次识别完成，启动任务
+2026-12-26 14:39:16,706 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 424, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 82, in talk
+    self.goto(target)
+    ~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 62, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 259, in _transfer
+    return Navigator._transfer(self, edge, destination)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 118, in _transfer
+    self.walker.start_walk(source, *WORLD.position(pid))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 221, in start_walk
+    self.interaction.click(*panel.project(x, y), map_target=(x, y))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\ch9329.py", line 35, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 368, in mouse_click
+    _, final = self._verified_frame(tip)
+               ~~~~~~~~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 186, in _verified_frame
+    raise RuntimeError(f"点击前光标已移动：{expected} → {tip}")
+RuntimeError: 点击前光标已移动：(662, 415) → (660, 415)
+2026-12-26 14:39:31,862 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 14:39:37,963 INFO YOLO 预热完成，耗时 5.90 秒
+2026-12-26 14:39:38,099 INFO 首次识别完成，启动任务
+2026-12-26 14:42:31,249 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 62, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 259, in _transfer
+    return Navigator._transfer(self, edge, destination)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 123, in _transfer
+    box = self._target(pid, portal_destination=destination, retry=bool(attempt))
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 280, in _target
+    return self._wait(detect, f"未稳定识别 {point['name']}", timeout=3 if retry else (90 if portal_destination else 16))
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 172, in _wait
+    raise InteractionTimeout(reason)
+mhxy.core.npc.InteractionTimeout: 未稳定识别 地府入口
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 424, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 82, in talk
+    self.goto(target)
+    ~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 65, in goto
+    self._wait(stable(lambda: self._scene(destination)),
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               f"复核未确认进入{destination}", timeout=3)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 172, in _wait
+    raise InteractionTimeout(reason)
+mhxy.core.npc.InteractionTimeout: 复核未确认进入地府
+2026-12-26 14:47:36,058 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 14:47:56,850 INFO YOLO 预热完成，耗时 19.95 秒
+2026-12-26 14:47:56,971 INFO 首次识别完成，启动任务
+2026-12-26 14:48:18,056 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 424, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 82, in talk
+    self.goto(target)
+    ~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 62, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 259, in _transfer
+    return Navigator._transfer(self, edge, destination)
+           ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 118, in _transfer
+    self.walker.start_walk(source, *WORLD.position(pid))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 224, in start_walk
+    self.interaction.click(*panel.project(x, y), map_target=(x, y))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\ch9329.py", line 35, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 360, in mouse_click
+    tip, window, actual = self._aim_map(panel, map_target)
+                          ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 298, in _aim_map
+    tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1)
+                 ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 271, in move_verified
+    tip, frame = self._settled(tip)
+                 ~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 162, in _settled
+    raise RuntimeError("无法确认光标新位置")
+RuntimeError: 无法确认光标新位置
+2026-12-26 14:51:33,248 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 14:52:30,502 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 14:52:37,142 INFO YOLO 预热完成，耗时 6.45 秒
+2026-12-26 14:52:37,229 INFO 首次识别完成，启动任务
+2026-12-26 14:52:59,989 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 14:53:06,372 INFO YOLO 预热完成，耗时 6.20 秒
+2026-12-26 14:53:06,509 INFO 首次识别完成，启动任务
+2026-12-26 14:54:19,863 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 424, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 84, in talk
+    box = self.interact(target, check, f"未确认{name}对话：{option}")
+          ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 144, in interact
+    box = self._target(pid)
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 282, in _target
+    return self.wait_until(detect, time_out=5, settle_time=0)
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 172, in _wait
+    save_timeout(getattr(capture, "decision_frame", None), reason, getattr(self, "npc_vision", None))
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+mhxy.core.npc.InteractionTimeout: 未稳定识别 地府商人
+2026-12-26 15:03:02,094 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 15:03:09,326 INFO YOLO 预热完成，耗时 6.33 秒
+2026-12-26 15:03:09,431 INFO 首次识别完成，启动任务
+2026-12-26 15:03:44,931 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 424, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 81, in talk
+    located = self.goto(target)
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 76, in goto
+    return self._approach(target)
+           ~~~~~~~~~~~~~~^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 44, in _approach
+    self.walker.start_walk(scene, *WORLD.position(pid))
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 224, in start_walk
+    target = label_target(frame, panel, x, y, self.vision)
+  File "D:\projects\ok-script-mhxy\mhxy\core\tab_map.py", line 126, in label_target
+    if result.boxes is None or not result.txts:
+       ^^^^^^^^^^^^
+AttributeError: 'TextRecOutput' object has no attribute 'boxes'
+2026-12-26 15:10:30,650 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 15:10:55,362 INFO YOLO 预热完成，耗时 23.85 秒
+2026-12-26 15:10:55,466 INFO 首次识别完成，启动任务
+2026-12-26 15:11:11,411 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 424, in _shop
+    stock = self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+            ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigator.py", line 83, in talk
+    box = self.interact(target, check, f"未确认{name}对话：{option}", located=located)
+          ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 156, in interact
+    self._click_once(box, point["name"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 183, in _click_once
+    interaction.click(*box.center(), option_box=box)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\ch9329.py", line 35, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 67, in run
+    result = func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 444, in mouse_click
+    raise MerchantMoved("商人框消失且未确认原地名字高亮")
+mhxy.core.mouse.MerchantMoved: 商人框消失且未确认原地名字高亮
+2026-12-26 15:13:53,216 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 15:14:16,819 INFO YOLO 预热完成，耗时 22.75 秒
+2026-12-26 15:14:16,950 INFO 首次识别完成，启动任务
+2026-12-26 15:14:59,407 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 290, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 313, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 455, in _shop
+    prices = self._quotes(stock)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 480, in _quotes
+    self._close_shop(stock)
+    ~~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 494, in _close_shop
+    capture.bot.hardware.move_verified(left+x, top+y, tolerance=4, randomize=True)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 67, in run
+    result = func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 302, in move_verified
+    tip, frame = self._settled(tip)
+                 ~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 175, in _settled
+    raise TargetChanged("无法确认光标新位置")
+mhxy.core.mouse.TargetChanged: 无法确认光标新位置

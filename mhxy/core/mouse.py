@@ -358,20 +358,6 @@ class Mouse:
                 raise RuntimeError("地图坐标修正越界，取消点击")
         raise RuntimeError("地图悬停坐标修正三次仍超差")
 
-    def _merchant_highlighted(self, final, u, v):
-        """光标遮挡商人时，重查原框和同一位置的名字笔画。"""
-        if not scene_still(self.reference, final):
-            return False
-        merchants = [h for h in self.vision.detect(self.reference) if h["name"] == "商人"]
-        if len(merchants) != 1:
-            return False
-        l, t, r, b = merchants[0]["xyxy"]
-        if not (l+(r-l)//3 <= u < r-(r-l)//3 and t+(b-t)//3 <= v < b-(b-t)//3):
-            return False
-        center = (l+r)//2
-        area = (slice(b, b+22), slice(max(0, center-40), center+40))
-        return name_highlight(self.reference[area], final[area])
-
     @record_input("点击")
     def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
@@ -382,13 +368,13 @@ class Mouse:
         if map_target is not None:
             if button != "left" or panel is None or panel.project(*map_target) != (x-self.origin[0], y-self.origin[1]):
                 raise RuntimeError("未确认目标地图和投影位置")
-            tip, window, _ = self._aim_map(panel, map_target)
+            tip, _, _ = self._aim_map(panel, map_target)
         else:
             if panel is not None and not panel.can_close(x-self.origin[0], y-self.origin[1], button):
                 raise RuntimeError("地图点击缺少悬停校验目标")
-            tip, window = self.move_verified(x, y, tolerance=4, option_box=option_box, randomize=True)
-        if self.exit_event.is_set() or (map_target is None and self.vision.blocked(window)):
-            raise RuntimeError("点击前画面异常或任务已停止")
+            tip, _ = self.move_verified(x, y, tolerance=4, option_box=option_box, randomize=True)
+        if self.exit_event.is_set():
+            raise RuntimeError("已停止")
         if map_target is not None:
             bounds = self._click_bounds(*tip, 3, None)
         elif panel is not None:
@@ -398,13 +384,15 @@ class Mouse:
         tip, final = self._verified_frame(tip, bounds)
         left, top = self.origin
         u, v = tip[0] - left, tip[1] - top
+        if self.vision.blocked(final):
+            raise RuntimeError("点击前画面异常，取消点击")
         if u < 12 or v < 4:
             raise RuntimeError("目标过于靠近边界")
         if panel is not None:
             if locate_tab(final) != panel:
                 raise RuntimeError("点击前地图已变化")
             if map_target is not None:
-                if not within_map_target(read_hover(final, (u, v)), map_target) or self.vision.blocked(final):
+                if not within_map_target(read_hover(final, (u, v)), map_target):
                     raise RuntimeError("点击前悬停坐标变化或地图被遮挡")
                 # 地图标签高亮时只复核悬停坐标。
                 label = (slice(max(0, v-14), v+8), slice(max(0, u-40), u+40))
@@ -416,7 +404,7 @@ class Mouse:
                         raise RuntimeError("高亮后悬停坐标变化")
         if getattr(option_box, "name", None) == "传送点":
             hits = self.vision.detect(final)
-            if self.vision.blocked(final) or any(h["name"].endswith("窗口") for h in hits):
+            if any(h["name"].endswith("窗口") for h in hits):
                 raise TargetChanged("传送点被遮挡")
             portals = [h["xyxy"] for h in hits if h["name"] == "传送点"]
             if portals:
@@ -429,19 +417,17 @@ class Mouse:
                       and portal_glow_matches(self.reference, final, u, v)):
                 raise TargetChanged("未确认原位置的传送光圈")
         elif getattr(option_box, "name", None) == "商人躯干":
-            # 即便局部像素没变也必须验证实测尖端仍在唯一商人的躯干内。
-            if self.vision.blocked(final):
-                raise RuntimeError("点击前画面异常，取消商人点击")
+            # 光标已在原躯干范围内，悬停后检测框可能伸缩或被光标挡住。
             hits = self.vision.detect(final)
             merchants = [h for h in hits if h["name"] == "商人"]
             if len(merchants) > 1 or any(h["name"].endswith("窗口") for h in hits):
                 raise MerchantMoved("点击前商人不唯一或被遮挡")
             if merchants:
                 l, t, r, b = merchants[0]["xyxy"]
-                if not (l+(r-l)//3 <= u < r-(r-l)//3 and t+(b-t)//3 <= v < b-(b-t)//3):
-                    raise MerchantMoved("点击前光标偏离商人躯干")
-            elif not self._merchant_highlighted(final, u, v):
-                raise MerchantMoved("商人框消失且未确认原地名字高亮")
+                if not (l <= u < r and t <= v < b):
+                    raise MerchantMoved("光标已离开商人")
+            elif not scene_still(self.reference, final):
+                raise MerchantMoved("商人消失且场景已变化")
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         if self.trace is not None:
