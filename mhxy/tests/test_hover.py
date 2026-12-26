@@ -119,3 +119,39 @@ def test_click_requires_stable_hover(samples, success, moves):
                 mouse.mouse_click(u+100, v+50, map_target=(384, 224))
             mouse._send.assert_not_called()
     assert mouse.move_verified.call_count == moves
+
+
+@pytest.mark.parametrize("offsets,success", [
+    ([None, 0, 0, 0], True),
+    ([0, 1, 1, 1], True),
+    ([0, None, 0, None, 0], False),
+    ([None]*5, False),
+    ([0, 1, 0, 1, 0], False),
+    ([4], False),
+    ([0, 0, 1], False),
+])
+def test_hover_recovers_only_after_two_stable_samples(offsets, success):
+    panel = changan_panel()
+    point = (299, 114)
+    x, y = panel.project(*point)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = frame
+    mouse.vision.blocked.return_value = False
+    mouse.move_verified = Mock(return_value=((x, y), frame))
+    mouse._cursor_frame = Mock(side_effect=[
+        (None if dx is None else (x+dx, y), frame) for dx in offsets])
+    mouse._click_button = Mock()
+    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
+        "mhxy.core.mouse.read_hover", return_value=point
+    ):
+        if success:
+            assert mouse.mouse_click(x, y, map_target=point) == (x+offsets[-1], y)
+            mouse._click_button.assert_called_once_with("left")
+        else:
+            with pytest.raises(RuntimeError, match="光标"):
+                mouse.mouse_click(x, y, map_target=point)
+            mouse._click_button.assert_not_called()
+    mouse.move_verified.assert_called_once()
+    assert mouse._cursor_frame.call_count == len(offsets)

@@ -174,8 +174,10 @@ class Mouse:
 
     def _verified_frame(self, expected):
         tip, frame = self._cursor_frame()
-        if tip is None or tip != expected:
-            raise RuntimeError("无法唯一确认光标位置或光标已移动")
+        if tip is None:
+            raise RuntimeError("点击前未识别到唯一光标")
+        if tip != expected:
+            raise RuntimeError(f"点击前光标已移动：{expected} → {tip}")
         return tip, frame
 
     def _start_cursor(self):
@@ -288,16 +290,27 @@ class Mouse:
             tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1)
             if locate_tab(frame) != panel:
                 raise RuntimeError("移动后地图已变化")
-            local = tip[0]-left, tip[1]-top
+            # 轨迹尾帧可能晚到。只观察，不补发移动；光标和游戏坐标都必须连续稳定。
+            anchor = tip
             previous = None
             for _ in range(5):
-                frame = self._hover_frame(tip, panel)
+                tip, frame = self._cursor_frame()
+                if locate_tab(frame) != panel or self.vision.blocked(frame):
+                    raise RuntimeError("地图已变化或被遮挡")
+                if tip is None:
+                    previous = None
+                    continue
+                if max(abs(tip[0]-anchor[0]), abs(tip[1]-anchor[1])) > 3:
+                    raise RuntimeError(f"地图悬停时光标偏移过大：{anchor} → {tip}")
+                local = tip[0]-left, tip[1]-top
                 actual = read_hover(frame, local)
-                if actual is not None and actual == previous:
+                if actual is not None and previous == (tip, actual):
                     break
-                previous = actual
+                previous = (tip, actual)
             else:
-                raise RuntimeError("未连续确认地图悬停坐标，取消点击")
+                if tip is None:
+                    raise RuntimeError("地图悬停未稳定识别到唯一光标，取消点击")
+                raise RuntimeError(f"地图悬停未稳定，最后光标 {local}，读数 {actual}，目标 {target}")
             dx, dy = target[0]-actual[0], target[1]-actual[1]
             if max(abs(dx), abs(dy)) <= 1:
                 return tip, frame, actual
