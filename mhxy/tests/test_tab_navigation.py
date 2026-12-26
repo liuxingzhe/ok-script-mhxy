@@ -57,7 +57,8 @@ def test_wrong_tab_never_clicks():
     interaction.click.assert_not_called()
 
 
-def test_ticket_walk_exit_and_merchant():
+def test_ticket_walk_exit_and_merchant(monkeypatch):
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0., .5]))
     nav = Navigator()
     nav.carrying_ticket = True
     assert "guojing.diyu_exit.to_diyu" in nav.routes
@@ -238,3 +239,15 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
     nav.executor.interaction.press_f9.assert_called_once()
     nav._click_once.assert_called_once_with(near, "地府入口")
     assert nav._npc.call_count == 6
+
+
+def test_scene_motion_on_diyu_screenshots():
+    from mhxy.core.checks import scene_still
+
+    def frame(stamp):
+        return shot(f"地府跑北俱/win1_20261212_{stamp}.png")
+
+    first = frame("183653_825")
+    assert not scene_still(frame("183650_760"), first)
+    assert scene_still(first, frame("183656_890"))
+    assert not scene_still(np.zeros_like(first), np.zeros_like(first))

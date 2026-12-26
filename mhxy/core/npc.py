@@ -1,5 +1,6 @@
 """复用任务的识别与输入接口。仅在打开 NPC 对话前允许让位。"""
 from random import choice, randint
+from time import monotonic
 
 import cv2
 from ok.feature.Box import Box
@@ -7,7 +8,7 @@ from ok.feature.Box import Box
 from mhxy.core.world_map import WORLD
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
-from mhxy.core.checks import stable
+from mhxy.core.checks import scene_still, stable
 from mhxy.core.mouse import MerchantMoved
 
 
@@ -179,6 +180,7 @@ class NpcInteraction:
 
         def detect():
             nonlocal previous, misses
+            now = monotonic() if merchant else None
             if portal_destination:
                 if arrived():
                     return True
@@ -206,12 +208,17 @@ class NpcInteraction:
                     self.executor.interaction.press_f9()
                 return None
             x, y = box.center()
-            last = previous
-            previous = (x, y, position)
-            if not last or (merchant and position != last[2]):
-                return None
-            if max(abs(last[0]-x), abs(last[1]-y)) <= (2 if merchant else 4):
-                return box
+            if previous:
+                px, py, pos, since, frame = previous
+                drift = max(abs(px-x), abs(py-y))
+                if not merchant and drift <= 4:
+                    return box
+                if merchant and drift <= 2 and position == pos:
+                    if now - since < .45:
+                        return None
+                    if position or scene_still(frame, self.frame):
+                        return box
+            previous = (x, y, position, now, self.frame if merchant and not position else None)
             return None
 
         return self._wait(detect, f"未稳定识别 {point['name']}", timeout=90 if portal_destination else 16)

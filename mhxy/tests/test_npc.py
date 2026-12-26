@@ -117,7 +117,8 @@ def test_all_click_boxes_use_same_area(npc, width, height):
     npc.executor.reset_scene.assert_called_once()
 
 
-def test_merchant_retry_waits_for_walk_to_stop(npc):
+def test_merchant_retry_waits_for_walk_to_stop(npc, monkeypatch):
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0., .5, 1., 1.5]))
     del npc._target
     npc._npc = Mock(return_value=Box(280, 130, 38, 77))
     npc.npc_vision.read_position.side_effect = [("长安城", x, 114) for x in (299, 300, 301, 301)]
@@ -143,3 +144,24 @@ def test_merchant_moves_before_press(npc):
     assert npc.interact("changan.merchant", lambda: None, "未打开对话") == "我要交易"
     assert npc._target.call_count == 2
     npc.click.assert_not_called()
+
+
+def test_merchant_without_coordinates_requires_stable_background(npc, monkeypatch):
+    del npc._target
+    npc._npc = Mock(return_value=Box(260, 130, 38, 77))
+    npc.npc_vision.read_position.return_value = None
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0., .02, .5, 1.]))
+    background = np.random.default_rng(7).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    moved = np.roll(background, 10, axis=1)
+
+    def wait(check, **kwargs):
+        npc.frame = background
+        assert check() is None
+        assert check() is None  # 相邻重复帧
+        npc.frame = moved
+        assert check() is None  # 检测框没变，背景还在移动
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target("diyu.merchant") is npc._npc.return_value
+    npc._npc.assert_called_with("地府商人", "商人")
