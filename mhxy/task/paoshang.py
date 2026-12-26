@@ -17,12 +17,13 @@ from mhxy.core.world_map import WORLD
 from mhxy.core.navigator import Navigator
 from mhxy.core.checks import stable, text_at
 from mhxy.core.shop_digits import amount, stock_count
+from mhxy.core.diagnostics import save_timeout
 
 
-def compare_prices(first, second):
-    return {name: {"长安货商": first[name], "长安商人": second[name],
+def compare_prices(first, second, left="长安货商", right="长安商人"):
+    return {name: {left: first[name], right: second[name],
                    "低价方": "同价" if first[name] == second[name] else
-                   ("长安货商" if first[name] < second[name] else "长安商人")}
+                   (left if first[name] < second[name] else right)}
             for name in first if name in second}
 
 
@@ -270,21 +271,34 @@ class Task(Navigator, BaseTask):
         self.walker = Walker(self.executor.method, self.executor.interaction)
         self.f9_used = False
         self.next_frame()
+        if self.npc_vision.is_battle_scene(self.frame) is True:
+            self._escape_battle()
+            self.next_frame()
         self._dismiss_open_window()
         self.ticket_id = None
-        if not self._has_ticket():
-            self.goto("vault.manager")
-            self._receive_ticket()
-            self._close_receipt()
+        if self.npc_vision.read_scene(self.frame) in ("大唐国境", "地府"):
+            if not self._has_ticket():
+                raise RuntimeError("未确认白虎任务，停止续走")
+        else:
+            if not self._has_ticket():
+                self.goto("vault.manager")
+                self._receive_ticket()
+                self._close_receipt()
+            self._market("changan", "地府")
+        return self._market("diyu", "北俱芦洲")
+
+    def _market(self, key, destination):
+        scene = WORLD.scene(key)["name"]
+        a, b = (key + "." + role for role in WORLD.scene(key)["market_order"])
+        first_name, second_name = WORLD.points[a]["name"], WORLD.points[b]["name"]
         start = time()
         logs = ROOT / "mhxy/logs"
         history = logs / "prices"
         book = price_book(history, start, SECOND_REFRESH)
 
-        a, b = "changan.goods_merchant", "changan.merchant"
         pid = b if a in book and b not in book else a
         if pid == b:
-            self.log_info("本轮长安货商已采集，直接从长安商人继续")
+            self.log_info(f"本轮{first_name}已采集，直接从{second_name}继续")
         for attempt in range(2):
             observed = {}
             for shop in (pid, b if pid == a else a):
@@ -306,7 +320,7 @@ class Task(Navigator, BaseTask):
                     break
                 previous = previous or {}
                 append_record(history, now, 大刷=period(now), 二刷设置=SECOND_REFRESH,
-                              阶段=phase(now, 0, SECOND_REFRESH), 地图="长安城", 商人ID=shop,
+                              阶段=phase(now, 0, SECOND_REFRESH), 地图=scene, 商人ID=shop,
                               商人=WORLD.points[shop]["name"], 库存=stock,
                               买价={} if previous.get("买价", {}) == buy else buy,
                               卖价={k: v for k, v in sell.items() if k not in previous.get("卖价", {})})
@@ -318,31 +332,30 @@ class Task(Navigator, BaseTask):
                 break
         first, left, sale1, left_time = observed[a]
         second, right, sale2, right_time = observed[b]
-        quotes = {"长安货商": first, "长安商人": second}
-        inventory = {"长安货商": left, "长安商人": right}
-        resale = {"长安货商": sale1, "长安商人": sale2}
+        quotes = {first_name: first, second_name: second}
+        inventory = {first_name: left, second_name: right}
+        resale = {first_name: sale1, second_name: sale2}
         sales = {}
         for item, (_, quantity) in cargo.items():
             offer = best_sale(resale, item, quantity)
             if offer and item in sale1 and item in sale2:
                 sales[item] = {"商人": offer.merchant, "单价": offer.price,
                                "数量": quantity, "金额": offer.total}
-        plan = plan_buy("长安城", "地府", quotes, cash, timestamp=now, resale=resale,
+        plan = plan_buy(scene, destination, quotes, cash, timestamp=now, resale=resale,
                         carried=sum(n for _, n in cargo.values()),
                         second_refresh=SECOND_REFRESH, inventory=inventory)
-        prices = compare_prices(first, second)
+        prices = compare_prices(first, second, first_name, second_name)
         if not prices:
             raise RuntimeError("两家没有可比商品")
         recorded = local_time(now)
-        append_record(logs / "trades", now, 票号=self.ticket_id, 操作="核对", 地图="长安城",
+        append_record(logs / "trades", now, 票号=self.ticket_id, 操作="核对", 地图=scene,
                       银票=cash, 持货={item: n for item, (_, n) in cargo.items()})
-        self.log_info(f"长安比价 {prices}，行囊高价方 {sales}，采购试算 {plan}")
-        path = history / "changan-prices.json"
+        self.log_info(f"{scene}比价 {prices}，行囊高价方 {sales}，采购试算 {plan}")
+        path = history / f"{key}-prices.json"
         path.write_text(json.dumps({**quotes, "比价": prices, "库存": inventory, "银票": cash,
-                                    "报价时间": recorded, "长安货商库存时间": left_time, "长安商人库存时间": right_time,
+                                    "报价时间": recorded, first_name+"库存时间": left_time, second_name+"库存时间": right_time,
                                     "卖价": resale, "行囊高价方": sales, "采购试算": plan},
                                    ensure_ascii=False, indent=2), encoding="utf8")
-        self.goto("guojing")
         return prices
 
     def _dismiss_open_window(self):
@@ -351,13 +364,14 @@ class Task(Navigator, BaseTask):
             self.walker.close_map(panel)
         else:
             boxes = self.ocr()
+            self._check_merchant_notice(boxes)
             if shop_origin(boxes):
                 self._close_shop()
-            elif (text_at(boxes, "^长安(货商|商人)$", (80, 200, 215, 231))
+            elif (text_at(boxes, r"^(长安|地府)(货商|商人)$", (80, 200, 215, 231))
                   and text_at(boxes, "^我要交易$", (60, 265, 214, 300))):
                 leave = text_at(boxes, "^[路跳]过啦[！!。]?$", (60, 290, 214, 330))
                 self._click_once(leave or Box(581, 236, 14, 14, name="关闭对话"), "关闭商人对话")
-                self._wait(lambda: not self._unique("我要交易") and self._scene("changan"),
+                self._wait(lambda: not self._unique("我要交易") and self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES,
                            "商人对话未关闭")
             else:
                 return
@@ -369,13 +383,23 @@ class Task(Navigator, BaseTask):
         if receipt:
             self._click_once(receipt, "关闭领票提示")
 
+    def _check_merchant_notice(self, boxes):
+        notice = text_at(boxes, r"没有业务往来|不再是商人|商人(?:资格|身份).{0,6}取消|不是本帮商人",
+                         (60, 230, 570, 300))
+        if notice:
+            reason = f"商人拒绝交易「{notice.name}」，可能因长时间未交易失去商人资格，已停止跑商"
+            save_timeout(self.frame, reason, self.npc_vision)
+            raise RuntimeError(reason)
+
     def _stock(self):
-        origin = shop_origin(self.ocr())
+        boxes = self.ocr()
+        self._check_merchant_notice(boxes)
+        origin = shop_origin(boxes)
         if origin is None:
             return None
         dx, dy = origin
         items = {}
-        for name in REFERENCE_PRICES["长安城"]:
+        for name in REFERENCE_PRICES.get(self.npc_vision.read_scene(self.frame), {}):
             point = self.npc_vision.goods_icon(self.frame[dy+69:dy+124, dx+57:dx+263], name)
             if point:
                 items[name] = point[0] // 51
@@ -391,6 +415,7 @@ class Task(Navigator, BaseTask):
 
         def trade():
             boxes = self.ocr()
+            self._check_merchant_notice(boxes)
             if text_at(boxes, f"^{name}$", (80, 200, 215, 231)):
                 return text_at(boxes, "^我要交易$", (60, 265, 214, 300))
 
@@ -474,7 +499,7 @@ class Task(Navigator, BaseTask):
                 raise RuntimeError("货商窗口右键未执行")
         else:
             self._click_once(Box(dx+576, dy+45, 14, 14, name="关闭货商"), "关闭货商")
-        self._wait(lambda: self._scene("长安城") and shop_origin(self.ocr()) is None, "货商窗口未关闭")
+        self._wait(lambda: self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES and shop_origin(self.ocr()) is None, "货商窗口未关闭")
 
 
 class VaultNavigation(Task):

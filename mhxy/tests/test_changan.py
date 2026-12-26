@@ -87,7 +87,7 @@ def test_discard_stale_quotes(tmp_path):
     task._shop.side_effect = [({"佛珠": 6500}, cash, {"佛珠": 180}, {}, {}) for cash in (42000, 41000)]
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", side_effect=[590, 591, 609]):
         with pytest.raises(RuntimeError, match="丢弃两家报价"):
-            Task.run_paoshang(task)
+            Task._market(task, "changan", "地府")
     task.goto.assert_not_called()
     assert not (tmp_path / "mhxy/logs/prices/changan-prices.json").exists()
     path, = (tmp_path / "mhxy/logs/prices").glob("*.jsonl")
@@ -95,11 +95,11 @@ def test_discard_stale_quotes(tmp_path):
 
 
 def test_refresh_restarts_at_current_merchant(tmp_path):
-    task = Mock()
+    task = Mock(ticket_id=None)
     task._shop.side_effect = [({"佛珠": p}, 42000, {"佛珠": 180}, {}, {}) for p in (6100, 6200, 6400, 6500)]
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch(
             "mhxy.task.paoshang.time", side_effect=[590, 591, 610, 620, 650]):
-        prices = Task.run_paoshang(task)
+        prices = Task._market(task, "changan", "地府")
     a, b = "changan.goods_merchant", "changan.merchant"
     assert [c.args[0] for c in task._shop.call_args_list] == [a, b, b, a]
     assert prices["佛珠"] == {"长安货商": 6500, "长安商人": 6400, "低价方": "长安商人"}
@@ -121,15 +121,15 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
     task._shop.side_effect = visit
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", side_effect=[590, 591]):
         with pytest.raises(TimeoutError):
-            Task.run_paoshang(task)
+            Task._market(task, "changan", "地府")
     assert not price_book(history, 610, None)
     assert not (history / "changan-prices.json").exists()
     task.goto.assert_not_called()
 
-    restarted = Mock()
+    restarted = Mock(ticket_id=None)
     restarted._shop.return_value = ({"佛珠": 6700}, 40000, {"佛珠": 90}, {"纸钱": (11, 18)}, {"纸钱": 1700})
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=595):
-        prices = Task.run_paoshang(restarted)
+        prices = Task._market(restarted, "changan", "地府")
     restarted._shop.assert_called_once_with("changan.merchant", None)
     assert prices["佛珠"]["低价方"] == "长安货商"
     report = json.loads((history / "changan-prices.json").read_text(encoding="utf8"))
@@ -144,8 +144,12 @@ def test_route_order_and_no_repeat_ticket(tmp_path):
         for has_ticket in (False, True):
             task = Mock()
             task._has_ticket.return_value = has_ticket
-            task._shop.side_effect = [({"佛珠": p}, 42000, {"佛珠": 180}, {}, {}) for p in (6756, 6625)]
-            Task.run_paoshang(task)
+            task._market.side_effect = lambda *args: Task._market(task, *args)
+            task._shop.side_effect = [
+                ({item: p}, 42000, {item: 180}, {}, {})
+                for item in ("佛珠", "纸钱") for p in ((3000,) if has_ticket else (3000, 2900))]
+            result = Task.run_paoshang(task)
+            assert result["纸钱"]["低价方"] == "地府货商"
             if has_ticket:
                 task._receive_ticket.assert_not_called()
             else:
@@ -154,8 +158,11 @@ def test_route_order_and_no_repeat_ticket(tmp_path):
             expected = ["changan.goods_merchant"]
             if not has_ticket:
                 expected.append("changan.merchant")
+            expected.append("diyu.merchant")
+            if not has_ticket:
+                expected.append("diyu.goods_merchant")
             assert [c.args[0] for c in task._shop.call_args_list] == expected
-            assert [c.args[0] for c in task.goto.call_args_list] == (["guojing"] if has_ticket else ["vault.manager", "guojing"])
+            assert [c.args[0] for c in task.goto.call_args_list] == ([] if has_ticket else ["vault.manager"])
 
 
 @pytest.mark.parametrize("prompt,allowed", [("我可以送你去酆都", True), ("我可以送你去长安城", False)])
@@ -216,7 +223,7 @@ def test_goto_refuses_partial_route():
     task = Task.__new__(Task)
     task._transfer = Mock()
     with pytest.raises(RuntimeError, match="无可用路线"):
-        task.goto("地府", start="无名城")
+        task.goto("北俱芦洲", start="无名城")
     task._transfer.assert_not_called()
 
 
@@ -247,12 +254,12 @@ def test_talk_orders_navigation_dialog_and_confirmation():
 def test_price_history(tmp_path, refresh, later, visits):
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.SECOND_REFRESH", refresh):
         for instant in (100, later):
-            task = Mock()
+            task = Mock(ticket_id=None)
             task._shop.side_effect = [
                 ({"佛珠": 6200}, 42000, {"佛珠": 90}, {"纸钱": (11, 2)}, {"纸钱": p})
                 for p in (1500, 1600)]
             with patch("mhxy.task.paoshang.time", return_value=instant):
-                Task.run_paoshang(task)
+                Task._market(task, "changan", "地府")
         assert task._shop.call_count == visits
         entry = task._shop.call_args_list[0].args[1]
         if later == 610:
@@ -315,3 +322,33 @@ def test_shop_missing_stock_still_collects_prices():
         prices, cash, counts, _, _ = Task._shop(task, "changan.merchant")
     assert cash == 42000 and counts == {"佛珠": 180}
     assert prices == {"佛珠": 6100, "棉布": 3100}
+
+
+@pytest.mark.parametrize("battle", [True, False])
+def test_walk_interrupted_by_battle_only_retries_after_escape(battle):
+    task = Mock()
+    task.npc_vision.is_battle_scene.return_value = battle
+    task._scene.side_effect = [False, True]
+    edge = {"from": "guojing.diyu_exit", "action": "walk_exit"}
+    with patch("mhxy.core.navigator.Navigator._transfer", side_effect=[RuntimeError("中断"), None]) as walk:
+        if battle:
+            Task._transfer(task, edge, "地府")
+            task._escape_battle.assert_called_once()
+            assert walk.call_count == 2
+        else:
+            with pytest.raises(RuntimeError, match="中断"):
+                Task._transfer(task, edge, "地府")
+            task._escape_battle.assert_not_called()
+            walk.assert_called_once()
+
+
+@pytest.mark.parametrize("message", ["你我可没有业务往来哦！", "你已不再是商人", "商人资格已被取消"])
+def test_merchant_denied_stops_before_retry(message):
+    task = Mock()
+    with patch("mhxy.task.paoshang.save_timeout") as save:
+        Task._check_merchant_notice(task, [Box(80, 130, 150, 16, name=message)])
+        save.assert_not_called()
+        with pytest.raises(RuntimeError, match="商人资格"):
+            Task._check_merchant_notice(task, [Box(80, 255, 150, 16, name=message)])
+        save.assert_called_once()
+    task._click_once.assert_not_called()

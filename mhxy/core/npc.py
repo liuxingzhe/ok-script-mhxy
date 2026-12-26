@@ -7,6 +7,7 @@ from ok.feature.Box import Box
 from mhxy.core.world_map import WORLD
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import save_timeout
+from mhxy.core.checks import stable
 
 
 class InteractionTimeout(RuntimeError):
@@ -147,14 +148,20 @@ class NpcInteraction:
                 return None
         return Box(x1, y1, x2 - x1, y2 - y1, name=hit["name"], confidence=hit["confidence"])
 
-    def _target(self, pid):
+    def _target(self, pid, *, portal_destination=None):
         scene = pid.split(".")[0]
         point = WORLD.points[pid]
         previous = None
         misses = 0
+        arrived = stable(lambda: self._scene(portal_destination))
 
         def detect():
             nonlocal previous, misses
+            if portal_destination:
+                if arrived():
+                    return True
+                if self.npc_vision.is_battle_scene(self.frame):
+                    raise RuntimeError("步行过图遇到战斗")
             if not self._scene(scene):
                 previous = None
                 return None
@@ -162,10 +169,16 @@ class NpcInteraction:
                 box = self._npc(point["name"], point["yolo_class"])
             else:
                 box = self._npc(point["yolo_class"])
+            if box is not None and portal_destination:
+                # 无人物坐标时，仅接受进入画面中央附近、连续稳定的传送点。
+                h, w = self.frame.shape[:2]
+                x, y = box.center()
+                if abs(x-w//2) > w//5 or abs(y-h//2) > h//4:
+                    box = None
             if box is None:
                 previous = None
                 misses += 1
-                if misses == 3 and not self.f9_used and point["type"] == "npc":
+                if misses == 3 and not self.f9_used and (point["type"] == "npc" or portal_destination):
                     self.f9_used = True
                     self.executor.interaction.press_f9()
                 return None
@@ -176,4 +189,4 @@ class NpcInteraction:
                 return box
             return None
 
-        return self._wait(detect, f"未稳定识别 {point['name']}", timeout=16)
+        return self._wait(detect, f"未稳定识别 {point['name']}", timeout=90 if portal_destination else 16)

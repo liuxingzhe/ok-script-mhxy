@@ -63,6 +63,15 @@ class Navigator(NpcInteraction):
                 self._wait(stable(lambda: self._scene(destination)),
                            f"复核未确认进入{destination}", timeout=3)
         if point:
+            if not route and WORLD.navigation(target) == "tab" and "trade" in point["uses"]:
+                self.next_frame()
+                nearby = self._npc(point["name"], point["yolo_class"]) if self._scene(goal) else None
+                if nearby:
+                    x, y = nearby.center()
+                    h, w = self.frame.shape[:2]
+                    if abs(x-w//2) <= w//5 and abs(y-h//2) <= h//4:
+                        self._target(target)
+                        return
             self._approach(target)
 
     def talk(self, target, option, *, confirm, find=None):
@@ -78,13 +87,20 @@ class Navigator(NpcInteraction):
         source = pid.split(".")[0]
 
         def arrived():
-            if edge["action"] == "walk_exit" and self.npc_vision and self.npc_vision.is_battle_scene(self.frame) is True:
+            if self._scene(destination):
+                return True
+            if edge.get("click_portal") and self.npc_vision.is_battle_scene(self.frame):
                 raise RuntimeError("步行过图遇到战斗")
-            return self._scene(destination)
+            return False
 
         if edge["action"] == "walk_exit":
             if WORLD.scene(source)["supports_tab_map"]:
                 self.walker.start_walk(source, *WORLD.position(pid))
+                if edge.get("click_portal"):
+                    portal = self._target(pid, portal_destination=destination)
+                    if portal is True:
+                        return
+                    self._click_once(portal, WORLD.points[pid]["name"])
             else:
                 self._click_once(self._target(pid), WORLD.points[pid]["name"])
             self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)

@@ -290,3 +290,24 @@ def test_random_click_reaches_both_sides_of_safe_area(size, edge):
         assert abs(u-x) == abs(v-y) == 4
     mouse._move.assert_not_called()
     mouse._click_button.assert_called_once_with("left")
+
+
+@pytest.mark.parametrize("changed", [True, False])
+def test_battle_escape_rechecks_button_before_click(changed):
+    vision = Mock()
+    vision.captcha.return_value = False
+    vision.escape_button.side_effect = [(539, 372), None if changed else (539, 372)]
+    mouse = Mouse(Mock(), vision, Event())
+    mouse.origin = (100, 50)
+    mouse._cursor_frame = Mock(return_value=(None, Mock()))
+    mouse._move = Mock()
+    mouse._settled = Mock(return_value=((653, 422), Mock()))
+    mouse._verified_frame = Mock(return_value=((653, 422), Mock()))
+    mouse._click_button = Mock()
+    if changed:
+        with pytest.raises(RuntimeError, match="菜单变化"):
+            mouse.escape_battle()
+        mouse._click_button.assert_not_called()
+    else:
+        mouse.escape_battle()
+        mouse._click_button.assert_called_once_with("left")

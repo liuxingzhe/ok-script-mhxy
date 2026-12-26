@@ -60,11 +60,12 @@ def test_wrong_tab_never_clicks():
 def test_ticket_walk_exit_and_merchant():
     nav = Navigator()
     nav.carrying_ticket = True
-    nav.routes = nav.routes | {"guojing.diyu_exit.to_diyu"}
+    assert "guojing.diyu_exit.to_diyu" in nav.routes
     nav.npc_vision = Vision()
     nav._scene = lambda scene: nav.npc_vision.read_scene(nav.frame) == WORLD.scene(scene)["name"]
-    nav._npc = Mock()
-    nav._npc.return_value.center.return_value = (271, 263)
+    merchant = Mock()
+    merchant.center.return_value = (271, 263)
+    nav._npc = Mock(side_effect=lambda name, *args: None if name == "传送点" else merchant)
     nav.walker = Mock()
     frames = iter(["183647_687", "183644_621", "183647_687", "183650_760", "183659_957", "183659_957"])
 
@@ -80,7 +81,7 @@ def test_ticket_walk_exit_and_merchant():
     assert [c.args for c in nav.walker.start_walk.call_args_list] == [
         ("guojing", 48, 326), ("diyu", 88, 8)]
     nav._npc.assert_called_with("地府商人", "商人")
-    assert nav._npc.call_count == 2
+    assert sum(c.args[0] == "地府商人" for c in nav._npc.call_args_list) == 2
 
 
 def test_title_pair_and_projection():
@@ -208,3 +209,32 @@ def test_start_map_recovers_after_blank_frame():
     nav._transfer = Mock()
     nav.goto("guojing")
     nav._transfer.assert_called_once()
+
+
+def test_walk_exit_clicks_only_stable_nearby_portal():
+    from ok.feature.Box import Box
+
+    nav = Navigator()
+    nav.frame = np.zeros((480, 640, 3), np.uint8)
+    nav.walker = Mock()
+    nav.executor = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.is_battle_scene.return_value = False
+    nav._click_once = Mock()
+    nav._scene = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
+    far = Box(10, 100, 43, 64)
+    moving = Box(375, 135, 43, 64)
+    near = Box(334, 133, 43, 64)
+    nav._npc = Mock(side_effect=[far, far, None, moving, near, near])
+
+    def wait(check, **kwargs):
+        for _ in range(8):
+            if result := check():
+                return result
+        pytest.fail("未确认传送点或地府")
+
+    nav.wait_until = wait
+    nav.goto("diyu", start="guojing")
+    nav.executor.interaction.press_f9.assert_called_once()
+    nav._click_once.assert_called_once_with(near, "地府入口")
+    assert nav._npc.call_count == 6
