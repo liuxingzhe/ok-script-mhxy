@@ -1,0 +1,61 @@
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 195, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 292, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 315, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 446, in _shop
+    resale[item] = self._quote(item, slot, selling=True)
+                   ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 461, in _quote
+    self._click_once(Box(x, y, 41, 41, name=item), item)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\npc.py", line 187, in _click_once
+    interaction.click(*box.center(), option_box=box)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\ch9329.py", line 35, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 67, in run
+    result = func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 62, in run
+    return func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 406, in mouse_click
+    tip, _ = self.move_verified(x, y, tolerance=4, option_box=option_box, randomize=True)
+             ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 50, in run
+    return func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 62, in run
+    return func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 343, in move_verified
+    raise RuntimeError("光标移动后窗口已变化")
+RuntimeError: 光标移动后窗口已变化

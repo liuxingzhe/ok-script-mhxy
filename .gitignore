@@ -20,8 +20,6 @@ __pycache__/
 .Python
 ./config/
 showcase_genshin/config/
-logs/
-**/logs/
 .venv/
 .venv-qt-tools/
 build/
