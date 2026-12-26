@@ -1113,3 +1113,112 @@ Traceback (most recent call last):
   File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 343, in move_verified
     raise RuntimeError("光标移动后窗口已变化")
 RuntimeError: 光标移动后窗口已变化
+2026-12-26 15:43:25,761 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 15:43:55,141 INFO YOLO 预热完成，耗时 29.14 秒
+2026-12-26 15:43:55,365 INFO 首次识别完成，启动任务
+2026-12-26 15:46:45,866 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 68, in run
+    return func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 333, in move_verified
+    tip, frame = self._settled(tip)
+                 ~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 197, in _settled
+    raise CursorLost("无法确认光标新位置")
+mhxy.core.mouse.CursorLost: 无法确认光标新位置
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 199, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 296, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 319, in _market
+    buy, balance, stock, current, sell = self._shop(shop, previous)
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 455, in _shop
+    prices = self._quotes(stock)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 487, in _quotes
+    self._close_shop(stock)
+    ~~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 501, in _close_shop
+    capture.bot.hardware.move_verified(left+x, top+y, tolerance=4, randomize=True)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 67, in run
+    result = func(mouse, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\core\mouse.py", line 70, in run
+    raise TargetChanged(f"归位重试后仍未定位：{error}") from error
+mhxy.core.mouse.TargetChanged: 归位重试后仍未定位：无法确认光标新位置
+2026-12-26 15:55:15,016 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-26 15:55:25,172 INFO YOLO 预热完成，耗时 9.79 秒
+2026-12-26 15:55:25,345 INFO 首次识别完成，启动任务
+2026-12-26 15:58:47,333 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 160, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 38, in run_task
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 199, in run
+    return self.run_paoshang()
+           ~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 296, in run_paoshang
+    return self._market("diyu", "北俱芦洲")
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 336, in _market
+    raise RuntimeError("银票或行囊变化，丢弃两家报价")
+RuntimeError: 银票或行囊变化，丢弃两家报价
