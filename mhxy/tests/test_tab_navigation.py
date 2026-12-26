@@ -59,6 +59,13 @@ def test_tab_projection_against_hover(name, scene, coord):
         panel.project(*WORLD.position(point["id"]))
 
 
+def test_diyu_exit_keeps_calibrated_point_without_label_ocr():
+    frame = shot("跑商/win1_20261212_182727_279.png")
+    vision = Mock()
+    assert label_target(frame, locate_tab(frame), 48, 326, vision) == (48, 326)
+    vision.reader.assert_not_called()
+
+
 def test_covered_map_path_is_not_a_confirmed_panel():
     assert locate_tab(shot("win1_20261221_203755_264.png")) is None
 
@@ -75,10 +82,32 @@ def test_wrong_tab_never_clicks():
     interaction.click.assert_not_called()
 
 
+@pytest.mark.parametrize("retry", [True, False])
+def test_only_relocate_before_submission(retry):
+    from mhxy.core.mouse import TargetChanged
+
+    capture = Mock(origin=(0, 0), exit_event=Event())
+    capture.bot.vision.read_scene.return_value = "大唐国境"
+    capture.bot.vision.detect.return_value = []
+    panel = shot("跑商/win1_20261212_182727_279.png")
+    empty = np.zeros_like(panel)
+    capture.get_frame.side_effect = [empty, panel, panel, panel, empty]
+    interaction = Mock()
+    interaction.click.side_effect = [TargetChanged("丢失光标") if retry else RuntimeError("结果未知"), None]
+    walker = Walker(capture, interaction)
+    if retry:
+        walker.start_walk("guojing", 48, 326)
+        assert interaction.click.call_count == 2
+    else:
+        with pytest.raises(RuntimeError, match="结果未知"):
+            walker.start_walk("guojing", 48, 326)
+        interaction.click.assert_called_once()
+    interaction.press_tab.assert_called_once()
+
+
 @pytest.mark.parametrize("scene,pos,label", [
     ("长安城", (299, 114), "长安商人"),
     ("长安城", (280, 43), "驿站老板"),
-    ("大唐国境", (48, 326), "地府"),
     ("地府", (146, 4), "大唐国境"),
 ])
 def test_local_label_search(scene, pos, label):
@@ -131,8 +160,8 @@ def test_ticket_walk_exit_and_merchant(monkeypatch):
     nav.goto("diyu.merchant", start="大唐国境")
     assert [c.args for c in nav.walker.start_walk.call_args_list] == [
         ("guojing", 48, 326), ("diyu", 88, 8)]
-    nav._npc.assert_called_with("地府商人", "商人")
-    assert sum(c.args[0] == "地府商人" for c in nav._npc.call_args_list) == 2
+    nav._npc.assert_called_with("商人")
+    assert sum(c.args[0] == "商人" for c in nav._npc.call_args_list) == 2
 
 
 def test_title_pair_and_projection():

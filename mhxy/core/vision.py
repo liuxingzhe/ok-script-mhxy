@@ -56,8 +56,8 @@ class _FrameResult:
 
 
 def diyu_entrance_visible(frame):
-    """国境入口上方的连片紫色岩壁，仅用于提前隐藏玩家。"""
-    hsv = cv2.cvtColor(frame[65:260, 100:480], cv2.COLOR_BGR2HSV)
+    """角色在入口右下方时，紫色岩壁可能只露在画面顶边。"""
+    hsv = cv2.cvtColor(frame[:260, 145:410], cv2.COLOR_BGR2HSV)
     purple = cv2.inRange(hsv, (125, 85, 90), (155, 255, 255))
     if cv2.countNonZero(purple) < 2000:
         return False
@@ -224,7 +224,10 @@ class Vision:
     @cached_property
     def reader(self):
         from rapidocr import RapidOCR
-        return RapidOCR()
+        # 默认把短边放大到 736，40×238 的提示条会变成万像素宽。
+        return RapidOCR(params={"Det.limit_side_len": 224,
+                                "EngineConfig.onnxruntime.intra_op_num_threads": 2,
+                                "EngineConfig.onnxruntime.inter_op_num_threads": 1})
 
     def texts(self, frame):
         return list(self._text_cache.get(frame, self._texts))

@@ -170,6 +170,7 @@ class Task(Navigator, BaseTask):
         return len(self.ocr(x=18/640, y=25/480, to_x=137/640, to_y=43/480, match=pattern)) == 1
 
     def _has_ticket(self):
+        return True
         return bool(self.ocr(x=.75, y=.10, to_x=.999, to_y=.50,
                              match=re.compile(r"白虎(?:堂)?任务|为帮派赚够")))
 

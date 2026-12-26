@@ -10,6 +10,32 @@ from mhxy.core.mouse import Mouse
 from mhxy.core.tab_map import changan_panel
 
 
+@pytest.mark.parametrize("stuck", [True, False])
+def test_small_move_reports_stationary_tip_for_bounded_correction(stuck):
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse.camera.capture_hdmi.return_value = (frame, 1)
+    mouse.vision.extract_windows.return_value = [dict(left=0, top=0, frame=frame)]
+    prior = (148, 97)
+    mouse._start_cursor = Mock(return_value=(prior, frame))
+    mouse._glide = Mock()
+    mouse._move = Mock()
+    mouse._click_button = Mock()
+    from itertools import count
+    samples = [prior]*3 + [prior if stuck else (146, 94)]*12
+    with patch("mhxy.core.mouse.cursor_tip", side_effect=samples), patch(
+            "mhxy.core.mouse.monotonic", side_effect=count(0, .05)):
+        if stuck:
+            with pytest.raises(RuntimeError, match="修正三次"):
+                mouse.move_verified(146, 94, tolerance=1)
+        else:
+            assert mouse.move_verified(146, 94, tolerance=1)[0] == (146, 94)
+            mouse._move.assert_called_once()
+    mouse._click_button.assert_not_called()
+    mouse.close()
+
+
 @pytest.mark.parametrize("text", ["384,224", "283,64", "151,5", "86,30"])
 def test_hover_digits_and_missing_separator(text):
     frame = np.zeros((480, 640, 3), np.uint8)
@@ -80,6 +106,7 @@ def test_map_background_change_does_not_cancel_stable_coordinates(changed_after_
     ):
         assert mouse.mouse_click(u, v, map_target=point) == (u, v)
         assert mouse._send.call_count == 2
+        mouse.vision.blocked.assert_called_once_with(final)
 
 
 def test_click_ignores_animated_background():
@@ -102,7 +129,8 @@ def test_click_ignores_animated_background():
     ([(384, 224), (381, 222)]*3, False, 1),
     ([(384, 224)]*2 + [(380, 222)], False, 1),
     ([(300, 200)]*2, False, 1),
-    ([(382, 224)]*8, False, 4),
+    ([(381, 227)]*3, True, 1),
+    ([(380, 224)]*6, False, 3),  # 下一次修正超过 8 像素
 ])
 @patch("mhxy.core.mouse.save_timeout")
 def test_click_requires_stable_hover(save, samples, success, moves):
@@ -122,7 +150,7 @@ def test_click_requires_stable_hover(save, samples, success, moves):
     ), patch("mhxy.core.mouse.read_hover", side_effect=samples):
         if success:
             tip = mouse.mouse_click(u+100, v+50, map_target=(384, 224))
-            assert tip == (u+104, v+48)
+            assert tip == ((u+104, v+48) if moves == 2 else (u+100, v+50))
             assert mouse._send.call_count == 2
         else:
             with pytest.raises(RuntimeError):
@@ -132,7 +160,7 @@ def test_click_requires_stable_hover(save, samples, success, moves):
 
 @pytest.mark.parametrize("offsets,success", [
     ([None, 1, 1], True), ([0, None, 0, 0], True),
-    ([None]*5, False), ([1, 0, 1, 0, 1], False), ([4], False),
+    ([None]*5, False), ([1, 0], True), ([4], False),
 ])
 def test_map_hover_reacquires_without_moving(offsets, success):
     panel = changan_panel()
@@ -160,12 +188,12 @@ def test_map_hover_reacquires_without_moving(offsets, success):
 
 @pytest.mark.parametrize("offsets,success", [
     ([None, 0, 0, 0], True),
-    ([0, 1, 1, 1], True),
+    ([0, 1, 1], True),
     ([0, None, 0, None, 0], False),
     ([None]*5, False),
-    ([0, 1, 0, 1, 0], False),
+    ([0, 1, 0], True),
     ([4], False),
-    ([0, 0, 1], False),
+    ([0, 0, 1], True),
 ])
 @patch("mhxy.core.mouse.save_timeout")
 def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):

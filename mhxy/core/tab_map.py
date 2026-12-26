@@ -112,6 +112,9 @@ def label_target(frame, panel, x, y, vision):
     if len(points) != 1:
         return x, y
     point = points[0]
+    # 国境的“地府”文字在蓝圈下方，按已标定的入口坐标走。
+    if point["id"] == "guojing.diyu_exit":
+        return x, y
     labels = {point["name"], point["name"].removesuffix("入口"), *point.get("map_labels", ())}
     u, v = panel.project(x, y)
     l, t, r, b = panel.bounds
@@ -127,8 +130,8 @@ def label_target(frame, panel, x, y, vision):
                if score >= .8 and text.strip() in labels]
     if len(matches) != 1:
         return x, y
-    # 给悬浮读数预留一格误差，不能为了点字走出目标附近。
-    radius = 6 if "trade" in point["uses"] or point["type"] == "portal" else 2
+    # 商人到达容差 7 格，给悬浮读数预留 3 格。
+    radius = 4 if "trade" in point["uses"] else 2
     contour = matches[0].astype(np.float32)
     center_y = contour[:, 1].mean()
     candidates = []
@@ -217,8 +220,15 @@ class Walker:
         panel = self.wait(locate_tab, 6, f"无法确认{scene} TAB 地图")
         if panel.scene != scene or locate_tab(frame := self.frame()) != panel:
             raise RuntimeError("地图发生变化")
-        x, y = label_target(frame, panel, x, y, self.vision)
-        self.interaction.click(*panel.project(x, y), map_target=(x, y))
+        from mhxy.core.mouse import TargetChanged
+        target = label_target(frame, panel, x, y, self.vision)
+        try:
+            self.interaction.click(*panel.project(*target), map_target=target)
+        except TargetChanged:
+            # 只重试确定未发送的点击。再次核对地图，用原始坐标重新定位。
+            if locate_tab(self.frame()) != panel:
+                raise
+            self.interaction.click(*panel.project(x, y), map_target=(x, y))
         if locate_tab(self.frame()) == panel:
             self.close_map(panel)
 

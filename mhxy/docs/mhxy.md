@@ -24,6 +24,8 @@
 
 ## NPC 与传送交互现场
 
+双机键鼠操作也使用 `SAVE_INTERACTIONS`。每次激活窗口、按 TAB 或 F9、独立移动、点击和战斗逃跑都会按配置写入 `mhxy/logs/interactions/时间_输入_动作/`。点击过程中的轨迹与按下、释放合并为一次操作。后台只保存能定位到唯一游戏窗口的帧。输入记录里的 `before.png`、`after.png` 是操作前和结束后的采集画面，`info.json` 中的坐标为屏幕坐标。按键执行完成不保证游戏已经响应，业务结果看对应的交互记录。
+
 双机打开 NPC 对话、选择选项、步行过图和点击传送点时自动采集。在 `mhxy/config/mhxy_config.py` 修改 `SAVE_INTERACTIONS` 后重启。默认 `all` 保存成功和失败尝试，`error` 只保存失败尝试，`off` 关闭交互截图。交互样本保存到 `mhxy/logs/interactions/`，每次按时间单独建目录，后缀为 `_交互_目标ID_结果`。普通超时和异常仍在 `mhxy/logs/screenshots/`。交互截图开关不影响超时和任务异常诊断。
 
 - `before.png` 是交互开始帧。`target.png` 是定位目标后的决策帧，检测框对应此帧（没有单独的目标帧时对应 before）。

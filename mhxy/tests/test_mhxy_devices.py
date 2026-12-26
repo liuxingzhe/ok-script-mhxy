@@ -194,21 +194,41 @@ def test_stationary_cursor_rechecks_new_frame_before_click(last_tip, left):
     camera, vision = Mock(), Mock()
     first = np.zeros((480, 640, 3), np.uint8)
     final = first.copy()
-    camera.capture_hdmi.side_effect = [(first, 1, 0), (final, 2, 1)]
+    camera.capture_hdmi.side_effect = [(first, 1, 0)] + [(final, i, i) for i in range(2, 6)]
     vision.extract_windows.side_effect = [
-        [dict(left=0, top=0, frame=first)], [dict(left=left, top=0, frame=final)]]
+        [dict(left=0, top=0, frame=first)]] + [[dict(left=left, top=0, frame=final)]]*4
     vision.blocked.return_value = False
     mouse = Mouse(camera, vision, Event())
     mouse.origin, mouse.reference = (0, 0), first
     mouse._send = Mock()
     try:
-        with patch("mhxy.core.mouse.cursor_tip", side_effect=[(100, 100), last_tip]), pytest.raises(RuntimeError):
+        with patch("mhxy.core.mouse.cursor_tip", side_effect=[(100, 100)] + [last_tip]*4), patch(
+                "mhxy.core.mouse.save_timeout"), pytest.raises(RuntimeError):
             mouse.mouse_click(100, 100)
-        assert vision.extract_windows.call_count == 2
+        assert vision.extract_windows.call_count == (2 if left else 5)
         assert vision.extract_windows.call_args.args[0] is final
         mouse._send.assert_not_called()
     finally:
         mouse.close()
+
+
+@pytest.mark.parametrize("name", ["传送点", "商品", "确定"])
+def test_reacquired_tip_inside_box_needs_no_move(name):
+    from ok.feature.Box import Box
+
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin, mouse.reference = (0, 0), frame
+    mouse.vision.blocked.return_value = False
+    mouse.vision.detect.return_value = [dict(name="传送点", xyxy=(100, 100, 140, 140))]
+    mouse._cursor_frame = Mock(side_effect=[((112, 113), frame), (None, frame), ((114, 115), frame)])
+    mouse._move = Mock()
+    mouse._click_button = Mock()
+    box = Box(100, 100, 40, 40, name=name)
+    assert mouse.mouse_click(120, 120, option_box=box) == (114, 115)
+    mouse._move.assert_not_called()
+    mouse._click_button.assert_called_once_with("left")
+    mouse.close()
 
 
 def test_dialog_accepts_off_center_tip_without_correction():
@@ -280,7 +300,7 @@ def test_random_click_reaches_both_sides_of_safe_area(size, edge):
     box = Box(100, 100, *size) if size else None
     x, y = box.center() if box else (100, 100)
     mouse._settled = Mock(side_effect=lambda _: (mouse._glide.call_args.args[1:], frame))
-    mouse._verified_frame = Mock(side_effect=lambda tip: (tip, frame))
+    mouse._verified_frame = Mock(side_effect=lambda tip, bounds: (tip, frame))
     with patch("mhxy.core.mouse.randint", side_effect=lambda lo, hi: (lo, hi)[edge]):
         u, v = mouse.mouse_click(x, y, option_box=box)
     assert (u < x and v < y) if edge == 0 else (u > x and v > y)

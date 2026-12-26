@@ -27,6 +27,19 @@ def npc():
     return task
 
 
+@pytest.mark.parametrize("name,score,accepted", [
+    ("地府商人", .99, True), ("地府货商", .99, False),
+    ("灵霄阁商地府商人", .99, False), ("地府商人", .65, False),
+])
+def test_merchant_reads_only_name_below_body(npc, name, score, accepted):
+    npc.npc_vision.detect.return_value = [dict(name="商人", confidence=.875, xyxy=(225, 189, 275, 283))]
+    reader = npc.npc_vision.reader
+    reader.return_value.txts, reader.return_value.scores = (name,), (score,)
+    assert (npc._npc("地府商人", "商人") is not None) == accepted
+    assert reader.call_args.args[0].shape == (99, 276, 3)
+    assert reader.call_args.kwargs == dict(use_det=False, use_cls=False)
+
+
 def test_direct_interaction_without_offset(npc):
     npc._npc = Mock(return_value=Box(200, 100, 40, 80))
     npc._walk_to("changan.merchant")
@@ -92,8 +105,8 @@ def test_ground_miss_reacquires_shifted_merchant(npc):
     npc.wait_until.side_effect = [None, "我要交易"]
     assert npc.interact("changan.goods_merchant", lambda: None, "未确认") == "我要交易"
     first, retry = [c.args[0] for c in npc.click_box.call_args_list]
-    assert (first.x, first.y, first.width, first.height) == (old.center()[0]-2, old.center()[1]-2, 5, 5)
-    assert (retry.x, retry.y) == (new.center()[0]-2, new.center()[1]-6)
+    assert first.center() == old.center() and retry.center() == new.center()
+    assert (first.width, first.height) == (old.width//3, old.height//3)
     npc.click.assert_not_called()
 
 
@@ -164,7 +177,7 @@ def test_merchant_without_coordinates_requires_stable_background(npc, monkeypatc
 
     npc.wait_until.side_effect = wait
     assert npc._target("diyu.merchant") is npc._npc.return_value
-    npc._npc.assert_called_with("地府商人", "商人")
+    npc._npc.assert_called_with("商人")
 
 
 @pytest.mark.parametrize("repeat", [True, False])

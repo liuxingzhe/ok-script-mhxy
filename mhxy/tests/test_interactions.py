@@ -39,6 +39,44 @@ def setup_trace(tmp_path, monkeypatch):
     mouse.close()
 
 
+def test_input_screens_without_task_trace(setup_trace, monkeypatch):
+    capture, mouse, root = setup_trace
+    monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", "all")
+    full = np.zeros((600, 800, 3), np.uint8)
+    mouse.camera.latest_frame.return_value = (full, 1, 0)
+    mouse.camera.wait_frame.return_value = (full+1, 2, 0)
+    mouse._send = Mock()
+    mouse.press_tab()
+    mouse.press_f9()
+    mouse._start_cursor = Mock(return_value=((140, 170), capture.decision_frame))
+    mouse._verified_frame = Mock(return_value=((140, 170), capture.decision_frame))
+    mouse.move_verified(140, 170)
+    mouse.mouse_click(140, 170, button="right")
+    mouse.close()
+    folders = {d.name.split("_输入_")[1]: d for d in root.iterdir()}
+    assert len(list(root.iterdir())) == 4
+    assert set(folders) == {"TAB", "F9", "移动", "点击"}
+    for folder in folders.values():
+        for stage in ("before", "after"):
+            img = cv2.imdecode(np.fromfile(folder / f"{stage}.png", np.uint8), 1)
+            assert img.shape == (480, 640, 3)
+    assert json.loads((folders["点击"] / "info.json").read_text("utf8"))["按键"] == "right"
+    mouse.vision.read_location.assert_not_called()
+
+
+def test_failed_key_saves_and_reraises(setup_trace):
+    capture, mouse, root = setup_trace
+    mouse.camera.latest_frame.return_value = (np.zeros((600, 800, 3), np.uint8), 1, 0)
+    mouse.camera.wait_frame.return_value = None
+    mouse._key = Mock(side_effect=RuntimeError("未发送"))
+    with pytest.raises(RuntimeError, match="未发送"):
+        mouse.press_tab()
+    mouse.close()
+    folder, = root.iterdir()
+    assert (folder / "before.png").exists()
+    assert json.loads((folder / "info.json").read_text("utf8"))["结果"] == "失败"
+
+
 def test_real_click_path_records_only_window_and_first_after(setup_trace):
     capture, mouse, root = setup_trace
     box = Box(100, 100, 40, 80, confidence=.97)

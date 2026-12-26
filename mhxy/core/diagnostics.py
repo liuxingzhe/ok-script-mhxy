@@ -4,6 +4,7 @@ import logging
 import traceback
 from contextlib import contextmanager
 from datetime import datetime
+from functools import wraps
 from time import monotonic
 
 import cv2
@@ -19,6 +20,73 @@ def _screenshot_folder(label, directory="screenshots"):
     folder = ROOT / "mhxy/logs" / directory / f"{stamp}_{label}"
     folder.mkdir(parents=True)
     return folder
+
+
+def _save_input(vision, stamp, action, info, before, after):
+    """只写已核实的游戏窗口，输入记录不做 OCR 或 YOLO 推理。"""
+    try:
+        folder = ROOT / "mhxy/logs/interactions" / f"{stamp}_输入_{action}"
+        folder.mkdir(parents=True)
+        for stage, sample in (("before", before), ("after", after)):
+            if sample is None:
+                continue
+            windows = vision.extract_windows(sample[0], rescan=True)
+            if len(windows) != 1:
+                continue
+            win = windows[0]
+            (folder / f"{stage}.png").write_bytes(cv2.imencode(".png", win["frame"])[1].tobytes())
+            info[stage] = {"帧号": sample[1], "窗口原点": [win["left"], win["top"]]}
+        (folder / "info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2, default=str), encoding="utf8")
+    except Exception:
+        logging.exception("键鼠操作留图失败")
+
+
+def record_input(action):
+    """一个动作一组图，点击内的移动、按下和释放合并记录。"""
+    def decorate(func):
+        @wraps(func)
+        def run(mouse, *args, **kwargs):
+            if SAVE_INTERACTIONS == "off" or mouse._recording:
+                return func(mouse, *args, **kwargs)
+            try:
+                before = mouse.camera.latest_frame()
+            except Exception:
+                logging.exception("输入前取帧失败")
+                before = None
+            if not isinstance(before, tuple):
+                return func(mouse, *args, **kwargs)
+            stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            info = {"动作": action, "结果": "执行完成"}
+            if action in ("点击", "移动"):
+                info.update(屏幕目标=args[:2], 地图坐标=kwargs.get("map_target"),
+                            目标=getattr(kwargs.get("option_box"), "name", None))
+            if action == "点击":
+                info["按键"] = kwargs.get("button", args[2] if len(args) > 2 else "left")
+            mouse._recording = True
+            try:
+                result = func(mouse, *args, **kwargs)
+                if action == "点击":
+                    info["实际落点"] = result
+                elif action == "移动":
+                    info["实际落点"] = result[0]
+                return result
+            except Exception as exc:
+                info.update(结果="失败", 原因=str(exc))
+                raise
+            finally:
+                mouse._recording = False
+                if SAVE_INTERACTIONS == "all" or "原因" in info:
+                    try:
+                        after = mouse.camera.wait_frame(timeout=.12)
+                    except Exception:
+                        logging.exception("输入后取帧失败")
+                        after = None
+                    try:
+                        mouse._screens.submit(_save_input, mouse.vision, stamp, action, info, before, after)
+                    except Exception:
+                        logging.exception("输入留图任务提交失败")
+        return run
+    return decorate
 
 
 def save_timeout(frame, reason, vision):

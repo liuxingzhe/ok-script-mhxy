@@ -42,7 +42,7 @@ class Navigator(NpcInteraction):
         else:
             if mode == "tab":
                 self.walker.start_walk(scene, *WORLD.position(pid))
-            self._target(pid)
+            return self._target(pid)
 
     def goto(self, target, *, start=None):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
@@ -72,16 +72,15 @@ class Navigator(NpcInteraction):
                     x, y = nearby.center()
                     h, w = self.frame.shape[:2]
                     if abs(x-w//2) <= w//5 and abs(y-h//2) <= h//4:
-                        self._target(target)
-                        return
-            self._approach(target)
+                        return self._target(target)
+            return self._approach(target)
 
     def talk(self, target, option, *, confirm, find=None):
         """到达 NPC，核对选项，提交一次并等待业务确认。"""
         name = WORLD.points[target]["name"]
-        self.goto(target)
+        located = self.goto(target)
         check = find or (lambda: self._dialog(option))
-        box = self.interact(target, check, f"未确认{name}对话：{option}")
+        box = self.interact(target, check, f"未确认{name}对话：{option}", located=located)
         return self.select(box, option, confirm, f"{name}选择{option}后未确认结果")
 
     def _transfer(self, edge, destination):

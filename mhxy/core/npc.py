@@ -6,7 +6,7 @@ import cv2
 from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
-from mhxy.core.vision import diyu_entrance_visible
+from mhxy.core.vision import diyu_entrance_visible, portal_glow_matches
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
@@ -121,7 +121,7 @@ class NpcInteraction:
             self._click_once(box, label)
             return self._wait(confirm, reason, timeout=timeout)
 
-    def interact(self, pid, option, reason):
+    def interact(self, pid, option, reason, *, located=None):
         """只重试打开对话。选项、交易和传送由调用方单次提交。"""
         if self.npc_vision is None:
             name = WORLD.points[pid]["name"]
@@ -141,25 +141,28 @@ class NpcInteraction:
             box = None
             try:
                 with trace_task(self, pid, point["name"], attempt) as trace:
-                    box = self._target(pid)
+                    box = located if not attempt and located is not None else self._target(pid)
                     if trace:
                         trace.target(box, self.executor.method)
                     if merchant and isinstance(box, Box):
-                        # 保留完整检测框供诊断，实际只点躯干中心 5×5，重试上移 4 像素。
+                        # 保留完整检测框供诊断，点击区域与按下前的躯干复核一致。
                         x, y = box.center()
                         if box.width < 10 or box.height < 20:
                             raise RuntimeError("商人检测框过小，取消点击")
-                        box = Box(x-2, y-2-4*attempt, 5, 5, name="商人躯干")
+                        w, h = box.width//3, box.height//3
+                        box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
                     self._click_once(box, point["name"])
                     return self._wait(option, reason)
-            except (InteractionTimeout, MerchantMoved):
+            except (InteractionTimeout, TargetChanged) as error:
                 if box is None:
                     raise
                 self.next_frame()
                 confirmed = option()
                 if confirmed:
                     return confirmed
-                if attempt or not self._prepare_retry(pid, box):
+                if attempt:
+                    raise
+                if isinstance(error, (InteractionTimeout, MerchantMoved)) and not self._prepare_retry(pid, box):
                     raise
 
     def _wait(self, condition, reason, timeout=8):
@@ -197,7 +200,16 @@ class NpcInteraction:
         height, width = frame.shape[:2]
         if not (0 <= x1 < x2 <= width and 0 <= y1 < y2 <= height):
             return None
-        if yolo_class:
+        if yolo_class == "商人" and isinstance(text, str):
+            # 只读同帧脚下的单行名字，避免把左右玩家的称号合并进来。
+            cx = (x1+x2)//2
+            name = frame[max(0, y2-5):y2+28, max(0, cx-49):cx+43]
+            if name.shape[0] < 16 or name.shape[1] < 64:
+                return None
+            result = vision.reader(cv2.resize(name, None, fx=3, fy=3), use_det=False, use_cls=False)
+            if not result.txts or len(result.txts) != 1 or result.scores[0] < .85 or result.txts[0].strip() != text:
+                return None
+        elif yolo_class:
             label = self._unique(text)
             if label is None:
                 return None
@@ -230,15 +242,15 @@ class NpcInteraction:
             if portal_destination and not entrance and self.npc_vision.is_battle_scene(self.frame):
                 raise RuntimeError("步行过图遇到战斗")
             position = self.npc_vision.read_position(self.frame) if "trade" in point["uses"] else None
-            if "trade" in point["uses"] and not position:
-                box = self._npc(point["name"], point["yolo_class"])
-            else:
-                box = self._npc(point["yolo_class"])
+            # 到点后直接用唯一的 YOLO 框，交易前由对话标题区分商人和货商。
+            box = self._npc(point["yolo_class"])
             if box is not None and portal_destination:
-                # 无人物坐标时，仅接受进入画面中央附近、连续稳定的传送点。
+                # 偏离中心时须同时确认岩壁和检测框内的蓝色光圈。
                 h, w = self.frame.shape[:2]
                 x, y = box.center()
-                if abs(x-w//2) > w//5 or abs(y-h//2) > h//4:
+                if (abs(x-w//2) > w//5 or abs(y-h//2) > h//4) and not (
+                    entrance and portal_glow_matches(self.frame, self.frame, x, y)
+                ):
                     box = None
             if box is None:
                 previous = None
