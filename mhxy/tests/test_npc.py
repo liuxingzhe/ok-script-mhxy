@@ -305,3 +305,17 @@ def test_merchant_retry_never_walks_into_dialog(npc):
         npc.interact("diyu.merchant", lambda: None, "失败")
     npc.click.assert_not_called()
     npc.click_box.assert_called_once()
+
+
+@pytest.mark.parametrize("options, seconds", [
+    ({}, 4), ({"retry": True}, 2), ({"walking": True}, 90),
+])
+def test_merchant_wait_budget(npc, options, seconds):
+    del npc._target
+    npc._target("diyu.merchant", **options)
+    assert npc.wait_until.call_args.kwargs["time_out"] == seconds
+
+
+def test_merchant_dialog_wait_is_short(npc):
+    npc.interact("diyu.goods_merchant", Mock(), "未确认", located=Box(224, 187, 49, 96))
+    assert npc.wait_until.call_args.kwargs["time_out"] == 2.5

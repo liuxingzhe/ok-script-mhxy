@@ -185,7 +185,7 @@ class NpcInteraction:
                         w, h = (8, 10) if attempt else (box.width//3, box.height//3)
                         box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
                     self._click_once(box, point["name"])
-                    return self._wait(option, reason)
+                    return self._wait(option, reason, timeout=2.5 if merchant else 8)
             except (InteractionTimeout, TargetChanged) as error:
                 if last_box is None or (box is None and not merchant):
                     raise
@@ -345,5 +345,8 @@ class NpcInteraction:
 
         if probe:
             return self.wait_until(detect, time_out=5, settle_time=0)
-        timeout = 3 if retry else (90 if portal_destination or walking else 16)
+        if merchant and not walking:
+            timeout = 2 if retry else 4
+        else:
+            timeout = 3 if retry else (90 if portal_destination or walking else 16)
         return self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)
