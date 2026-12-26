@@ -15,12 +15,19 @@ from mhxy.core.hover import read_hover
 from mhxy.core.diagnostics import record_input, save_timeout
 
 
-def cursor_tip(frame):
+def cursor_tip(frame, origin=None):
+    x = y = 0
+    if origin is not None:
+        # 保留边缘光标的完整模板，返回值仍是 HDMI 全屏坐标。
+        h, w = template("cursor.png").shape[:2]
+        left, top = origin
+        x, y = max(0, left-w), max(0, top-h)
+        frame = frame[y:top+WINDOW[1]+h, x:left+WINDOW[0]+w]
     hits = locations(frame, "cursor.png", .97)
     if len(hits) != 1:
         return None
     left, top, _, _ = cv2.boundingRect(template("cursor.png")[:, :, 3])
-    return hits[0][0] + left, hits[0][1] + top
+    return x + hits[0][0] + left, y + hits[0][1] + top
 
 
 def within_map_target(actual, target):
@@ -187,7 +194,7 @@ class Mouse:
             if sample is None:
                 break
             frame = sample[0]
-            tip = cursor_tip(frame)
+            tip = cursor_tip(frame, self.origin)
             # 微调可能被游戏取整。消化尾帧后允许原位读数，由外层累加修正，不能直接点击。
             if tip is not None and tip == last and (tip != previous or monotonic() - start >= .2):
                 self._record_hover(tip, frame, sample[1])
@@ -204,10 +211,10 @@ class Mouse:
             raise RuntimeError("没有定位帧或已停止")
         full = sample[0]
         if not rescan:
-            tip = cursor_tip(full)
+            tip = cursor_tip(full, self.origin)
             self._record_hover(tip, full, sample[1])
             return tip, self._game_frame(full)
-        pending = self._checks.submit(cursor_tip, full)
+        pending = self._checks.submit(cursor_tip, full, self.origin)
         windows = self.vision.extract_windows(full, rescan=True)
         tip = pending.result()
         if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
@@ -398,8 +405,7 @@ class Mouse:
     def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
-        if self.vision.blocked(self.reference):
-            raise RuntimeError("画面异常，取消点击")
+        # CH9329Interaction 已在新帧检查战斗和验证码，不再对旧决策帧重复 OCR。
         panel = locate_tab(self.reference)
         if option_box is not None and panel is not None:
             raise RuntimeError("地图打开时不能点击对话选项")

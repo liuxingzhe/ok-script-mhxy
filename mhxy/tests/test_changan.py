@@ -66,6 +66,7 @@ def test_quotes_follow_shelf_order():
     task = Mock()
     stock = {"佛珠": 2, "扇子": 3, "棉布": 0}
     task._quote.side_effect = [3000, 6000, 4000]
+    task.ocr.return_value = [Box(185, 50, 4, 4, name="货商"), Box(166, 316, 4, 4, name="单价")]
     assert Task._quotes(task, stock) == {"棉布": 3000, "佛珠": 6000, "扇子": 4000}
     task._close_shop.assert_not_called()
 
@@ -466,3 +467,12 @@ def test_best_discount_first_if_affordable(cash, expected):
         assert Task._purchase(task, "地府", offers, cash, {}, 100) == 0
     task._buy_max.assert_called_once()
     assert task._buy_max.call_args.args[1] == expected
+
+
+def test_shelf_fast_path_reads_twice_without_full_ocr():
+    task = Mock()
+    task._wait.side_effect = lambda check, *args, **kwargs: check() or check()
+    with patch("mhxy.task.paoshang.selected_price", return_value=2764) as read:
+        assert Task._quote(task, "纸钱", 2, origin=(0, 0)) == 2764
+    task.ocr.assert_not_called()
+    assert read.call_count == 2
