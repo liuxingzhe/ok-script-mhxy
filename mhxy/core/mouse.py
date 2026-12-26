@@ -9,10 +9,9 @@ import cv2
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
-from mhxy.core.vision import diyu_entrance_visible, locations, portal_glow_matches, template
+from mhxy.core.vision import locations, template
 from mhxy.core.tab_map import locate_tab
 from mhxy.core.hover import read_hover
-from mhxy.core.checks import scene_still
 from mhxy.core.diagnostics import record_input, save_timeout
 
 
@@ -190,41 +189,45 @@ class Mouse:
             tip = cursor_tip(frame)
             # 微调可能被游戏取整。消化尾帧后允许原位读数，由外层累加修正，不能直接点击。
             if tip is not None and tip == last and (tip != previous or monotonic() - start >= .2):
+                self._record_hover(tip, frame, sample[1])
                 return tip, frame
             last = tip
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         raise CursorLost("无法确认光标新位置")
 
-    def _cursor_frame(self):
+    def _cursor_frame(self, *, rescan=True):
         """并行检查同一张全屏新帧，保留唯一窗口和唯一光标约束。"""
         sample = self.camera.capture_hdmi()
         if sample is None or self.exit_event.is_set():
             raise RuntimeError("没有定位帧或已停止")
         full = sample[0]
+        if not rescan:
+            tip = cursor_tip(full)
+            self._record_hover(tip, full, sample[1])
+            return tip, self._game_frame(full)
         pending = self._checks.submit(cursor_tip, full)
         windows = self.vision.extract_windows(full, rescan=True)
         tip = pending.result()
         if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
             raise RuntimeError("未确认唯一游戏窗口或窗口已移动")
-        if self.trace is not None and self.trace.data.get("预计落点") is not None:
-            self.trace.record("hover", windows[0]["frame"], sample[1], self.origin)
-            self.trace.data["实际落点"] = None if tip is None else (tip[0]-self.origin[0], tip[1]-self.origin[1])
-            self.trace.data["修正次数"] = max(0, len(self.errors)-1)
+        self._record_hover(tip, full, sample[1])
         return tip, windows[0]["frame"]
 
-    def _verified_frame(self, expected, bounds=None):
+    def _game_frame(self, full):
+        left, top = self.origin
+        return full[top:top+WINDOW[1], left:left+WINDOW[0]]
+
+    def _record_hover(self, tip, full, number):
+        if self.trace is not None and tip is not None:
+            self.trace.record("hover", self._game_frame(full), number, self.origin)
+            self.trace.data["实际落点"] = (tip[0]-self.origin[0], tip[1]-self.origin[1])
+
+    def _verified_frame(self, expected):
         for _ in range(4):
             tip, frame = self._cursor_frame()
-            if tip is None:
-                continue
-            if bounds is None:
-                if tip == expected:
-                    return tip, frame
-            else:
-                l, t, r, b = bounds
-                if l <= tip[0] <= r and t <= tip[1] <= b:
-                    return tip, frame
+            if tip == expected:
+                return tip, frame
         reason = f"点击前光标未确认：预计 {expected}，实测 {tip}"
         if tip is None:
             raise CursorLost(reason)
@@ -307,6 +310,7 @@ class Mouse:
                 return lo+pad-pos
             return hi-pad-pos if pos > hi else 0
 
+        self.errors = []
         tip, window = self._start_cursor()
         if option_box is not None or randomize:
             if inside(tip):
@@ -314,7 +318,6 @@ class Mouse:
             else:
                 x, y = randint(x1, x2), randint(y1, y2)
         self.last_target = (self.origin, (x-left, y-top), monotonic())
-        self.errors = []
         if self.trace is not None:
             self.trace.data.update(预计落点=self.last_target[1], 修正误差=self.errors)
         command_x, command_y = x, y
@@ -336,12 +339,11 @@ class Mouse:
             command_y += adjust(tip[1], y1, y2)
         else:
             raise TargetChanged("光标修正三次仍超差")
+        if self.trace is not None:
+            self.trace.data["修正次数"] = len(self.errors)-1
         if frame is None:
             return tip, window
-        windows = self.vision.extract_windows(frame, rescan=True)
-        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
-            raise RuntimeError("光标移动后窗口已变化")
-        return tip, windows[0]["frame"]
+        return tip, self._game_frame(frame)
 
     def _aim_map(self, panel, target):
         left, top = self.origin
@@ -355,8 +357,8 @@ class Mouse:
             anchor = tip
             previous = None
             for _ in range(5):
-                tip, frame = self._cursor_frame()
-                # 悬停采样只读地图和数字，按键前再对最终帧完整检查。
+                tip, frame = self._cursor_frame(rescan=False)
+                # 悬停坐标稳定后直接使用本次落点。
                 if locate_tab(frame) != panel or self.exit_event.is_set():
                     raise RuntimeError("地图已变化或被遮挡")
                 if tip is None:
@@ -393,6 +395,8 @@ class Mouse:
     def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
+        if self.vision.blocked(self.reference):
+            raise RuntimeError("画面异常，取消点击")
         panel = locate_tab(self.reference)
         if option_box is not None and panel is not None:
             raise RuntimeError("地图打开时不能点击对话选项")
@@ -404,61 +408,6 @@ class Mouse:
             if panel is not None and not panel.can_close(x-self.origin[0], y-self.origin[1], button):
                 raise RuntimeError("地图点击缺少悬停校验目标")
             tip, _ = self.move_verified(x, y, tolerance=4, option_box=option_box, randomize=True)
-        if self.exit_event.is_set():
-            raise RuntimeError("已停止")
-        if map_target is not None:
-            bounds = self._click_bounds(*tip, 3, None)
-        elif panel is not None:
-            bounds = None  # 关闭地图仍须落在预先核对的边框位置
-        else:
-            bounds = self._click_bounds(x, y, 4, option_box)
-        tip, final = self._verified_frame(tip, bounds)
-        left, top = self.origin
-        u, v = tip[0] - left, tip[1] - top
-        if self.vision.blocked(final):
-            raise RuntimeError("点击前画面异常，取消点击")
-        if u < 12 or v < 4:
-            raise RuntimeError("目标过于靠近边界")
-        if panel is not None:
-            if locate_tab(final) != panel:
-                raise RuntimeError("点击前地图已变化")
-            if map_target is not None:
-                if not within_map_target(read_hover(final, (u, v)), map_target):
-                    raise RuntimeError("点击前悬停坐标变化或地图被遮挡")
-                # 地图标签高亮时只复核悬停坐标。
-                label = (slice(max(0, v-14), v+8), slice(max(0, u-40), u+40))
-                if name_highlight(self.reference[label], final[label], on_map=True):
-                    tip, final = self._verified_frame(tip, bounds)
-                    if locate_tab(final) != panel or self.vision.blocked(final):
-                        raise RuntimeError("地图已变化或被遮挡")
-                    if not within_map_target(read_hover(final, (tip[0]-left, tip[1]-top)), map_target):
-                        raise RuntimeError("高亮后悬停坐标变化")
-        if getattr(option_box, "name", None) == "传送点":
-            hits = self.vision.detect(final)
-            if any(h["name"].endswith("窗口") for h in hits):
-                raise TargetChanged("传送点被遮挡")
-            portals = [h["xyxy"] for h in hits if h["name"] == "传送点"]
-            if portals:
-                if len(portals) != 1:
-                    raise TargetChanged("传送点不唯一")
-                l, t, r, b = portals[0]
-                if not (l <= u < r and t <= v < b):
-                    raise TargetChanged("光标偏离传送点")
-            elif not (self.vision.read_scene(final) == "大唐国境" and diyu_entrance_visible(final)
-                      and portal_glow_matches(self.reference, final, u, v)):
-                raise TargetChanged("未确认原位置的传送光圈")
-        elif getattr(option_box, "name", None) == "商人躯干":
-            # 光标已在原躯干范围内，悬停后检测框可能伸缩或被光标挡住。
-            hits = self.vision.detect(final)
-            merchants = [h for h in hits if h["name"] == "商人"]
-            if len(merchants) > 1 or any(h["name"].endswith("窗口") for h in hits):
-                raise MerchantMoved("点击前商人不唯一或被遮挡")
-            if merchants:
-                l, t, r, b = merchants[0]["xyxy"]
-                if not (l <= u < r and t <= v < b):
-                    raise MerchantMoved("光标已离开商人")
-            elif not scene_still(self.reference, final):
-                raise MerchantMoved("商人消失且场景已变化")
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         if self.trace is not None:

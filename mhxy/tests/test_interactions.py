@@ -90,7 +90,7 @@ def test_real_click_path_records_only_window_and_first_after(setup_trace):
     info = json.loads((folder / "info.json").read_text("utf8"))
     assert info["实际落点"] == info["预计落点"] == [120, 140]
     assert info["置信度"] == .97 and info["点击状态"] == "已发送"
-    for stage, number in dict(before=1, hover=3, after=4, result=5).items():
+    for stage, number in dict(before=1, hover=2, after=3, result=4).items():
         frame = cv2.imdecode(np.fromfile(folder / (stage+".png"), np.uint8), 1)
         assert frame.shape == (480, 640, 3) and np.all(frame == number)
         assert info["帧"][stage]["帧号"] == number

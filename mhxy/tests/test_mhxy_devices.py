@@ -189,31 +189,22 @@ def test_glide_curve_bounds_and_stop():
     mouse._move.assert_called_once()
 
 
-@pytest.mark.parametrize("last_tip,left", [((105, 100), 0), (None, 0), ((100, 100), 5)])
-def test_stationary_cursor_rechecks_new_frame_before_click(last_tip, left):
-    camera, vision = Mock(), Mock()
-    first = np.zeros((480, 640, 3), np.uint8)
-    final = first.copy()
-    camera.capture_hdmi.side_effect = [(first, 1, 0)] + [(final, i, i) for i in range(2, 6)] + [None]
-    vision.extract_windows.side_effect = [
-        [dict(left=0, top=0, frame=first)]] + [[dict(left=left, top=0, frame=final)]]*4
-    vision.blocked.return_value = False
-    mouse = Mouse(camera, vision, Event())
-    mouse.origin, mouse.reference = (0, 0), first
-    mouse._send = Mock()
-    try:
-        with patch("mhxy.core.mouse.cursor_tip", side_effect=[(100, 100)] + [last_tip]*4), patch(
-                "mhxy.core.mouse.save_timeout"), pytest.raises(RuntimeError):
-            mouse.mouse_click(100, 100)
-        assert vision.extract_windows.call_count == (2 if left else 5)
-        assert vision.extract_windows.call_args.args[0] is final
-        mouse._send.assert_not_called()
-    finally:
-        mouse.close()
+def test_settled_cursor_uses_existing_window_origin():
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    full = np.zeros((600, 800, 3), np.uint8)
+    full[50, 100] = 123
+    mouse._start_cursor = Mock(return_value=((110, 80), full))
+    mouse._glide = Mock()
+    mouse._settled = Mock(return_value=((200, 150), full))
+    tip, frame = mouse.move_verified(200, 150)
+    assert tip == (200, 150) and frame.shape == (480, 640, 3)
+    assert (frame[0, 0] == 123).all()
+    mouse.vision.extract_windows.assert_not_called()
 
 
-@pytest.mark.parametrize("name", ["传送点", "商品", "确定"])
-def test_reacquired_tip_inside_box_needs_no_move(name):
+@pytest.mark.parametrize("name", ["传送点", "商品", "确定", "商人躯干"])
+def test_inside_box_clicks_without_redetection(name):
     from ok.feature.Box import Box
 
     frame = np.zeros((480, 640, 3), np.uint8)
@@ -225,7 +216,9 @@ def test_reacquired_tip_inside_box_needs_no_move(name):
     mouse._move = Mock()
     mouse._click_button = Mock()
     box = Box(100, 100, 40, 40, name=name)
-    assert mouse.mouse_click(120, 120, option_box=box) == (114, 115)
+    assert mouse.mouse_click(120, 120, option_box=box) == (112, 113)
+    mouse._cursor_frame.assert_called_once()
+    mouse.vision.detect.assert_not_called()
     mouse._move.assert_not_called()
     mouse._click_button.assert_called_once_with("left")
     mouse.close()
@@ -333,98 +326,7 @@ def test_battle_escape_rechecks_button_before_click(changed):
         mouse._click_button.assert_called_once_with("left")
 
 
-@pytest.mark.parametrize("targets", [[], ["对话窗口"], ["商人", "商人"], ["商人", "对话窗口"], ["偏离"], ["商人"]])
-def test_merchant_final_frame_even_when_background_unchanged(targets):
-    from mhxy.core.mouse import MerchantMoved
-    from ok.feature.Box import Box
-
-    frame = np.zeros((480, 640, 3), np.uint8)
-    mouse = Mouse(Mock(), Mock(), Event())
-    mouse.origin = (0, 0)
-    mouse.reference = frame
-    mouse.vision.blocked.return_value = False
-    mouse._start_cursor = Mock(return_value=((120, 140), frame))
-    mouse._verified_frame = Mock(return_value=((120, 140), frame))
-    mouse._click_button = Mock()
-    mouse.vision.detect.return_value = [
-        dict(name="商人", xyxy=(125, 100, 165, 180)) if name == "偏离"
-        # 悬停后框向右偏移，落点仍在商人身上，但不在新框的中央三分之一。
-        else dict(name=name, xyxy=(115, 100, 155, 180)) for name in targets]
-    box = Box(118, 138, 5, 5, name="商人躯干")
-    if targets == ["商人"]:
-        mouse.mouse_click(120, 140, option_box=box)
-        mouse._click_button.assert_called_once_with("left")
-    else:
-        with pytest.raises(MerchantMoved):
-            mouse.mouse_click(120, 140, option_box=box)
-        mouse._click_button.assert_not_called()
-
-
-@pytest.mark.parametrize("highlight, moved", [(True, False), (False, False), (True, True)])
-def test_merchant_hidden_by_hover_only_needs_still_scene(highlight, moved):
-    from mhxy.core.mouse import MerchantMoved
-    from ok.feature.Box import Box
-
-    before = np.random.default_rng(7).integers(0, 255, (480, 640, 3), dtype=np.uint8)
-    before[271:293, 240:320] = 0
-    before[275:285, 255:305:3] = (0, 220, 255)
-    after = np.roll(before, 12, axis=1) if moved else before.copy()
-    if highlight:
-        after[275:285, 255:305:3] = (0, 0, 255)
-    mouse = Mouse(Mock(), Mock(), Event())
-    mouse.origin = (0, 0)
-    mouse.reference = before
-    mouse.vision.blocked.return_value = False
-    mouse.vision.detect.return_value = []
-    mouse._start_cursor = Mock(return_value=((279, 225), after))
-    mouse._verified_frame = Mock(return_value=((279, 225), after))
-    mouse._click_button = Mock()
-    box = Box(278, 221, 5, 5, name="商人躯干")
-    if not moved:
-        mouse.mouse_click(280, 223, option_box=box)
-        mouse._click_button.assert_called_once_with("left")
-    else:
-        with pytest.raises(MerchantMoved):
-            mouse.mouse_click(280, 223, option_box=box)
-        mouse._click_button.assert_not_called()
-
-
-@pytest.mark.parametrize("case", ["glow", "shift", "window", "animated"])
-def test_portal_final_check(case):
-    from mhxy.core.mouse import TargetChanged
-    from ok.feature.Box import Box
-
-    frame = np.zeros((480, 640, 3), np.uint8)
-    frame[80:120, 250:330] = (200, 20, 170)
-    frame[155:177, 341:372] = (240, 100, 10)
-    final = frame.copy()
-    final[150:178, 331:357] = 255
-    if case == "shift":
-        final[150:200, 330:390] = 0
-    mouse = Mouse(Mock(), Mock(), Event())
-    mouse.origin = (0, 0)
-    mouse.reference = frame
-    mouse.vision.blocked.return_value = False
-    mouse.vision.read_scene.return_value = "大唐国境"
-    mouse.vision.detect.return_value = {
-        "window": [dict(name="地图窗口")],
-        "animated": [dict(name="传送点", xyxy=(320, 140, 380, 190))],
-    }.get(case, [])
-    mouse._start_cursor = Mock(return_value=((359, 166), frame))
-    mouse._verified_frame = Mock(return_value=((359, 166), final))
-    mouse._click_button = Mock()
-    box = Box(341, 137, 36, 58, name="传送点")
-    if case in ("animated", "glow"):
-        mouse.mouse_click(359, 166, option_box=box)
-        mouse._click_button.assert_called_once_with("left")
-    else:
-        with pytest.raises(TargetChanged):
-            mouse.mouse_click(359, 166, option_box=box)
-        mouse._click_button.assert_not_called()
-
-
-@pytest.mark.parametrize("stage", ["move", "before_click"])
-def test_recenter_and_resume_before_single_click(stage):
+def test_recenter_and_resume_before_single_click():
     from mhxy.core.mouse import CursorLost
 
     mouse = Mouse(Mock(), Mock(), Event())
@@ -436,9 +338,9 @@ def test_recenter_and_resume_before_single_click(stage):
     mouse._glide = Mock()
     mouse._move = Mock()
     mouse._click_button = Mock()
-    tips = [(150, 100)] + ([None]*4 if stage == "before_click" else [])
+    tips = [(150, 100)]
     mouse._cursor_frame = Mock(side_effect=[(p, frame) for p in tips + [None, center, center, center, target]])
-    first = CursorLost("无法确认光标新位置") if stage == "move" else (target, frame)
+    first = CursorLost("无法确认光标新位置")
     mouse._settled = Mock(side_effect=[first, (target, frame)])
     assert mouse.mouse_click(*target) == target
     mouse._move.assert_called_once_with(*center)
