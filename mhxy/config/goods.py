@@ -24,12 +24,13 @@ CAPACITY = 19
 # 每十分钟内的分:秒。例如 "05:10" 对应 11:05:10、11:15:10 ……
 SECOND_REFRESH = "01:23"
 
-# 按 (地图, 商品) 填写最高买入单价。缺少上限时禁止自动采购。
+# 按 (地图, 商品) 填写最高买入单价。未单独设置时按基准价，地府空跑补货允许高于基准。
 BUY_LIMITS: dict[tuple[str, str], int] = {}
 
 
-def can_buy(scene: str, item: str, price: int) -> bool:
+def can_buy(scene: str, item: str, price: int, *, fallback=False) -> bool:
     if item not in REFERENCE_PRICES.get(scene, {}):
         return False
-    limit = BUY_LIMITS.get((scene, item))
+    base = REFERENCE_PRICES[scene][item]
+    limit = BUY_LIMITS.get((scene, item), base*3//2 if fallback else base-1)
     return type(price) is int and type(limit) is int and 0 < price <= limit
