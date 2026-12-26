@@ -58,17 +58,18 @@ class NpcInteraction:
         self.next_frame()
         if "trade" not in point["uses"] or self._npc(point["yolo_class"]):
             return
-        if not self.f9_used:
-            self.executor.interaction.press_f9()
-            self.f9_used = True
-            self.sleep(.4)
-            self.next_frame()
-            if self._npc(point["yolo_class"]):
-                return
-        # 同列相差两格仍可能上下遮挡，识别失败时从角色脚边让开。
+        # 有坐标时只在角色与商人可能重叠的位置让位。
         pos = self.npc_vision.read_position(self.frame)
         if pos and pos[0] == WORLD.scene(scene)["name"] and abs(pos[1]-x) <= 1 and abs(pos[2]-y) <= 2:
             self._step_aside()
+            self.next_frame()
+            if not self._scene(scene) or self._npc(point["yolo_class"]):
+                return
+        self._hide_players()
+
+    def _hide_players(self):
+        self.executor.interaction.press_f9()
+        self.f9_used = True
 
     def _step_aside(self):
         """以角色脚下为中心向侧面走一步，即使 NPC 被完全遮住也可让位。"""
@@ -234,6 +235,8 @@ class NpcInteraction:
         arrived = stable(lambda: self._scene(portal_destination))
         portal_sample = None
         can_step = walking and merchant
+        if can_step:
+            self.f9_used = False
         stopped = None
 
         def detect():
@@ -275,23 +278,24 @@ class NpcInteraction:
                             hide = scene_still(portal_sample[1], self.frame)
                             portal_sample = None
                     if hide:
-                        self.executor.interaction.press_f9()
-                        self.f9_used = True
-                elif not portal_destination and misses == 3 and not self.f9_used and point["type"] == "npc":
-                    self.f9_used = True
-                    self.executor.interaction.press_f9()
-                elif can_step and self.f9_used and not position:
-                    # 无坐标地图上，F9 后仍找不到商人，地形停稳才尝试一次。
+                        self._hide_players()
+                elif can_step:
+                    # 先确认停稳，再尝试让位。移动后从新帧重新累计漏检。
                     if stopped is None:
                         stopped = now, self.frame
                     elif now - stopped[0] >= 1.2:
-                        if scene_still(stopped[1], self.frame) and not any(
-                                hit["name"] == point["yolo_class"] for hit in self.npc_vision.detect(self.frame)):
+                        if scene_still(stopped[1], self.frame):
                             can_step = False
-                            self._step_aside()
+                            misses = 0
+                            if not any(hit["name"] == point["yolo_class"]
+                                       for hit in self.npc_vision.detect(self.frame)):
+                                self._step_aside()
                         stopped = None
+                elif not portal_destination and misses >= 3 and not self.f9_used and point["type"] == "npc":
+                    self._hide_players()
                 return None
             stopped = None
+            misses = 0
             portal_sample = None
             x, y = box.center()
             if previous:
