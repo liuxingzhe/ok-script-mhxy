@@ -2,7 +2,6 @@
 import json
 import re
 from uuid import uuid4
-from random import randint
 from time import time
 
 from ok.feature.Box import Box
@@ -94,6 +93,9 @@ def selected_price(frame, boxes, slot, *, selling=False):
     selected = []
     if selling:
         dx += 271
+    # 说明框淡出前，单价栏会变暗，不能采用透过遮罩读到的数字。
+    if (frame[dy+312:dy+324, dx+202:dx+295] > 130).mean() < .6:
+        return None
     for index in range(20 if selling else 4):
         x = dx + 58 + 51 * (index % 5)
         y = dy + 68 + 51 * (index // 5)
@@ -441,13 +443,7 @@ class Task(Navigator, BaseTask):
             if cached and item in cached["卖价"]:
                 resale[item] = cached["卖价"][item]
                 continue
-            dx, dy = shop_origin(self.ocr())
-            x, y = dx+329+51*(slot%5), dy+70+51*(slot//5)
-            self._click_once(Box(x+5, y+5, 41, 41, name=item), item)
-            self.sleep(.15)
-            self.next_frame()
-            resale[item] = self._wait(stable(lambda: selected_price(self.frame, self.ocr(), slot, selling=True)),
-                                      f"{item}行囊卖价未确认", timeout=10)
+            resale[item] = self._quote(item, slot, selling=True)
         if cached and cached["买价"].keys() == stock.keys():
             self._close_shop(stock)
             prices = cached["买价"]
@@ -455,28 +451,30 @@ class Task(Navigator, BaseTask):
             prices = self._quotes(stock)
         return prices, cash, counts, cargo, resale
 
-    def _quotes(self, stock):
-        prices = {}
-        # 打开交易窗口时已连续确认货架。悬停期间只核对选中框和单价。
+    def _quote(self, item, slot, *, selling=False):
         origin = shop_origin(self.ocr())
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
+        x = dx + (334 if selling else 63) + 51*(slot % 5)
+        y = dy + (75 if selling else 76) + 51*(slot // 5)
+        self._click_once(Box(x, y, 41, 41, name=item), item)
+        # 停在两栏之间的窄边上，只移动，不点击，也不会悬停到另一件商品。
+        capture = self.executor.method
+        left, top = capture.origin
+        capture.bot.hardware.move_verified(left+dx+320, top+dy+175, tolerance=3)
+        self.next_frame()
+
+        def quote():
+            return selected_price(self.frame, self.ocr(), slot, selling=selling)
+
+        label = "行囊卖价" if selling else "单价"
+        return self._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
+
+    def _quotes(self, stock):
+        prices = {}
         for item, slot in sorted(stock.items(), key=lambda pair: pair[1]):
-            box = Box(dx+63+51*slot, dy+76, 41, 41, name=item)
-            self._click_once(box, item)
-
-            def quote():
-                return selected_price(self.frame, self.ocr(), slot)
-
-            self.sleep(.15)
-            self.next_frame()
-            if quote() is None:
-                # 长说明框可能盖住单价，只在当前列移到下一行的空白处。
-                capture = self.executor.method
-                left, top = capture.origin
-                capture.bot.hardware.move_verified(left+box.center()[0], top+dy+randint(133, 150), tolerance=5)
-            prices[item] = self._wait(stable(quote), f"{item}单价未确认", timeout=12)
+            prices[item] = self._quote(item, slot)
         self._close_shop(stock)
         return prices
 

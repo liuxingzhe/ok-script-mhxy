@@ -15,6 +15,9 @@ def test_price_uses_unique_selection_and_window_offset():
     boxes = [Box(x, y+15, 4, 4, name=name) for x, y, name in
              [(185, 50, "货商"), (166, 316, "单价"), (214, 316, "6625")]]
     frame[85, 109:160] = 255
+    frame[327:339, 202:295] = 75
+    assert selected_price(frame, boxes, 1) is None
+    frame[327:339, 202:295] = 182
     assert selected_price(frame, boxes, 1) == 6625
     assert selected_price(frame, boxes, 0) is None
     frame[85, 58:109] = 255
@@ -27,30 +30,34 @@ def test_compare_only_shared_items():
     assert result["佛珠"]["低价方"] == "长安商人"
 
 
-@pytest.mark.parametrize("covered", [False, True])
-def test_quotes_follow_shelf_without_parking_mouse(covered):
+@pytest.mark.parametrize("selling, slot", [(True, 18), (False, 1)])
+def test_quote_moves_off_item_before_reading(selling, slot):
     task = Mock()
     task.executor.method.origin = (100, 50)
-    stock = {"佛珠": 2, "扇子": 3, "棉布": 0}
-    task._wait.side_effect = [3000, 6000, 4000]
-    with patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch(
-        "mhxy.task.paoshang.selected_price", side_effect=[3000, None if covered else 6000, 4000]
-    ):
-        prices = Task._quotes(task, stock)
-    assert prices == {"棉布": 3000, "佛珠": 6000, "扇子": 4000}
-    clicks = [c.args[0] for c in task._click_once.call_args_list]
-    assert [box.name for box in clicks] == ["棉布", "佛珠", "扇子"]
-    for box, slot in zip(clicks, [0, 2, 3]):
-        x, y = box.center()
-        assert 70 <= x-51*slot <= 96 and 83 <= y <= 109
-    task._close_shop.assert_called_once_with(stock)
     move = task.executor.method.bot.hardware.move_verified
-    if covered:
-        move.assert_called_once()
-        x, y = move.call_args.args
-        assert x == 100 + clicks[1].center()[0] and 183 <= y <= 200
-    else:
-        move.assert_not_called()
+    task._wait.side_effect = lambda check, *a, **kw: check() or check() or check()
+
+    def read(*args, **kwargs):
+        move.assert_called_once_with(430, 230, tolerance=3)
+        task.next_frame.assert_called_once()
+        assert kwargs["selling"] == selling
+        return next(values)
+
+    values = iter([None, 1779, 1779])
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)), patch(
+            "mhxy.task.paoshang.selected_price", side_effect=read):
+        assert Task._quote(task, "纸钱", slot, selling=selling) == 1779
+    task._click_once.assert_called_once()
+    box = task._click_once.call_args.args[0]
+    assert (box.x, box.y) == ((497, 233) if selling else (124, 81))
+
+
+def test_quotes_follow_shelf_order():
+    task = Mock()
+    stock = {"佛珠": 2, "扇子": 3, "棉布": 0}
+    task._quote.side_effect = [3000, 6000, 4000]
+    assert Task._quotes(task, stock) == {"棉布": 3000, "佛珠": 6000, "扇子": 4000}
+    task._close_shop.assert_called_once_with(stock)
 
 
 @pytest.mark.parametrize("index, key, lo, hi, row", [
