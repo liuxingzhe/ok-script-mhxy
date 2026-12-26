@@ -3,6 +3,7 @@
   "maps": [
     {
       "id": "changan",
+      "navigation": "coordinate",
       "supports_tab_map": true,
       "name": "长安城",
       "aliases": [],
@@ -33,7 +34,7 @@
       "name": "地府",
       "aliases": [],
       "points": [
-        {"id": "diyu.merchant", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "diyu.merchant", "navigation": "tab", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "商人"},
         {"id": "diyu.goods_merchant", "name": "地府货商", "type": "npc", "uses": ["trade"], "position": [68,50], "position_status": "verified", "yolo_class": "商人"},
         {"id": "diyu.guojing_exit", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [146, 4], "position_status": "verified", "map_labels": ["大唐国境", "大唐国坑"], "map_point": [441,389], "map_roi": [0.51,0.77,0.72,0.84], "yolo_class": "传送点"}
       ]
@@ -157,11 +158,11 @@
   ],
   "links": [
     {"id": "vault.guild_exit.to_guild", "from": "vault.guild_exit", "to_map": "guild", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "pending"},
-    {"id": "guild.changan_exit.to_changan", "from": "guild.changan_exit", "to_map": "changan", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "changan.guild_manager.to_guild", "from": "changan.guild_manager", "to_map": "guild", "action": "talk_transfer", "option_text": "我要回自己帮派", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "guild.driver.to_vault", "from": "guild.driver", "to_map": "vault", "action": "talk_transfer", "option_text": "金库", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "vault.automaton.to_guild", "from": "vault.automaton", "to_map": "guild", "action": "talk_transfer", "option_text": "送我回路口", "option_match": "exact", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "changan.station.to_guojing", "from": "changan.station", "to_map": "guojing", "action": "talk_transfer", "prompt": "酆都", "option_text": "是的，我要去", "option_match": "exact", "transfer_seconds": null, "trading_allowed": true, "status": "observed"},
+    {"id": "guild.changan_exit.to_changan", "enabled": true, "from": "guild.changan_exit", "to_map": "changan", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "changan.guild_manager.to_guild", "enabled": true, "from": "changan.guild_manager", "to_map": "guild", "action": "talk_transfer", "option_text": "我要回自己帮派", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "guild.driver.to_vault", "enabled": true, "from": "guild.driver", "to_map": "vault", "action": "talk_transfer", "option_text": "金库", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "vault.automaton.to_guild", "enabled": true, "from": "vault.automaton", "to_map": "guild", "action": "talk_transfer", "option_text": "送我回路口", "option_match": "exact", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "changan.station.to_guojing", "enabled": true, "from": "changan.station", "to_map": "guojing", "action": "talk_transfer", "prompt": "酆都", "option_text": "是的，我要去", "option_match": "exact", "transfer_seconds": null, "trading_allowed": true, "status": "observed"},
     {"id": "changan.guojing_exit.to_guojing", "from": "changan.guojing_exit", "to_map": "guojing", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "guojing.changan_exit.to_changan", "from": "guojing.changan_exit", "to_map": "changan", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "guojing.diyu_exit.to_diyu", "from": "guojing.diyu_exit", "to_map": "diyu", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},

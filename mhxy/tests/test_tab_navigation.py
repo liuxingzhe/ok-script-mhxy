@@ -167,3 +167,44 @@ def test_map_only_label(scene):
     assert vision.read_scene(frame) == scene
     frame[:, x:x+12] = 0
     assert vision.read_scene(frame) is None
+
+
+@pytest.mark.parametrize("arrived", [True, False])
+def test_transfer_timeout_rechecks_without_resubmitting(arrived):
+    from mhxy.core.npc import InteractionTimeout
+
+    nav = Navigator()
+    nav._transfer = Mock(side_effect=InteractionTimeout("过图超时"))
+    nav._scene = Mock(side_effect=[False, arrived, arrived])
+    nav.wait_until = lambda check, **kwargs: check() or check() or check()
+    if arrived:
+        nav.goto("guojing", start="changan")
+    else:
+        with pytest.raises(InteractionTimeout, match="复核未确认"):
+            nav.goto("guojing", start="changan")
+    nav._transfer.assert_called_once()
+    nav._scene.assert_called_with("大唐国境")
+
+
+@pytest.mark.parametrize("offset", [-2, 0, 2, 3])
+def test_changan_location_offset(offset):
+    vision = Vision()
+    vision.reader = Mock(return_value=Mock(txts=("长安城[390,262]",), scores=(.9955,)))
+    frame = np.zeros((480, 640, 3), np.uint8)
+    glyph = vision.map_font["changan"]
+    x = 16 + 19 + offset
+    frame[27:40, x:x+glyph.shape[1]] = glyph[:, :, None]*255
+    expected = ("长安城", 390, 262) if abs(offset) <= 2 else None
+    assert vision.read_position(frame) == expected
+
+
+def test_start_map_recovers_after_blank_frame():
+    nav = Navigator()
+    nav.next_frame = Mock()
+    nav.frame = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.read_scene.side_effect = [None, "长安城", "长安城"]
+    nav.wait_until = lambda check, **kwargs: check() or check()
+    nav._transfer = Mock()
+    nav.goto("guojing")
+    nav._transfer.assert_called_once()

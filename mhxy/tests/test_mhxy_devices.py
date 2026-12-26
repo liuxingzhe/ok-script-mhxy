@@ -100,7 +100,8 @@ def test_cursor_recovery_stops_when_window_moves():
 
 
 @pytest.mark.parametrize("moved,arrow", [(False, True), (True, True), (False, False)])
-def test_focus_checks_window_and_title_cursor(moved, arrow):
+@patch("mhxy.core.mouse.randint", return_value=0)
+def test_focus_checks_window_and_title_cursor(random_offset, moved, arrow):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse._send = Mock()
     before = np.full((1080, 1920, 3), 140, np.uint8)
@@ -118,7 +119,8 @@ def test_focus_checks_window_and_title_cursor(moved, arrow):
         assert [c.args[0] for c in mouse._send.call_args_list] == [4, 5, 5, 4]
 
 
-def test_mouse_corrections():
+@patch("mhxy.core.mouse.randint", return_value=100)
+def test_mouse_corrections(random_target):
     camera, vision = Mock(), Mock()
     frame = np.zeros((480, 640, 3), np.uint8)
     camera.capture_hdmi.return_value = (frame, 1, 0)
@@ -132,7 +134,7 @@ def test_mouse_corrections():
     with patch("mhxy.core.mouse.cursor_tip", side_effect=[(5, 5), (5, 5), (95, 98), (95, 98),
                                                          (100, 100), (100, 100), (100, 100)]):
         assert mouse.mouse_click(100, 100) == (100, 100)
-    mouse._move.assert_called_with(105, 102)
+    mouse._move.assert_called_with(103, 100)
     assert mouse._send.call_count == 2
     mouse._send.reset_mock()
     mouse._move.reset_mock()
@@ -141,7 +143,7 @@ def test_mouse_corrections():
         with pytest.raises(RuntimeError, match="超差"):
             mouse.mouse_click(100, 100)
     assert [c.args for c in mouse._move.call_args_list[-4:]] == [
-        (100, 100), (110, 110), (120, 120), (130, 130)]
+        (100, 100), (108, 108), (116, 116), (124, 124)]
     mouse._send.assert_not_called()
 
 
@@ -207,3 +209,84 @@ def test_stationary_cursor_rechecks_new_frame_before_click(last_tip, left):
         mouse._send.assert_not_called()
     finally:
         mouse.close()
+
+
+def test_dialog_accepts_off_center_tip_without_correction():
+    from ok.feature.Box import Box
+
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    mouse.reference = frame
+    mouse.vision.blocked.return_value = False
+    mouse.vision.extract_windows.return_value = [dict(left=100, top=50, frame=frame)]
+    mouse._start_cursor = Mock(return_value=((350, 150), frame))
+    mouse._glide = Mock()
+    mouse._move = Mock()
+    mouse._settled = Mock(return_value=((202, 370), frame))
+    mouse._verified_frame = Mock(return_value=((202, 370), frame))
+    mouse._click_button = Mock()
+    box = Box(80, 312, 70, 16, name="送我回路口")
+    with patch("mhxy.core.mouse.randint", side_effect=[230, 371]):
+        assert mouse.mouse_click(215, 370, option_box=box) == (202, 370)
+    mouse._glide.assert_called_once()
+    mouse._move.assert_not_called()
+    mouse._click_button.assert_called_once_with("left")
+
+
+def test_recover_cursor_near_last_target():
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (100, 50)
+    mouse.last_target = (mouse.origin, (115, 320), 1)
+    mouse.vision.blocked.return_value = False
+    mouse._move = Mock()
+    mouse._cursor_frame = Mock(side_effect=[(None, frame), ((203, 370), frame), ((203, 370), frame)])
+    assert mouse._start_cursor()[0] == (203, 370)
+    mouse._move.assert_called_once_with(203, 370)
+
+
+@pytest.mark.parametrize("button", ["left", "right"])
+def test_nearby_click_never_recenters(button):
+    mouse = Mouse(Mock(), Mock(), Event())
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse.origin = (0, 0)
+    mouse.reference = frame
+    mouse.vision.blocked.return_value = False
+    mouse._start_cursor = Mock(return_value=((104, 97), frame))
+    mouse._verified_frame = Mock(return_value=((104, 97), frame))
+    mouse._move = Mock()
+    mouse._click_button = Mock()
+    assert mouse.mouse_click(100, 100, button) == (104, 97)
+    mouse._move.assert_not_called()
+    mouse._click_button.assert_called_once_with(button)
+
+
+@pytest.mark.parametrize("edge", [0, 1])
+@pytest.mark.parametrize("size", [None, (14, 14), (41, 41), (72, 16), (44, 80)])
+def test_random_click_reaches_both_sides_of_safe_area(size, edge):
+    from ok.feature.Box import Box
+
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = frame
+    mouse.vision.blocked.return_value = False
+    mouse.vision.extract_windows.return_value = [dict(left=0, top=0, frame=frame)]
+    mouse._start_cursor = Mock(return_value=((20, 20), frame))
+    mouse._glide = Mock()
+    mouse._move = Mock()
+    mouse._click_button = Mock()
+    box = Box(100, 100, *size) if size else None
+    x, y = box.center() if box else (100, 100)
+    mouse._settled = Mock(side_effect=lambda _: (mouse._glide.call_args.args[1:], frame))
+    mouse._verified_frame = Mock(side_effect=lambda tip: (tip, frame))
+    with patch("mhxy.core.mouse.randint", side_effect=lambda lo, hi: (lo, hi)[edge]):
+        u, v = mouse.mouse_click(x, y, option_box=box)
+    assert (u < x and v < y) if edge == 0 else (u > x and v > y)
+    if size:
+        assert 100 < u < 100+size[0]-1 and 100 < v < 100+size[1]-1
+    else:
+        assert abs(u-x) == abs(v-y) == 4
+    mouse._move.assert_not_called()
+    mouse._click_button.assert_called_once_with("left")

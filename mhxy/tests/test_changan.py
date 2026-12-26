@@ -1,3 +1,5 @@
+import json
+from datetime import datetime
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -80,20 +82,79 @@ def test_close_merchant_dialog(label):
     assert task._click_once.call_args.args[0].name == (label or "关闭对话")
 
 
+def test_discard_stale_quotes(tmp_path):
+    task = Mock()
+    task._shop.side_effect = [({"佛珠": 6500}, cash, {"佛珠": 180}, {}, {}) for cash in (42000, 41000)]
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", side_effect=[590, 591, 609]):
+        with pytest.raises(RuntimeError, match="丢弃两家报价"):
+            Task.run_paoshang(task)
+    task.goto.assert_not_called()
+    assert not (tmp_path / "mhxy/logs/prices/changan-prices.json").exists()
+    path, = (tmp_path / "mhxy/logs/prices").glob("*.jsonl")
+    assert len(path.read_text(encoding="utf8").splitlines()) == 2
+
+
+def test_refresh_restarts_at_current_merchant(tmp_path):
+    task = Mock()
+    task._shop.side_effect = [({"佛珠": p}, 42000, {"佛珠": 180}, {}, {}) for p in (6100, 6200, 6400, 6500)]
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch(
+            "mhxy.task.paoshang.time", side_effect=[590, 591, 610, 620, 650]):
+        prices = Task.run_paoshang(task)
+    a, b = "changan.goods_merchant", "changan.merchant"
+    assert [c.args[0] for c in task._shop.call_args_list] == [a, b, b, a]
+    assert prices["佛珠"] == {"长安货商": 6500, "长安商人": 6400, "低价方": "长安商人"}
+    task._receive_ticket.assert_not_called()
+
+
+def test_second_shop_timeout_keeps_first_quote(tmp_path):
+    from mhxy.core.records import price_book
+
+    task = Mock()
+    history = tmp_path / "mhxy/logs/prices"
+
+    def visit(pid, cached):
+        if pid == "changan.goods_merchant":
+            return {"佛珠": 6500}, 42000, {"佛珠": 180}, {}, {}
+        assert price_book(history, 592, None)["changan.goods_merchant"]["买价"] == {"佛珠": 6500}
+        raise TimeoutError("第二家超时")
+
+    task._shop.side_effect = visit
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", side_effect=[590, 591]):
+        with pytest.raises(TimeoutError):
+            Task.run_paoshang(task)
+    assert not price_book(history, 610, None)
+    assert not (history / "changan-prices.json").exists()
+    task.goto.assert_not_called()
+
+    restarted = Mock()
+    restarted._shop.return_value = ({"佛珠": 6700}, 40000, {"佛珠": 90}, {"纸钱": (11, 18)}, {"纸钱": 1700})
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=595):
+        prices = Task.run_paoshang(restarted)
+    restarted._shop.assert_called_once_with("changan.merchant", None)
+    assert prices["佛珠"]["低价方"] == "长安货商"
+    report = json.loads((history / "changan-prices.json").read_text(encoding="utf8"))
+    assert report["银票"] == 40000
+    assert report["长安货商库存时间"] != report["长安商人库存时间"]
+    assert report["行囊高价方"] == {}
+    assert report["采购试算"]["合计件数"] == 1
+
+
 def test_route_order_and_no_repeat_ticket(tmp_path):
-    with patch("mhxy.task.paoshang.ROOT", tmp_path):
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=100):
         for has_ticket in (False, True):
             task = Mock()
             task._has_ticket.return_value = has_ticket
-            task._shop.side_effect = [{"佛珠": 6756}, {"佛珠": 6625}]
+            task._shop.side_effect = [({"佛珠": p}, 42000, {"佛珠": 180}, {}, {}) for p in (6756, 6625)]
             Task.run_paoshang(task)
             if has_ticket:
                 task._receive_ticket.assert_not_called()
             else:
                 task._receive_ticket.assert_called_once()
                 task._close_receipt.assert_called_once()
-            assert [c.args[0] for c in task._shop.call_args_list] == [
-                "changan.goods_merchant", "changan.merchant"]
+            expected = ["changan.goods_merchant"]
+            if not has_ticket:
+                expected.append("changan.merchant")
+            assert [c.args[0] for c in task._shop.call_args_list] == expected
             assert [c.args[0] for c in task.goto.call_args_list] == (["guojing"] if has_ticket else ["vault.manager", "guojing"])
 
 
@@ -178,3 +239,79 @@ def test_talk_orders_navigation_dialog_and_confirmation():
     assert task.interact.call_args.args[1] is find
     assert task.select.call_args.args[:3] == ("选项框", "我要交易", confirm)
     assert result == {"佛珠": 2}
+
+
+@pytest.mark.parametrize("refresh, later, visits", [
+    ("05:10", 309, 1), ("05:10", 310, 2), ("05:10", 610, 2), (None, 200, 2),
+])
+def test_price_history(tmp_path, refresh, later, visits):
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.SECOND_REFRESH", refresh):
+        for instant in (100, later):
+            task = Mock()
+            task._shop.side_effect = [
+                ({"佛珠": 6200}, 42000, {"佛珠": 90}, {"纸钱": (11, 2)}, {"纸钱": p})
+                for p in (1500, 1600)]
+            with patch("mhxy.task.paoshang.time", return_value=instant):
+                Task.run_paoshang(task)
+        assert task._shop.call_count == visits
+        entry = task._shop.call_args_list[0].args[1]
+        if later == 610:
+            assert entry is None
+        else:
+            assert entry["买价"] == {"佛珠": 6200}
+            assert entry["卖价"] == ({"纸钱": 1500} if visits == 1 else {})
+        files = list((tmp_path / "mhxy/logs/prices").glob("*.jsonl"))
+        report = json.loads((tmp_path / "mhxy/logs/prices/changan-prices.json").read_text(encoding="utf8"))
+        assert report["报价时间"] == datetime.fromtimestamp(later).strftime("%Y-%m-%d %H:%M:%S")
+        assert report["长安商人库存时间"] == datetime.fromtimestamp(100 if visits == 1 else later).strftime("%Y-%m-%d %H:%M:%S")
+        assert len(files) == 1
+        rows = [json.loads(line) for line in files[0].read_text(encoding="utf8").splitlines()]
+        assert len(rows) == 2 + visits
+        assert sum(bool(row["买价"]) for row in rows) == (4 if later == 610 else 2)
+        assert sum(bool(row["卖价"]) for row in rows) == (2 if visits == 1 else 4)
+        ledger = tmp_path / "mhxy/logs/trades" / files[0].name
+        observations = [json.loads(line) for line in ledger.read_text(encoding="utf8").splitlines()]
+        assert [row["操作"] for row in observations] == ["核对", "核对"]
+        assert observations[0]["持货"] == {"纸钱": 2}
+        assert observations[0]["票号"] is None
+
+
+def test_daily_rollover(tmp_path):
+    from mhxy.core.records import append_record, period, price_book
+
+    midnight = datetime(2026, 12, 26).timestamp()
+    for t, buy in [(midnight-1, {"佛珠": 6300}), (midnight+1, {})]:
+        append_record(tmp_path, t, 大刷=period(t), 二刷设置=None, 阶段="时间未知",
+                      商人ID="a", 库存={"佛珠": 70}, 买价=buy, 卖价={})
+    assert len(list(tmp_path.glob("*.jsonl"))) == 2
+    assert price_book(tmp_path, midnight+2, None)["a"]["买价"] == {"佛珠": 6300}
+    assert price_book(tmp_path, midnight+10, None) == {}
+
+
+def test_ticket_numbers(tmp_path):
+    task = Mock()
+    task.interact.return_value = (None, "领取")
+    task._has_ticket.return_value = False
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=100):
+        for _ in range(2):
+            Task._receive_ticket(task)
+    path, = (tmp_path / "mhxy/logs/trades").glob("*.jsonl")
+    rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+    assert [r["操作"] for r in rows] == ["领票", "领票"]
+    assert rows[0]["票号"] != rows[1]["票号"]
+
+
+def test_shop_missing_stock_still_collects_prices():
+    task = Mock()
+    task.frame = np.zeros((480, 640, 3), np.uint8)
+    task.talk.return_value = {"佛珠": 0, "棉布": 1}
+    task._quotes.return_value = {"佛珠": 6100, "棉布": 3100}
+    task.ocr.return_value = [Box(x, y, 4, 4, name=name) for x, y, name in [
+        (185, 50, "货商"), (166, 316, "单价"), (210, 400, "42000"), (72, 76, "180")]]
+    task.npc_vision.reader.side_effect = lambda crop, **kw: (
+        Mock(txts=("42000",), scores=(.99,)) if crop.shape[1] > 100 else Mock(txts=None))
+    task._wait.side_effect = lambda check, *args, **kw: check() or check()
+    with patch("mhxy.task.paoshang.cargo_slots", return_value={}):
+        prices, cash, counts, _, _ = Task._shop(task, "changan.merchant")
+    assert cash == 42000 and counts == {"佛珠": 180}
+    assert prices == {"佛珠": 6100, "棉布": 3100}

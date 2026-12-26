@@ -2,7 +2,8 @@ import re
 from collections import deque
 
 from mhxy.core.world_map import WORLD
-from mhxy.core.npc import NpcInteraction
+from mhxy.core.npc import InteractionTimeout, NpcInteraction
+from mhxy.core.checks import stable, text_at
 
 
 def plan_route(start, target, *, carrying_ticket=False, allowed=None):
@@ -26,59 +27,43 @@ def plan_route(start, target, *, carrying_ticket=False, allowed=None):
     raise RuntimeError(f"无可用路线 {start} → {target}")
 
 
-def text_at(boxes, pattern, bounds):
-    left, top, right, bottom = bounds
-    matches = []
-    for box in boxes:
-        x, y = box.center()
-        if left <= x < right and top <= y < bottom and re.search(pattern, box.name):
-            matches.append(box)
-    return matches[0] if len(matches) == 1 else None
-
-
-def stable(check):
-    previous = None
-
-    def confirm():
-        nonlocal previous
-        value = check()
-        matched = value and value == previous
-        previous = value
-        return value if matched else None
-
-    return confirm
-
-
 class Navigator(NpcInteraction):
     carrying_ticket = False
     # 只开放已接入寻路、对话及到达检查的路段。
-    routes = {"changan.guild_manager.to_guild", "guild.driver.to_vault",
-              "vault.automaton.to_guild", "guild.changan_exit.to_changan",
-              "changan.station.to_guojing"}
+    routes = {edge["id"] for links in WORLD.links.values() for edge in links if edge.get("enabled") is True}
+
+    def _approach(self, pid):
+        scene = pid.split(".")[0]
+        mode = WORLD.navigation(pid)
+        if mode == "coordinate":
+            self._walk_to(pid)
+        else:
+            if mode == "tab":
+                self.walker.start_walk(scene, *WORLD.position(pid))
+            self._target(pid)
 
     def goto(self, target, *, start=None):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
         point = WORLD.points.get(target)
         goal = target.split(".")[0] if point else target
-        if point and goal not in {"changan", "guild", "vault"} and not (
-            target == "diyu.merchant" and "guojing.diyu_exit.to_diyu" in self.routes
-        ):
-            raise RuntimeError(f"尚未接入目标地图的寻路：{goal}")
+        if point and WORLD.navigation(target) != "visible":
+            WORLD.position(target)
         if start is None:
             self.next_frame()
             start = self.npc_vision.read_scene(self.frame)
             if not start:
-                raise RuntimeError("未确认起点地图")
+                start = self._wait(stable(lambda: self.npc_vision.read_scene(self.frame)),
+                                   "未确认起点地图，请检查左上角地图名称和坐标", timeout=3)
         route = plan_route(start, goal, carrying_ticket=self.carrying_ticket, allowed=self.routes)
         for destination, edge in route:
-            self._transfer(edge, destination)
+            try:
+                self._transfer(edge, destination)
+            except InteractionTimeout:
+                # 画面可能晚于提交结果。只复核目的地，不再次提交传送。
+                self._wait(stable(lambda: self._scene(destination)),
+                           f"复核未确认进入{destination}", timeout=3)
         if point:
-            if goal == "changan":
-                self._walk_to(target)
-            else:
-                if WORLD.scene(goal)["supports_tab_map"]:
-                    self.walker.start_walk(goal, *WORLD.position(target))
-                self._target(target)
+            self._approach(target)
 
     def talk(self, target, option, *, confirm, find=None):
         """到达 NPC，核对选项，提交一次并等待业务确认。"""
@@ -90,12 +75,14 @@ class Navigator(NpcInteraction):
 
     def _transfer(self, edge, destination):
         pid = edge["from"]
+        source = pid.split(".")[0]
 
         def arrived():
+            if edge["action"] == "walk_exit" and self.npc_vision and self.npc_vision.is_battle_scene(self.frame) is True:
+                raise RuntimeError("步行过图遇到战斗")
             return self._scene(destination)
 
         if edge["action"] == "walk_exit":
-            source = pid.split(".")[0]
             if WORLD.scene(source)["supports_tab_map"]:
                 self.walker.start_walk(source, *WORLD.position(pid))
             else:
@@ -103,10 +90,10 @@ class Navigator(NpcInteraction):
             self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
             return
 
-        if pid.startswith("changan.") and getattr(self, "walker", None) is not None:
+        if WORLD.scene(source)["supports_tab_map"] and getattr(self, "walker", None) is not None:
             self.next_frame()
             if not self._npc(WORLD.points[pid]["yolo_class"]):
-                self._walk_to(pid)
+                self._approach(pid)
         label = edge["option_text"]
 
         def option():

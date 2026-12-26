@@ -181,8 +181,20 @@ class Vision:
 
     def is_battle_scene(self, frame):
         # 右侧战斗菜单有展开和精简两种布局。
-        menu = "".join(self.texts(frame[:, -96:])).replace(" ", "")
+        menu = "".join(self.texts(frame[:, 505:])).replace(" ", "")
         return "逃跑" in menu or ("捕捉" in menu and "自动" in menu)
+
+    def escape_button(self, frame):
+        result = self.reader(frame[:, 505:], use_det=True, use_cls=False, use_rec=True)
+        if getattr(result, "boxes", None) is None:
+            return None
+        labels = [(s.replace(" ", ""), *map(round, b.mean(axis=0)))
+                  for s, b, score in zip(result.txts, result.boxes, result.scores) if score >= .85]
+        targets = [(x, y) for s, x, y in labels if s == "逃跑"]
+        if len(targets) == 1:
+            x, y = targets[0]
+            if {s for s, u, v in labels if abs(u-x) <= 5 and 15 <= y-v <= 56} >= {"捕捉", "自动"}:
+                return x+505, y
 
     @cached_property
     def reader(self):
@@ -233,7 +245,8 @@ class Vision:
             return None
         a, b = pair.groups()
         # 中文字宽 12，数字宽 6。坐标每多一位，居中的地名左移 3 像素。
-        if x != 55-width//2-3*(len(a)+len(b)):
+        # HDMI 画面中同一地名栏的横向定位可偏移 2 像素，仍小于一位数字的居中位移。
+        if abs(x - (55-width//2-3*(len(a)+len(b)))) > 2:
             return None
         return name, (int(a), int(b))
 
@@ -257,7 +270,9 @@ class Vision:
             values.append(int(parts[0]))
         return values[0] if len(values) >= 2 and len(set(values)) == 1 else None
 
-    def blocked(self, frame):
+    def captcha(self, frame):
         return (self.match_template(frame, "paoshang/captcha_buttons.png", .80)[0]
-                or self.is_battle_scene(frame)
                 or any("请鼠标点选移动着的" in s for s in self.texts(frame[129:169, 134:372])))
+
+    def blocked(self, frame):
+        return self.is_battle_scene(frame) or self.captcha(frame)

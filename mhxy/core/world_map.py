@@ -50,6 +50,15 @@ class WorldMap:
             raise ValueError(f"未知地图 {name}")
         return self.maps[self.names[name]]
 
+    def navigation(self, pid):
+        scene = self.scene(pid.split(".")[0])
+        if not scene["supports_tab_map"]:
+            return "visible"
+        mode = self.points[pid].get("navigation", scene.get("navigation"))
+        if mode not in ("coordinate", "tab"):
+            raise RuntimeError(f"尚未接入目标地点的寻路：{pid}")
+        return mode
+
     def position(self, pid):
         point = self.points[pid]
         if point["position_status"] != "verified":

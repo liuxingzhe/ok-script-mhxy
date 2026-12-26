@@ -55,7 +55,7 @@ def test_reacquire_after_failed_dialog(npc, x):
     npc._target.side_effect = [Box(x, 120, 44, 80), Box(240, 150, 44, 80)]
     npc.npc_vision.detect.return_value = [
         dict(name="白虎堂总管", xyxy=(x, 120, x+44, 200), confidence=.98)]
-    assert npc.interact("vault.manager", Mock(), "失败") == "给我些任务"
+    assert npc.interact("vault.manager", lambda: None, "失败") == "给我些任务"
     npc.click.assert_called_once()
     u, v = npc.click.call_args.args
     assert 44 <= abs(u-x-22) <= 66 and abs(v-200) <= 22
@@ -80,6 +80,36 @@ def test_step_aside_only_once(npc, obstacle):
         hits.append(dict(name=obstacle, xyxy=(0, 0, 640, 480), confidence=.98))
     npc.npc_vision.detect.return_value = hits
     with pytest.raises(InteractionTimeout):
-        npc.interact("vault.manager", Mock(), "失败")
+        npc.interact("vault.manager", lambda: None, "失败")
     assert npc.click.call_count == (0 if obstacle else 1)
     assert npc.click_box.call_count == (1 if obstacle else 2)
+
+
+def test_ground_miss_reacquires_shifted_merchant(npc):
+    old, new = Box(279, 137, 38, 77), Box(320, 174, 38, 77)
+    npc._target.side_effect = [old, new]
+    npc._npc = Mock(return_value=new)
+    npc.wait_until.side_effect = [None, "我要交易"]
+    assert npc.interact("changan.goods_merchant", lambda: None, "未确认") == "我要交易"
+    assert [c.args[0] for c in npc.click_box.call_args_list] == [old, new]
+    npc.click.assert_not_called()
+
+
+def test_late_dialog_never_reclicks(npc):
+    npc.wait_until.return_value = None
+    assert npc.interact("changan.goods_merchant", lambda: "我要交易", "未确认") == "我要交易"
+    npc.click_box.assert_called_once()
+    npc.click.assert_not_called()
+
+
+@pytest.mark.parametrize("width,height", [(14, 14), (44, 80), (72, 16), (41, 41)])
+def test_all_click_boxes_use_same_area(npc, width, height):
+    from mhxy.core.ch9329 import CH9329Interaction
+
+    interaction = Mock(spec=CH9329Interaction)
+    npc.executor.interaction = interaction
+    box = Box(100, 100, width, height)
+    npc._click_once(box, "确认")
+    interaction.click.assert_called_once_with(*box.center(), option_box=box)
+    npc.click_box.assert_not_called()
+    npc.executor.reset_scene.assert_called_once()

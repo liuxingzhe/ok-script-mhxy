@@ -5,6 +5,8 @@ import cv2
 from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
+from mhxy.core.ch9329 import CH9329Interaction
+from mhxy.core.diagnostics import save_timeout
 
 
 class InteractionTimeout(RuntimeError):
@@ -59,13 +61,15 @@ class NpcInteraction:
         point = nearby_ground(self.frame, box, hits)
         return bool(point and self.click(*point, name="走到 NPC 旁", after_sleep=1.6))
 
-    def _step_aside(self, pid, box):
-        self.next_frame()
-        if not self._scene(pid.split(".")[0]):
+    def _prepare_retry(self, pid, box):
+        if not self._scene(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
             return False
         current = self._npc(WORLD.points[pid]["yolo_class"])
-        if not current or max(abs(a-b) for a, b in zip(current.center(), box.center())) > 5:
+        if not current:
             return False
+        if max(abs(a-b) for a, b in zip(current.center(), box.center())) > 5:
+            # 误点地面后视角已变化，下一轮重新稳定定位，不再点地面。
+            return True
         return self._walk_beside(current)
 
     def select(self, box, label, confirm, reason, timeout=8):
@@ -93,17 +97,27 @@ class NpcInteraction:
             try:
                 return self._wait(option, reason)
             except InteractionTimeout:
-                if attempt or not self._step_aside(pid, box):
+                self.next_frame()
+                confirmed = option()
+                if confirmed:
+                    return confirmed
+                if attempt or not self._prepare_retry(pid, box):
                     raise
 
     def _wait(self, condition, reason, timeout=8):
         result = self.wait_until(condition, time_out=timeout, settle_time=0)
         if not result:
+            capture = getattr(getattr(self, "executor", None), "method", None)
+            save_timeout(getattr(capture, "decision_frame", None), reason, getattr(self, "npc_vision", None))
             raise InteractionTimeout(reason)
         return result
 
     def _click_once(self, box, label):
-        if not self.click_box(box, after_sleep=0):
+        interaction = getattr(getattr(self, "executor", None), "interaction", None)
+        if isinstance(interaction, CH9329Interaction) and isinstance(box, Box):
+            interaction.click(*box.center(), option_box=box)
+            self.executor.reset_scene()
+        elif not self.click_box(box, after_sleep=0):
             raise RuntimeError(f"{label}未执行，停止以免重复提交")
 
     def _npc(self, text, yolo_class=None):

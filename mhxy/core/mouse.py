@@ -1,4 +1,5 @@
 import struct
+from random import randint
 from math import hypot
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
@@ -74,7 +75,7 @@ class Mouse:
         if y < 10:
             raise RuntimeError("标题栏不完整，无法激活游戏")
         for offset in (420, 470):
-            x = left + offset
+            x = left + offset + randint(-15, 15)
             area = (slice(y-8, y+22), slice(x-8, x+22))
             if full[y-6:y+7, x-6:x+16].std(axis=(0, 1)).max() < 12:
                 break
@@ -96,7 +97,7 @@ class Mouse:
             raise RuntimeError("未确认标题栏上的系统光标，取消激活")
         self._click_button("left")
         if not self.exit_event.wait(.12):
-            self._move(left + WINDOW[0]//2, top + WINDOW[1]//2)
+            self._move(x + randint(-24, 24), top + randint(48, 88))
 
     def press_f9(self):
         self._key(0x42)
@@ -175,6 +176,10 @@ class Mouse:
         # 仅在起步丢失光标时唤醒一次。悬停和按下前的复核不允许移动。
         cx = self.origin[0] + WINDOW[0]//2
         cy = self.origin[1] + WINDOW[1]//2
+        if self.last_target and self.last_target[0] == self.origin:
+            u, v = self.last_target[1]
+            cx = self.origin[0] + min(max(u, 16), WINDOW[0]-17)
+            cy = self.origin[1] + min(max(v, 16), WINDOW[1]-17)
         panel = locate_tab(frame)
         for dx in (-12, 12, 0):
             if self.vision.blocked(frame) or self.exit_event.is_set():
@@ -193,22 +198,51 @@ class Mouse:
                     return tip, frame
         raise RuntimeError("光标归位后仍未定位，取消移动")
 
-    def move_verified(self, x, y, *, tolerance=2):
+    def move_verified(self, x, y, *, tolerance=2, option_box=None, randomize=False):
         """只移动光标并复核位置，返回实际落点和游戏画面。"""
         if self.origin is None:
             raise RuntimeError("尚未定位窗口")
         left, top = self.origin
         if not (left <= x < left + WINDOW[0] and top <= y < top + WINDOW[1]):
             raise ValueError("目标在游戏窗口外")
-        self.last_target = (self.origin, (x-left, y-top), monotonic())
+        if option_box is not None:
+            box = option_box
+            mx, my = box.width//7, box.height//6
+            if box.height >= 40 and box.height > box.width:
+                # 人物框两侧、头饰和脚边常有透明区域，随机落在躯干内。
+                mx, my = box.width//3, box.height//3
+            x1, x2 = left+box.x+mx, left+box.x+box.width-mx-1
+            y1, y2 = top+box.y+my, top+box.y+box.height-my-1
+            if not (left <= x1 <= x2 < left+WINDOW[0] and top <= y1 <= y2 < top+WINDOW[1]):
+                raise ValueError("点击区域越界")
+        else:
+            x1, x2 = max(left, x-tolerance), min(left+WINDOW[0]-1, x+tolerance)
+            y1, y2 = max(top, y-tolerance), min(top+WINDOW[1]-1, y+tolerance)
+
+        def inside(point):
+            return x1 <= point[0] <= x2 and y1 <= point[1] <= y2
+
+        def adjust(pos, lo, hi):
+            # 越界只修到最近的安全边缘内侧，已在范围内的轴保持不动。
+            pad = min(2, (hi-lo)//2)
+            if pos < lo:
+                return lo+pad-pos
+            return hi-pad-pos if pos > hi else 0
+
         tip, window = self._start_cursor()
+        if option_box is not None or randomize:
+            if inside(tip):
+                x, y = tip
+            else:
+                x, y = randint(x1, x2), randint(y1, y2)
+        self.last_target = (self.origin, (x-left, y-top), monotonic())
         self.errors = []
         command_x, command_y = x, y
         frame = None
         for _ in range(4):
             if self.exit_event.is_set():
                 raise RuntimeError("已停止")
-            if max(abs(x-tip[0]), abs(y-tip[1])) > tolerance:
+            if not inside(tip):
                 if frame is None:
                     self._glide(tip, x, y)
                 else:
@@ -216,10 +250,10 @@ class Mouse:
                 tip, frame = self._settled(tip)
             dx, dy = x-tip[0], y-tip[1]
             self.errors.append((dx, dy))
-            if max(abs(dx), abs(dy)) <= tolerance:
+            if inside(tip):
                 break
-            command_x += dx
-            command_y += dy
+            command_x += adjust(tip[0], x1, x2)
+            command_y += adjust(tip[1], y1, y2)
         else:
             raise RuntimeError("光标修正三次仍超差")
         if frame is None:
@@ -264,10 +298,11 @@ class Mouse:
                 raise RuntimeError("地图坐标修正越界，取消点击")
         raise RuntimeError("地图悬停坐标修正三次仍超差")
 
-    def _same_target(self, final, u, v):
+    def _same_target(self, final, u, v, box=None):
+        cx, cy = box.center() if box is not None else (u, v)
         def centered(hit):
             x1, y1, x2, y2 = hit["xyxy"]
-            return abs((x1+x2)/2-u) <= 5 and abs((y1+y2)/2-v) <= 5
+            return abs((x1+x2)/2-cx) <= 5 and abs((y1+y2)/2-cy) <= 5
 
         old, new = self.vision.detect(self.reference), self.vision.detect(final)
         if any(h["name"].endswith("窗口") for h in old + new):
@@ -280,21 +315,23 @@ class Mouse:
         if current:
             if len(current) != 1 or current[0]["name"] != hit["name"]:
                 return False
-            if centered(current[0]):
-                return True
             x1, y1, x2, y2 = current[0]["xyxy"]
             if not (x1 < u < x2 and y1 < v < y2):
                 return False
+            if centered(current[0]):
+                return True
         # 悬停气泡可挡住 NPC 或改变检测框，复核原框脚下的名字。
         bottom = hit["xyxy"][3]
         area = (slice(bottom, bottom+22), slice(max(0, u-40), u+40))
         before, after = self.reference[area], final[area]
         return name_highlight(before, after)
 
-    def mouse_click(self, x, y, button="left", *, map_target=None):
+    def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
         panel = locate_tab(self.reference)
+        if option_box is not None and panel is not None:
+            raise RuntimeError("地图打开时不能点击对话选项")
         if map_target is not None:
             if button != "left" or panel is None or panel.project(*map_target) != (x-self.origin[0], y-self.origin[1]):
                 raise RuntimeError("未确认目标地图和投影位置")
@@ -303,7 +340,8 @@ class Mouse:
         else:
             if panel is not None and (x-self.origin[0], y-self.origin[1], button) != panel.close_point(self.reference):
                 raise RuntimeError("地图点击缺少悬停校验目标")
-            tip, window = self.move_verified(x, y)
+            tip, window = self.move_verified(x, y, tolerance=4, option_box=option_box, randomize=True)
+            x, y = tip
         if self.vision.blocked(window) or self.exit_event.is_set():
             raise RuntimeError("点击前画面异常或任务已停止")
         _, final = self._verified_frame(tip)
@@ -346,10 +384,28 @@ class Mouse:
                         diff = cv2.absdiff(final[above], self.reference[above])
         if diff.mean() > 30:
             # NPC 待机动画和悬停高亮会改变像素，复核两帧的目标中心与类别。
-            if panel or not self._same_target(final, u, v):
+            if panel or not self._same_target(final, u, v, option_box):
                 raise RuntimeError("点击前目标附近画面已变化")
         self._click_button(button)
         return tip
+
+    def escape_battle(self):
+        """战斗中只允许点击经过复核的逃跑按钮。"""
+        _, frame = self._cursor_frame()
+        target = self.vision.escape_button(frame)
+        if not target or self.vision.captcha(frame):
+            raise RuntimeError("未确认逃跑按钮或存在验证码")
+        x, y = target
+        left, top = self.origin
+        # 场内可能是剑形光标，移到按钮右半部后再核对箭头和菜单。
+        self._move(left+x+randint(12, 18), top+y+randint(-3, 3))
+        tip, _ = self._settled(None)
+        if not (6 <= tip[0]-left-x <= 22 and abs(tip[1]-top-y) <= 7):
+            raise RuntimeError("光标不在逃跑按钮内")
+        _, final = self._verified_frame(tip)
+        if self.vision.captcha(final) or self.vision.escape_button(final) != target or self.exit_event.is_set():
+            raise RuntimeError("逃跑前战斗菜单变化")
+        self._click_button("left")
 
     def _click_button(self, button):
         if self.exit_event.is_set():

@@ -7,6 +7,7 @@ import numpy as np
 
 from mhxy.core.vision import locations
 from mhxy.core.world_map import WORLD
+from mhxy.core.diagnostics import save_timeout
 
 
 @dataclass(frozen=True)
@@ -106,10 +107,13 @@ class Walker:
 
     def wait(self, check, timeout, reason):
         deadline = monotonic() + timeout
+        frame = None
         while monotonic() < deadline:
-            result = check(self.frame())
+            frame = self.frame()
+            result = check(frame)
             if result:
                 return result
+        save_timeout(frame, reason, self.vision)
         raise RuntimeError(reason)
 
     def walk(self, scene, x, y, tolerance=3):

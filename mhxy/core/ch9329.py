@@ -9,7 +9,7 @@ class CH9329Interaction(BaseInteraction):
         self.enabled = enabled
         self.last_click_frame = None
 
-    def click(self, x=-1, y=-1, *, key="left", map_target=None, **_):
+    def click(self, x=-1, y=-1, *, key="left", map_target=None, option_box=None, **_):
         if not self.enabled or self.capture.exit_event.is_set():
             raise RuntimeError("CH9329 输入未启用或已停止")
         origin, frame_id = self.capture.origin, self.capture.frame_id
@@ -30,6 +30,8 @@ class CH9329Interaction(BaseInteraction):
         bot.hardware.reference = reference
         bot.hardware.origin = origin
         options = {"map_target": map_target} if map_target is not None else {}
+        if option_box is not None:
+            options["option_box"] = option_box
         if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
             raise RuntimeError("CH9329 未确认点击，停止且不重复提交")
 
@@ -43,6 +45,13 @@ class CH9329Interaction(BaseInteraction):
     def press_f9(self):
         self._check_keyboard(None)
         self.capture.bot.hardware.press_f9()
+
+    def escape_battle(self):
+        if not self.enabled or self.capture.exit_event.is_set() or self.capture.origin is None:
+            raise RuntimeError("无法确认战斗窗口")
+        mouse = self.capture.bot.hardware
+        mouse.origin = self.capture.origin
+        mouse.escape_battle()
 
     def _check_keyboard(self, expected_panel):
         from mhxy.core.tab_map import locate_tab
