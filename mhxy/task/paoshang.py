@@ -385,10 +385,16 @@ class Task(Navigator, BaseTask):
                 slots = self._open_shop(pid)
                 active = pid
             cash = self._balance(pid)
-            if item in slots and cash >= price and self._quote(item, slots[item]) == price:
-                balance = self._buy_max(pid, item, slots, cash, price, quoted_at)
-                if balance is not None:
-                    cash = balance
+            if item not in slots or cash < price:
+                continue
+            live = self._quote(item, slots[item])
+            if live > price:
+                self.log_info(f"{item}报价 {price}，现价 {live}，跳过涨价商品")
+                continue
+            self.log_info(f"{pid}直接买入{item}，现价 {live}")
+            balance = self._buy_max(pid, item, slots, cash, live, quoted_at)
+            if balance is not None:
+                cash = balance
         if active:
             self._close_shop()
         return cash
@@ -419,8 +425,25 @@ class Task(Navigator, BaseTask):
         return balance
 
     def _balance(self, pid, before=None):
+        dismissed = False
+
         def read():
-            values = shop_numbers(self.ocr(), {}, self.frame, self.npc_vision)
+            nonlocal dismissed
+            boxes = self.ocr()
+            if before is not None:
+                self._check_merchant_notice(boxes)
+                receipt = text_at(boxes, r"买入了|买到了|购买了|买下了|购得|购买成功|交易成功|你花费了", (55, 130, 585, 355))
+                dialogs = [h for h in self.npc_vision.detect(self.frame) if h["name"] == "对话窗口"]
+                if receipt or dialogs:
+                    if not dismissed and len(dialogs) <= 1:
+                        if not receipt:
+                            # 仅点击对话正文上部，避开交易窗口下方的确认按钮。
+                            l, t, r, b = dialogs[0]["xyxy"]
+                            receipt = Box((l+r)//2-10, t+(b-t)//4, 20, 8, name="交易提示")
+                        self._click_once(receipt, "关闭买入提示")
+                        dismissed = True
+                    return None
+            values = shop_numbers(boxes, {}, self.frame, self.npc_vision)
             if values and (before is None or values[0] < before):
                 return (values[0],)  # 余额为零也是有效结果
 
@@ -554,7 +577,16 @@ class Task(Navigator, BaseTask):
             raise RuntimeError("无法确认货商窗口位置")
         prices = {}
         for item, slot in sorted(stock.items(), key=lambda pair: pair[1]):
-            prices[item] = self._quote(item, slot, origin=origin)
+            price = self._quote(item, slot, origin=origin)
+            # 超出攻略正常波动范围时，先移开提示框，在当前店重新读数字。
+            base = next(goods[item] for goods in REFERENCE_PRICES.values() if item in goods)
+            if price * 4 < base * 3:
+                capture = self.executor.method
+                left, top = capture.origin
+                capture.bot.hardware.move_verified(left+origin[0]+84+51*slot, top+origin[1]+145, tolerance=3)
+                price = self._wait(stable(lambda: selected_price(self.frame, (), slot, origin=origin)),
+                                   f"{item}低价未确认", timeout=3)
+            prices[item] = price
         return prices
 
     def _close_shop(self, stock=None):
