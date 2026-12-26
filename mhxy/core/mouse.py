@@ -347,34 +347,6 @@ class Mouse:
         area = (slice(b, b+22), slice(max(0, center-40), center+40))
         return name_highlight(self.reference[area], final[area])
 
-    def _same_target(self, final, u, v, box=None):
-        cx, cy = box.center() if box is not None else (u, v)
-        def centered(hit):
-            x1, y1, x2, y2 = hit["xyxy"]
-            return abs((x1+x2)/2-cx) <= 5 and abs((y1+y2)/2-cy) <= 5
-
-        old, new = self.vision.detect(self.reference), self.vision.detect(final)
-        if any(h["name"].endswith("窗口") for h in old + new):
-            return False
-        targets = [h for h in old if centered(h)]
-        if len(targets) != 1:
-            return False
-        hit = targets[0]
-        current = [h for h in new if centered(h) or h["name"] == hit["name"]]
-        if current:
-            if len(current) != 1 or current[0]["name"] != hit["name"]:
-                return False
-            x1, y1, x2, y2 = current[0]["xyxy"]
-            if not (x1 < u < x2 and y1 < v < y2):
-                return False
-            if centered(current[0]):
-                return True
-        # 悬停气泡可挡住 NPC 或改变检测框，复核原框脚下的名字。
-        bottom = hit["xyxy"][3]
-        area = (slice(bottom, bottom+22), slice(max(0, u-40), u+40))
-        before, after = self.reference[area], final[area]
-        return name_highlight(before, after)
-
     def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
@@ -394,43 +366,22 @@ class Mouse:
         if self.vision.blocked(window) or self.exit_event.is_set():
             raise RuntimeError("点击前画面异常或任务已停止")
         _, final = self._verified_frame(tip)
-        # 鼠标覆盖目标右下角，复查其左侧背景，防止对话消失后误点。
         left, top = self.origin
         u, v = x - left, y - top
-        region = (slice(max(0, v-16), v+12), slice(max(0, u-28), u-2))
         if u < 12 or v < 4:
             raise RuntimeError("目标过于靠近边界")
-        patch = final[region]
-        reference = self.reference[region]
         if panel is not None:
             if locate_tab(final) != panel:
                 raise RuntimeError("点击前地图已变化")
             if map_target is not None:
                 if read_hover(final, (u, v)) != actual or self.vision.blocked(final):
                     raise RuntimeError("点击前悬停坐标变化或地图被遮挡")
-                # 光标移入会高亮地图标签。只比较坐标已稳定后的两帧。
-                patch = patch[-10:]
-                reference = window[region][-10:]
-                if cv2.absdiff(patch, reference).mean() > 30:
-                    # 延迟高亮时再取一帧；不能以文字颜色代替悬停坐标。
-                    label = (slice(max(0, v-14), v+8), slice(max(0, u-40), u+40))
-                    if name_highlight(self.reference[label], final[label], on_map=True):
-                        reference = patch
-                        final = self._hover_frame(tip, panel)
-                        if read_hover(final, (u, v)) != actual:
-                            raise RuntimeError("高亮后悬停坐标变化")
-                        patch = final[region][-10:]
-        diff = cv2.absdiff(patch, reference)
-        if diff.mean() > 30 and panel is None:
-            # 相邻目标间移动时，上一帧的箭头可能正好盖住复核区。
-            old = cursor_tip(self.reference)
-            if old:
-                h, w = template("cursor.png").shape[:2]
-                if old[0]+w >= u-28 and old[0] < u-2 and old[1]+h >= v-16 and old[1] < v+12:
-                    # 左侧被挡时改看目标正上方，两个光标都不能覆盖复核区。
-                    if v >= 22 and (old[0]+w < u-10 or old[1] >= v):
-                        above = (slice(v-22, v-3), slice(u-10, u+16))
-                        diff = cv2.absdiff(final[above], self.reference[above])
+                # 地图标签高亮时只复核悬停坐标。
+                label = (slice(max(0, v-14), v+8), slice(max(0, u-40), u+40))
+                if name_highlight(self.reference[label], final[label], on_map=True):
+                    final = self._hover_frame(tip, panel)
+                    if read_hover(final, (u, v)) != actual:
+                        raise RuntimeError("高亮后悬停坐标变化")
         if getattr(option_box, "name", None) == "传送点":
             hits = self.vision.detect(final)
             if self.vision.blocked(final) or any(h["name"].endswith("窗口") for h in hits):
@@ -459,10 +410,6 @@ class Mouse:
                     raise MerchantMoved("点击前光标偏离商人躯干")
             elif not self._merchant_highlighted(final, u, v):
                 raise MerchantMoved("商人框消失且未确认原地名字高亮")
-        elif diff.mean() > 30:
-            # NPC 待机动画和悬停高亮会改变像素，复核两帧的目标中心与类别。
-            if panel or not self._same_target(final, u, v, option_box):
-                raise TargetChanged("点击前目标附近画面已变化")
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         if self.trace is not None:

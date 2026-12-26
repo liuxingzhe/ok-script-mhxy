@@ -61,7 +61,7 @@ def test_delayed_label_highlight_rechecks_coordinates(last):
 
 
 @pytest.mark.parametrize("changed_after_hover", [False, True])
-def test_map_highlight_only_allowed_before_stable_hover(changed_after_hover):
+def test_map_background_change_does_not_cancel_stable_coordinates(changed_after_hover):
     panel = changan_panel()
     point = (299, 114)
     u, v = panel.project(*point)
@@ -78,13 +78,22 @@ def test_map_highlight_only_allowed_before_stable_hover(changed_after_hover):
     with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
         "mhxy.core.mouse.read_hover", return_value=point
     ):
-        if changed_after_hover:
-            with pytest.raises(RuntimeError, match="画面已变化"):
-                mouse.mouse_click(u, v, map_target=point)
-            mouse._send.assert_not_called()
-        else:
-            assert mouse.mouse_click(u, v, map_target=point) == (u, v)
-            assert mouse._send.call_count == 2
+        assert mouse.mouse_click(u, v, map_target=point) == (u, v)
+        assert mouse._send.call_count == 2
+
+
+def test_click_ignores_animated_background():
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = np.zeros((480, 640, 3), np.uint8)
+    final = mouse.reference.copy()
+    final[120:160, 90:120] = 255
+    mouse.vision.blocked.return_value = False
+    mouse.move_verified = Mock(return_value=((120, 140), final))
+    mouse._verified_frame = Mock(return_value=((120, 140), final))
+    mouse._click_button = Mock()
+    assert mouse.mouse_click(120, 140) == (120, 140)
+    mouse._click_button.assert_called_once_with("left")
 
 
 @pytest.mark.parametrize("samples,success,moves", [
