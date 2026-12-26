@@ -146,7 +146,7 @@ def test_stationary_merchant_miss_does_not_click_ground(npc):
     npc.wait_until.return_value = None
     with pytest.raises(InteractionTimeout):
         npc.interact("changan.merchant", lambda: None, "未打开对话")
-    assert npc._target.call_count == npc.click_box.call_count == 2
+    assert npc._target.call_count == npc.click_box.call_count == 3
     npc.click.assert_not_called()
 
 
@@ -281,3 +281,27 @@ def test_diyu_step_then_f9_only_if_still_hidden(npc, monkeypatch):
     assert npc._target("diyu.goods_merchant", walking=True) is visible
     npc._step_aside.assert_called_once()
     npc.executor.interaction.press_f9.assert_called_once()
+
+
+def test_merchant_hidden_after_missed_click_steps_then_reacquires(npc):
+    npc.frame = np.random.default_rng(11).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    npc._step_aside = Mock(return_value=True)
+    old, new = Box(224, 187, 49, 96), Box(365, 162, 48, 82)
+    npc._target.side_effect = [InteractionTimeout("暂时被挡"), new]
+    npc.wait_until.side_effect = [None, "我要交易"]
+    assert npc.interact("diyu.merchant", lambda: None, "失败", located=old) == "我要交易"
+    assert npc._step_aside.call_count == 2
+    first, second = [c.args[0] for c in npc.click_box.call_args_list]
+    assert first.center() == old.center()
+    assert max(abs(a-b) for a,b in zip(second.center(), new.center())) <= 1
+    assert second.width < first.width
+
+
+def test_merchant_retry_never_walks_into_dialog(npc):
+    npc.wait_until.return_value = None
+    npc.npc_vision.detect.return_value = [{"name": "对话窗口"}]
+    npc._target.return_value = Box(224, 187, 49, 96)
+    with pytest.raises(InteractionTimeout):
+        npc.interact("diyu.merchant", lambda: None, "失败")
+    npc.click.assert_not_called()
+    npc.click_box.assert_called_once()

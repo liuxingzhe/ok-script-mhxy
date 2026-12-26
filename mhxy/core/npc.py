@@ -105,13 +105,33 @@ class NpcInteraction:
                 return False
             if not any(h["name"] == point["yolo_class"] for h in hits) and isinstance(
                     self.executor.interaction, CH9329Interaction):
-                # 移出气泡范围后重新识别，不点地面。
+                # 先移开光标，排除悬浮气泡。
                 capture = self.executor.method
                 left, top = capture.origin
-                x, y = box.center()
-                offset = randint(66, 92)
-                capture.bot.hardware.move_verified(left+x+(offset if x < self.frame.shape[1]//2 else -offset),
-                                                   top+y, tolerance=6)
+                # 误点地面后商人可能已经移到画面中央，不再按旧框向中央偏移。
+                cx = self.frame.shape[1] // 2
+                side = 1 if box.center()[0] < cx else -1
+                capture.bot.hardware.move_verified(left+cx+side*randint(106, 132), top+145, tolerance=6)
+                self.next_frame()
+            before = self.frame
+            self.sleep(.45)
+            self.next_frame()
+            if not self._scene(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
+                return False
+            hits = self.npc_vision.detect(self.frame)
+            if any(h["name"].endswith("窗口") for h in hits):
+                return False
+            merchants = [h for h in hits if h["name"] == point["yolo_class"]]
+            if len(merchants) > 1:
+                return False
+            # 已经错开就直接重新瞄准。目标消失或仍与角色重叠时才走一步。
+            if merchants:
+                l, t, r, b = merchants[0]["xyxy"]
+                h, w = self.frame.shape[:2]
+                if not (l <= w//2 <= r and t <= h//2 and b >= h//2-80):
+                    return True
+            if scene_still(before, self.frame):
+                self._step_aside()
                 self.next_frame()
             return True
         current = self._npc(point["yolo_class"])
@@ -144,32 +164,38 @@ class NpcInteraction:
             return self._wait(option, reason)
         point = WORLD.points[pid]
         merchant = is_merchant(point)
-        for attempt in range(2):
+        attempts = 3 if merchant else 2
+        last_box = None
+        for attempt in range(attempts):
             box = None
             try:
                 with trace_task(self, pid, point["name"], attempt) as trace:
-                    box = located if not attempt and located is not None else self._target(pid)
+                    if merchant and attempt:
+                        box = self._target(pid, retry=True)
+                    else:
+                        box = located if located is not None else self._target(pid)
+                    last_box = box
                     if trace:
                         trace.target(box, self.executor.method)
                     if merchant and isinstance(box, Box):
-                        # 保留完整检测框供诊断，点击区域与按下前的躯干复核一致。
+                        # 首次点躯干，重试时收窄到中心附近，避开轮廓。
                         x, y = box.center()
                         if box.width < 10 or box.height < 20:
                             raise RuntimeError("商人检测框过小，取消点击")
-                        w, h = box.width//3, box.height//3
+                        w, h = (8, 10) if attempt else (box.width//3, box.height//3)
                         box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
                     self._click_once(box, point["name"])
                     return self._wait(option, reason)
             except (InteractionTimeout, TargetChanged) as error:
-                if box is None:
+                if last_box is None or (box is None and not merchant):
                     raise
                 self.next_frame()
                 confirmed = option()
                 if confirmed:
                     return confirmed
-                if attempt:
+                if attempt + 1 == attempts:
                     raise
-                if isinstance(error, (InteractionTimeout, MerchantMoved)) and not self._prepare_retry(pid, box):
+                if isinstance(error, (InteractionTimeout, MerchantMoved)) and not self._prepare_retry(pid, last_box):
                     raise
 
     def _wait(self, condition, reason, timeout=8):
