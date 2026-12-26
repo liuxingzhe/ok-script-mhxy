@@ -6,6 +6,7 @@ import cv2
 import numpy as np
 
 from mhxy.core.world_map import WORLD
+from mhxy.core.ui_windows import window_hits
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
 
 
@@ -84,6 +85,7 @@ class Vision:
     def __init__(self):
         self._predict_lock = Lock()
         self._window = _FrameResult()
+        self._panels = _FrameResult()
         self._hits = _FrameResult()
         self._text_cache = _FrameResult()
         self._location = _FrameResult()
@@ -97,15 +99,19 @@ class Vision:
         with self._predict_lock:
             self.model.predict(np.zeros((480, 640, 3), np.uint8), verbose=False)
 
-    def detect(self, frame):
-        return [hit.copy() for hit in self._hits.get(frame, self._detect)]
+    def detect(self, frame, *, windows_only=False):
+        hits = self._panels.get(frame, window_hits)
+        if not hits and not windows_only:
+            hits = self._hits.get(frame, self._detect)
+        return [hit.copy() for hit in hits]
 
     def _detect(self, frame):
         with self._predict_lock:
             result = self.model.predict(frame, conf=.5, verbose=False)[0]
         return [dict(name=result.names[int(label)], confidence=float(score),
                      xyxy=tuple(round(v) for v in coords))
-                for *coords, score, label in result.boxes.data.tolist()]
+                for *coords, score, label in result.boxes.data.tolist()
+                if not result.names[int(label)].endswith("窗口")]
 
     def draw_debug(self, frame, data):
         image = frame.copy()

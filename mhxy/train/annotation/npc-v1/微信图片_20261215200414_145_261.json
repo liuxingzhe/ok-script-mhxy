@@ -4,94 +4,24 @@
   "checked": false,
   "shapes": [
     {
-      "review_status": "pending",
       "label": "传送点",
-      "score": null,
       "points": [
         [
-          260.3225806451613,
-          102.36559139784947
+          256,
+          24
         ],
         [
-          301.72043010752685,
-          102.36559139784947
-        ],
-        [
-          301.72043010752685,
-          193.22580645161293
-        ],
-        [
-          260.3225806451613,
-          193.22580645161293
+          371,
+          191
         ]
       ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
       "shape_type": "rectangle",
+      "group_id": null,
       "flags": {},
-      "attributes": {},
-      "kie_linking": []
-    },
-    {
-      "review_status": "pending",
-      "label": "传送点",
+      "difficult": true,
       "score": null,
-      "points": [
-        [
-          330.752688172043,
-          125.48387096774195
-        ],
-        [
-          369.4623655913978,
-          125.48387096774195
-        ],
-        [
-          369.4623655913978,
-          195.3763440860215
-        ],
-        [
-          330.752688172043,
-          195.3763440860215
-        ]
-      ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
-      "shape_type": "rectangle",
-      "flags": {},
-      "attributes": {},
-      "kie_linking": []
-    },
-    {
-      "review_status": "pending",
-      "label": "光标",
-      "score": null,
-      "points": [
-        [
-          165.51282051282053,
-          186.15384615384616
-        ],
-        [
-          202.6923076923077,
-          186.15384615384616
-        ],
-        [
-          202.6923076923077,
-          222.05128205128207
-        ],
-        [
-          165.51282051282053,
-          222.05128205128207
-        ]
-      ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
-      "shape_type": "rectangle",
-      "flags": {},
-      "attributes": {},
-      "kie_linking": []
+      "description": "大唐国境地府入口，洞口及传送圈",
+      "attributes": {}
     }
   ],
   "imagePath": "微信图片_20261215200414_145_261.png",

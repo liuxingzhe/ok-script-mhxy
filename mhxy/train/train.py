@@ -14,10 +14,16 @@ from pathlib import Path
 import torch
 from ultralytics import YOLO
 
+if __package__:
+    from . import trainlabels
+else:
+    import trainlabels
+
 ROOT = Path(__file__).resolve().parent
 
 if __name__ == "__main__":
 
+    trainlabels.main()
     device = 0 if torch.cuda.is_available() else "cpu"
 
     print(f"训练设备: {device}")
@@ -25,7 +31,7 @@ if __name__ == "__main__":
     model = YOLO(str(ROOT / "yolo26n.pt"))
 
     model.train(
-        data=str(ROOT / "dataset/data.yaml"),
+        data=str(trainlabels.TARGET / "data.yaml"),
 
         epochs=150,
         imgsz=640,
@@ -48,7 +54,7 @@ if __name__ == "__main__":
 
         # 保存训练结果
         project=str(ROOT / "runs"),
-        name="mhxy_yolo26n_v2",
+        name="mhxy_yolo26n_v3",
         plots=True
     )
 

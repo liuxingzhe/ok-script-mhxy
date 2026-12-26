@@ -124,7 +124,8 @@ def test_manual_purchase_uses_latest_balance(tmp_path):
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=100):
         Task._market(task, "changan", "地府")
     assert task._shop.call_count == 2
-    assert task._purchase.call_args.args[2:4] == (35500, {"佛珠": (11, 1)})
+    task._purchase.assert_not_called()
+    task._market.assert_called_once_with("beiju", None)
 
 
 def test_refresh_restarts_at_current_merchant(tmp_path):
@@ -162,7 +163,7 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
 
     restarted = Mock(ticket_id=None)
     restarted._purchase.side_effect = lambda scene, observed, cash, cargo, now, active, slots: cash
-    restarted._shop.return_value = ({"佛珠": 6700}, 40000, {"佛珠": 90}, {"纸钱": (11, 18)}, {"纸钱": 1700}, {"佛珠": 0})
+    restarted._shop.return_value = ({"佛珠": 6700}, 40000, {"佛珠": 90}, {}, {}, {"佛珠": 0})
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=595):
         prices = Task._market(restarted, "changan", "地府")
     restarted._shop.assert_called_once_with("changan.merchant", None)
@@ -286,7 +287,7 @@ def test_talk_orders_navigation_dialog_and_confirmation():
 
 
 @pytest.mark.parametrize("refresh, later, visits", [
-    ("05:10", 309, 1), ("05:10", 310, 2), ("05:10", 610, 2), (None, 200, 2),
+    ("05:10", 309, 1), ("05:10", 310, 1), ("05:10", 610, 2), (None, 200, 1),
 ])
 def test_price_history(tmp_path, refresh, later, visits):
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.SECOND_REFRESH", refresh):
@@ -294,7 +295,7 @@ def test_price_history(tmp_path, refresh, later, visits):
             task = Mock(ticket_id=None)
             task._purchase.side_effect = lambda scene, observed, cash, cargo, now, active, slots: cash
             task._shop.side_effect = [
-                ({"佛珠": 6200}, 42000, {"佛珠": 90}, {"纸钱": (11, 2)}, {"纸钱": p}, {"佛珠": 0})
+                ({"佛珠": 6200}, 42000, {"佛珠": 90}, {}, {}, {"佛珠": 0})
                 for p in (1500, 1600)]
             with patch("mhxy.task.paoshang.time", return_value=instant):
                 Task._market(task, "changan", "地府")
@@ -304,7 +305,7 @@ def test_price_history(tmp_path, refresh, later, visits):
             assert entry is None
         else:
             assert entry["买价"] == {"佛珠": 6200}
-            assert entry["卖价"] == ({"纸钱": 1500} if visits == 1 else {})
+            assert entry["卖价"] == {}
         files = list((tmp_path / "mhxy/logs/prices").glob("*.jsonl"))
         report = json.loads((tmp_path / "mhxy/logs/prices/changan-prices.json").read_text(encoding="utf8"))
         assert report["报价时间"] == datetime.fromtimestamp(later).strftime("%Y-%m-%d %H:%M:%S")
@@ -313,11 +314,11 @@ def test_price_history(tmp_path, refresh, later, visits):
         rows = [json.loads(line) for line in files[0].read_text(encoding="utf8").splitlines()]
         assert len(rows) == 2 + visits
         assert sum(bool(row["买价"]) for row in rows) == (4 if later == 610 else 2)
-        assert sum(bool(row["卖价"]) for row in rows) == (2 if visits == 1 else 4)
+        assert not any(row["卖价"] for row in rows)
         ledger = tmp_path / "mhxy/logs/trades" / files[0].name
         observations = [json.loads(line) for line in ledger.read_text(encoding="utf8").splitlines()]
         assert [row["操作"] for row in observations] == ["核对", "核对"]
-        assert observations[0]["持货"] == {"纸钱": 2}
+        assert observations[0]["持货"] == {}
         assert observations[0]["票号"] is None
 
 
@@ -403,8 +404,8 @@ def test_purchase_uses_cheapest_then_latest_cash():
     task._quote.side_effect = [3400, 3650]
     task._buy_max.side_effect = [8328, 1028]
     with patch("mhxy.task.paoshang.time", return_value=100):
-        assert Task._purchase(task, "地府", offers, 15128, {}, 100) == 1028
-    assert [(c.args[0], c.args[3]) for c in task._buy_max.call_args_list] == [("b", 15128), ("a", 8328)]
+        assert Task._purchase(task, "地府", offers, 15128, {}, 100) == 8328
+    assert [(c.args[0], c.args[3]) for c in task._buy_max.call_args_list] == [("b", 15128)]
 
 
 @pytest.mark.parametrize("cash, remaining, expected", [(9000, 2000, 1), (3000, 0, 0)])
@@ -512,14 +513,41 @@ def test_diyu_low_cash_skips_both_quotes_and_goes_north(tmp_path):
     task._quote.assert_not_called()
     task._quotes.assert_not_called()
     task._close_shop.assert_called_once()
-    task.goto.assert_called_once_with("北俱芦洲")
+    task._market.assert_called_once_with("beiju", None)
 
 
 def test_diyu_north_route():
     from mhxy.core.navigator import plan_route
-    from mhxy.task.paoshang import leave_diyu
-    assert not leave_diyu(1059, {})
-    assert not leave_diyu(3000, {"纸钱": (16, 16)})
+    from mhxy.task.paoshang import sale_market
+    assert sale_market({"纸钱": (16, 16)}) == "beiju"
+    assert sale_market({"香油": (0, None)}) == "changan"
     route = plan_route("地府", "北俱", carrying_ticket=True, allowed=Task.routes)
     assert [name for name, _ in route] == [
         "大唐国境", "赤水洲", "女魃墓", "东海岩洞", "东海湾", "傲来国", "花果山", "北俱芦洲"]
+
+def test_sale_compares_only_cargo_and_uses_higher_bid(tmp_path):
+    task = Mock(ticket_id=None)
+    task._shop.side_effect = lambda *a, **kw: Task._shop(task, *a, **kw)
+    task._shop_state.return_value = 1059, {}, {"纸钱": (16, 16)}
+    task._quote.side_effect = [5500, 4900]
+    task._sell.return_value = 89059
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=100):
+        Task._market(task, "beiju", None)
+    task._purchase.assert_not_called()
+    task._quotes.assert_not_called()
+    assert task._sell.call_args.args[2]["纸钱"]["商人"] == "北俱商人"
+    assert all(c.kwargs["selling"] for c in task._quote.call_args_list)
+
+
+def test_sale_clicks_right_side_once(tmp_path):
+    task = Mock(ticket_id=None)
+    task._shop_state.return_value = 1059, {}, {"纸钱": (16, 16)}
+    task._quote.return_value = 5500
+    task._balance.return_value = 89059
+    task._wait.side_effect = lambda check, *a, **kw: check() or check()
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch("mhxy.task.paoshang.selected_price", return_value=5500), patch("mhxy.task.paoshang.cargo_slots", return_value={"纸钱": (16, 16)}):
+        Task._sell(task, "beiju.goods_merchant", ("beiju.merchant", "beiju.goods_merchant"),
+                   {"纸钱": {"商人": "北俱商人", "单价": 5500}}, 1059)
+    task._open_shop.assert_called_once_with("beiju.merchant")
+    assert [c.args[0].x for c in task._click_once.call_args_list] == [345, 372]
+    task._balance.assert_called_once_with("beiju.merchant", before=1059, selling=True)

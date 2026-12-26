@@ -18,7 +18,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent
 
 SOURCE = ROOT / "annotation"
-TARGET = ROOT / "dataset"
+TARGET = ROOT / "dataset-v3"
 
 VAL_RATIO = 0.2
 SEED = 42
@@ -53,11 +53,13 @@ def main():
             path.read_text(encoding="utf-8-sig")
         )
 
+        if data.get("flags", {}).get("skip_npc_training"):
+            continue
+
         image = path.parent / Path(data["imagePath"]).name
 
         if not image.is_file():
-            print(f"跳过，图片不存在: {image}")
-            continue
+            raise FileNotFoundError(f"标注缺少对应图片: {image}")
 
         if image.suffix.lower() not in IMAGE_SUFFIXES:
             continue
@@ -77,6 +79,9 @@ def main():
 
             label = shape["label"].strip()
             label = LABEL_MAP.get(label, label)
+
+            if label == "光标" or label.endswith("窗口"):  # 模板识别，保留同图的 NPC 和传送点。
+                continue
 
             points = shape["points"]
 

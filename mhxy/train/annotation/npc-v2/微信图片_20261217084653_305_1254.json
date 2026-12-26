@@ -1,37 +1,29 @@
 {
   "version": "4.3.4",
-  "flags": {},
+  "flags": {
+    "skip_npc_training": true
+  },
   "checked": false,
   "shapes": [
     {
-      "review_status": "pending",
       "label": "商人",
-      "score": null,
       "points": [
         [
-          487.5257731958763,
-          282.2680412371134
+          500,
+          285
         ],
         [
-          539.0721649484536,
-          282.2680412371134
-        ],
-        [
-          539.0721649484536,
-          323.50515463917526
-        ],
-        [
-          487.5257731958763,
-          323.50515463917526
+          532,
+          319
         ]
       ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
       "shape_type": "rectangle",
+      "group_id": null,
       "flags": {},
-      "attributes": {},
-      "kie_linking": []
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
     }
   ],
   "imagePath": "微信图片_20261217084653_305_1254.png",

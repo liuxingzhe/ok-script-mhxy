@@ -223,7 +223,7 @@ class NpcInteraction:
             return self._unique(text)
         frame = self.frame
         hits = vision.detect(frame)
-        if any(hit["name"] in {"地图窗口", "对话窗口", "输入窗口", "飞行旗窗口"} for hit in hits):
+        if any(hit["name"].endswith("窗口") for hit in hits):
             return None
         matches = [hit for hit in hits if hit["name"] == (yolo_class or text)]
         if len(matches) != 1:

@@ -1,37 +1,29 @@
 {
   "version": "4.3.4",
-  "flags": {},
+  "flags": {
+    "skip_npc_training": true
+  },
   "checked": false,
   "shapes": [
     {
-      "review_status": "pending",
       "label": "帮派主管",
-      "score": null,
       "points": [
         [
-          176.18556701030926,
-          9.07216494845359
+          188,
+          14
         ],
         [
-          222.57731958762884,
-          9.07216494845359
-        ],
-        [
-          222.57731958762884,
-          80.2061855670103
-        ],
-        [
-          176.18556701030926,
-          80.2061855670103
+          217,
+          75
         ]
       ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
       "shape_type": "rectangle",
+      "group_id": null,
       "flags": {},
-      "attributes": {},
-      "kie_linking": []
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
     }
   ],
   "imagePath": "微信图片_20261217084417_231_1254.png",

@@ -165,7 +165,7 @@ class InteractionTrace:
         result = self.frames.get("result")
         if result is not None and self.clicked:
             try:
-                hits = capture.bot.vision.detect(result)
+                hits = capture.bot.vision.detect(result, windows_only=True)
                 self.data["结果帧检测到对话窗口"] = any(h["name"] == "对话窗口" for h in hits)
             except Exception:
                 logging.exception("现场窗口检测失败")

@@ -4,34 +4,24 @@
   "checked": false,
   "shapes": [
     {
-      "review_status": "pending",
       "label": "帮派主管",
-      "score": null,
       "points": [
         [
-          444.22680412371136,
-          52.37113402061854
+          443,
+          54
         ],
         [
-          475.1546391752577,
-          52.37113402061854
-        ],
-        [
-          475.1546391752577,
-          128.659793814433
-        ],
-        [
-          444.22680412371136,
-          128.659793814433
+          471,
+          122
         ]
       ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
       "shape_type": "rectangle",
+      "group_id": null,
       "flags": {},
-      "attributes": {},
-      "kie_linking": []
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
     }
   ],
   "imagePath": "微信图片_20261217084723_88_735.png",

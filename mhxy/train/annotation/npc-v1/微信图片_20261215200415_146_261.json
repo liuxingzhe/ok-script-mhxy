@@ -4,34 +4,24 @@
   "checked": false,
   "shapes": [
     {
-      "review_status": "pending",
       "label": "传送点",
-      "score": null,
       "points": [
         [
-          216.77419354838713,
-          120.64516129032259
+          196,
+          24
         ],
         [
-          309.78494623655916,
-          120.64516129032259
-        ],
-        [
-          309.78494623655916,
-          191.0752688172043
-        ],
-        [
-          216.77419354838713,
-          191.0752688172043
+          311,
+          191
         ]
       ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
       "shape_type": "rectangle",
+      "group_id": null,
       "flags": {},
-      "attributes": {},
-      "kie_linking": []
+      "difficult": true,
+      "score": null,
+      "description": "大唐国境地府入口，洞口及传送圈",
+      "attributes": {}
     }
   ],
   "imagePath": "微信图片_20261215200415_146_261.png",

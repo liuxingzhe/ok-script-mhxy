@@ -101,6 +101,7 @@
     },
     {
       "id": "beiju",
+      "market_order": ["merchant", "goods_merchant"],
       "supports_tab_map": true,
       "name": "北俱芦洲",
       "aliases": ["北俱"],
@@ -182,7 +183,7 @@
     {"id": "jiaowai.beiju_exit.to_beiju", "from": "jiaowai.beiju_exit", "to_map": "beiju", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "jiaowai.changshou_exit.to_changshou", "from": "jiaowai.changshou_exit", "to_map": "changshou", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "changshou.jiaowai_exit.to_jiaowai", "from": "changshou.jiaowai_exit", "to_map": "jiaowai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "beiju.station.to_changan", "from": "beiju.station", "to_map": "changan", "action": "talk_transfer", "option_text": "是的，我要", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "observed"},
+    {"id": "beiju.station.to_changan", "enabled": true, "from": "beiju.station", "to_map": "changan", "action": "talk_transfer", "option_text": "是的，我要", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "observed"},
     {"id": "guild.vault_entrance.to_vault", "from": "guild.vault_entrance", "to_map": "vault", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "pending"}
   ]
 }

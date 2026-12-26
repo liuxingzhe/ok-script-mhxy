@@ -4,22 +4,22 @@
   "shapes": [
     {
       "label": "传送点",
-      "score": 0.8605366945266724,
       "points": [
         [
-          364.95269775390625,
-          130.2640380859375
+          358,
+          24
         ],
         [
-          477.65423583984375,
-          199.47348022460938
+          473,
+          191
         ]
       ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
       "shape_type": "rectangle",
+      "group_id": null,
       "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "大唐国境地府入口，洞口及传送圈",
       "attributes": {}
     }
   ],

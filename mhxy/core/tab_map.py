@@ -6,7 +6,9 @@ from time import monotonic
 import cv2
 import numpy as np
 
+from mhxy.config.device import ASSETS
 from mhxy.core.vision import locations
+from mhxy.core.ui_windows import window_hits
 from mhxy.core.window_close import close_areas, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.diagnostics import save_timeout
@@ -59,6 +61,10 @@ PANELS = {
 }
 
 
+with np.load(ASSETS / "tab_titles.npz") as _titles:
+    TAB_TITLES = dict(_titles)
+
+
 def _border_panel(frame):
     bright = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) > 135
     # 所有标定窗口都跨过画面中部。边框外可能有亮色地形或交易窗口。
@@ -72,14 +78,21 @@ def _border_panel(frame):
             for left in xs.tolist():
                 # 坐标提示框会盖住一侧约 25 像素，另一侧仍须完整。
                 sides = bright[top+20:top+h-8, [left, left+w]].mean(axis=0)
-                if sides.min() < .88 or sides.max() < .97:
+                if sides.min() < .88 or sides.max() < .93:
                     continue
                 # 对比标题与路径末项的白字，排除同尺寸的其它窗口。
                 x, y = left + (w+1)//2 - 7*len(scene), top+3
                 width = 14*len(scene)
                 title = bright[y:y+14, x:x+width]
                 path = bright[y+29:y+43, x-shift:x-shift+width]
-                if .2 < title.mean() < .65 and (title ^ path).mean() < .09:
+                glyph = TAB_TITLES[scene]
+                if (title ^ glyph).mean() >= .09:
+                    continue
+                # 滚动公告遮住路径时，用同一窗口左上角的地图图标复核。
+                if (path ^ glyph).mean() < .09 or any(
+                    hit["name"] == "地图窗口" and hit["xyxy"][:2] == (left+1, top-18)
+                    for hit in window_hits(frame)
+                ):
                     l, t, r, b = left+10, top+59, left+w-84, top+h-9
                     if scene == "东海岩洞":
                         r, b = left+w-10, top+h-38
@@ -221,7 +234,7 @@ class Walker:
             panel = locate_tab(frame)
             if panel or retry_at is None or monotonic() < retry_at:
                 return panel
-            if any(h["name"].endswith("窗口") for h in self.vision.detect(frame)):
+            if any(h["name"].endswith("窗口") for h in self.vision.detect(frame, windows_only=True)):
                 retry_at = None
             elif self.vision.read_scene(frame) == scene and not self.vision.blocked(frame):
                 clear += 1
@@ -241,7 +254,7 @@ class Walker:
         frame = self.frame()
         if self.vision.read_scene(frame) != scene or locate_tab(frame):
             raise RuntimeError(f"请从已关闭地图的{scene}画面开始")
-        if any(hit["name"].endswith("窗口") for hit in self.vision.detect(frame)):
+        if any(hit["name"].endswith("窗口") for hit in self.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口，停止导航")
         self.interaction.press_tab()
         panel = self._wait_for_map(scene)

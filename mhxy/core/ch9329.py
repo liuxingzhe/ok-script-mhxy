@@ -72,6 +72,6 @@ class CH9329Interaction(BaseInteraction):
         frame = windows[0]["frame"]
         if bot.vision.blocked(frame) or locate_tab(frame) != expected_panel:
             raise RuntimeError("键盘操作前画面不符合预期")
-        if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame)):
+        if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口")
         return sample[0]

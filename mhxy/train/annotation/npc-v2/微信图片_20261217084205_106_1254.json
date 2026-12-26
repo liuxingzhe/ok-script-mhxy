@@ -4,34 +4,24 @@
   "checked": false,
   "shapes": [
     {
-      "review_status": "pending",
       "label": "商人",
-      "score": null,
       "points": [
         [
-          501.31313131313135,
-          277.3737373737374
+          500,
+          285
         ],
         [
-          545.7575757575759,
-          277.3737373737374
-        ],
-        [
-          545.7575757575759,
-          322.82828282828285
-        ],
-        [
-          501.31313131313135,
-          322.82828282828285
+          532,
+          319
         ]
       ],
-      "group_id": null,
-      "description": "",
-      "difficult": false,
       "shape_type": "rectangle",
+      "group_id": null,
       "flags": {},
-      "attributes": {},
-      "kie_linking": []
+      "difficult": true,
+      "score": null,
+      "description": "",
+      "attributes": {}
     }
   ],
   "imagePath": "微信图片_20261217084205_106_1254.png",
