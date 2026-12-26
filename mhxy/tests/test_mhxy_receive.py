@@ -1,12 +1,15 @@
 """对正式领票顺序做离线模拟，不连接游戏窗口或发送输入。"""
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from mhxy.task.paoshang import Task
 
 
 class TestReceiveFlow(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(patch("mhxy.task.paoshang.append_record"))
+
     def make_task(self, screens):
         task = Task.__new__(Task)
         index = 0

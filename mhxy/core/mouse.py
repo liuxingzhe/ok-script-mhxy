@@ -152,11 +152,21 @@ class Mouse:
     def press_f9(self):
         self._key(0x42)
 
-    def _key(self, code):
+    @record_input("Alt+H")
+    def press_alt_h(self):
+        self._key(0x0B, modifier=0x04)
+
+    @record_input("移开物品提示")
+    def clear_tooltip(self, x, y):
+        left, top = self.origin
+        self._move(left+x, top+y)
+        self.exit_event.wait(.18)
+
+    def _key(self, code, modifier=0):
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         try:
-            self._send(2, bytes([0, 0, code, 0, 0, 0, 0, 0]))
+            self._send(2, bytes([modifier, 0, code, 0, 0, 0, 0, 0]))
             self.exit_event.wait(.08)
         finally:
             self._send(2, bytes(8))

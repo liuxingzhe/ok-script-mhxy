@@ -25,7 +25,7 @@ CAPACITY = 19
 SECOND_REFRESH = "01:23"
 
 # 按 (地图, 商品) 填写最高买入单价。未单独设置时按基准价，地府空跑补货允许高于基准。
-BUY_LIMITS: dict[tuple[str, str], int] = {}
+BUY_LIMITS: dict[tuple[str, str], int] = {("傲来国", "盐"): 6000}
 
 
 def can_buy(scene: str, item: str, price: int, *, fallback=False) -> bool:

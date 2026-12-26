@@ -66,19 +66,33 @@ def diyu_entrance_visible(frame):
     return bool(np.any(stats[1:, cv2.CC_STAT_AREA] >= 2000))
 
 
+def stalls_visible(frame):
+    """摊位牌是浅底蓝字的扁长矩形，只检查场景区。"""
+    roi = frame[80:430, :540]
+    pale = cv2.inRange(roi, (130, 170, 190), (225, 245, 255))
+    mask = cv2.morphologyEx(pale, cv2.MORPH_CLOSE, np.ones((3, 5), np.uint8))
+    for x, y, w, h, area in cv2.connectedComponentsWithStats(mask)[2][1:]:
+        if 46 <= w <= 130 and 17 <= h <= 24 and area > w*h*.65:
+            if cv2.countNonZero(cv2.inRange(roi[y:y+h, x:x+w], (145, 45, 0), (255, 160, 95))) >= 20:
+                return True
+    return False
+
+
 def portal_glow_matches(before, after, x, y):
     """光标可能遮挡一侧光圈，核对落点附近及更大范围的蓝光重合。"""
-    if not (70 <= x < 570 and 36 <= y < 444):
+    if not (18 <= x < 622 and 36 <= y < 444):
         return False
+    left = max(0, x-70)
 
     def glow(frame):
-        roi = frame[y-36:y+36, x-70:x+70]
+        roi = frame[y-36:y+36, left:x+70]
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
         return cv2.inRange(hsv, (95, 100, 130), (122, 255, 255))
 
     overlap = glow(before) & glow(after)
+    cx = x-left
     return (cv2.countNonZero(overlap) >= 180
-            and cv2.countNonZero(overlap[18:54, 52:88]) >= 45)
+            and cv2.countNonZero(overlap[:, cx-18:cx+18]) >= 45)
 
 
 class Vision:
@@ -185,6 +199,8 @@ class Vision:
         if not hits and frame.shape[:2] == (55, 206):
             # 公告自屏幕第 82 行开始半透明覆盖，下方文字会破坏完整图标。
             hits = locations(frame, name, .98, rows=10)
+            if not hits and item in REFERENCE_PRICES["傲来国"]:
+                hits = locations(frame, name, .82)
         if len(hits) != 1:
             return None
         h, w = template(name).shape[:2]
@@ -192,6 +208,13 @@ class Vision:
 
     def dialog_box(self, frame, option):
         from ok.feature.Box import Box
+        fixed = {
+            "送我到赤水洲": "to_chishui_640x480_80_270",
+            "送我到傲来国": "to_aolai_640x480_80_270",
+            "是的，我要": "to_beiju_640x480_80_270",
+            "我要交易": "trade_640x480_80_270",
+            "路过啦": "skip_trade_640x480_80_292",
+        }
         names = {
             "我要回自己帮派": "return_guild",
             "金库": "enter_vault",
@@ -200,10 +223,13 @@ class Vision:
             "我暂时不想做商人": "merchant_active",
             "购买商品": "buy",
         }
-        if option not in names:
+        if option in fixed:
+            name = f"dialog/{fixed[option]}.png"
+        elif option in names:
+            name = f"paoshang/{names[option]}.png"
+        else:
             return None
-        name = f"paoshang/{names[option]}.png"
-        hits = locations(frame[260:400, 65:582], name)
+        hits = locations(frame[260:400, 65:310 if option in fixed else 582], name)
         if len(hits) != 1:
             return None
         x, y = hits[0]

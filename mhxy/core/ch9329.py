@@ -49,6 +49,10 @@ class CH9329Interaction(BaseInteraction):
             trace.snapshot("before_f9", self.capture)
         self.capture.bot.hardware.press_f9()
 
+    def press_alt_h(self):
+        self._check_keyboard(None)
+        self.capture.bot.hardware.press_alt_h()
+
     def escape_battle(self):
         if not self.enabled or self.capture.exit_event.is_set() or self.capture.origin is None:
             raise RuntimeError("无法确认战斗窗口")
