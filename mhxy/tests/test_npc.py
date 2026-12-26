@@ -51,14 +51,14 @@ def test_direct_interaction_without_offset(npc):
 
 
 @pytest.mark.parametrize("visible,position,move", [
-    (True, (299, 114), False), (False, (299, 114), True), (False, (299, 116), True),
+    (True, (299, 114), True), (False, (299, 114), True), (False, (299, 116), True),
     (False, (293, 115), False),
 ])
-def test_hide_players_before_moving_off_merchant(npc, visible, position, move):
+def test_step_before_hiding_players(npc, visible, position, move):
     npc._npc = Mock(side_effect=[None, visible])
     npc.npc_vision.read_position.return_value = ("长安城", *position)
     npc._walk_to("changan.merchant")
-    npc.executor.interaction.press_f9.assert_called_once()
+    assert npc.executor.interaction.press_f9.called == (not visible)
     assert npc.click.called == move
 
 
@@ -252,3 +252,32 @@ def test_no_step_while_walking(npc, monkeypatch):
     npc.wait_until.side_effect = wait
     npc._target("diyu.merchant", walking=True)
     npc._walk_beside.assert_not_called()
+
+
+def test_diyu_step_then_f9_only_if_still_hidden(npc, monkeypatch):
+    del npc._target
+    npc.f9_used = True  # 之前的入口已按过 F9
+    npc.npc_vision.read_position.return_value = None
+    npc.frame = np.random.default_rng(4).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    npc._step_aside = Mock(return_value=True)
+    visible = Box(210, 160, 40, 80)
+    npc._npc = Mock(side_effect=[None]*6 + [visible, visible])
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 2.1, 2.2, 2.3, 3, 3.5]))
+
+    def wait(check, **kwargs):
+        assert check() is None
+        assert check() is None
+        npc._step_aside.assert_called_once()
+        for _ in range(2):
+            assert check() is None
+        npc.executor.interaction.press_f9.assert_not_called()
+        assert check() is None
+        npc.executor.interaction.press_f9.assert_called_once()
+        assert check() is None
+        assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target("diyu.goods_merchant", walking=True) is visible
+    npc._step_aside.assert_called_once()
+    npc.executor.interaction.press_f9.assert_called_once()

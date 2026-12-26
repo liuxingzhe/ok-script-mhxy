@@ -138,7 +138,8 @@ class Mouse:
             raise RuntimeError("未确认标题栏上的系统光标，取消激活")
         self._click_button("left")
         if not self.exit_event.wait(.12):
-            self._move(x + randint(-24, 24), top + randint(48, 88))
+            # 避开地图上边框、标题和路径栏。
+            self._move(x + randint(-24, 24), top + randint(170, 210))
 
     @record_input("F9")
     def press_f9(self):

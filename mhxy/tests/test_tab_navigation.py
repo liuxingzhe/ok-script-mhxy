@@ -448,3 +448,26 @@ def test_resume_at_diyu_entrance(visible):
     if not visible:
         nav.executor.interaction.press_f9.assert_called_once()
     nav._click_once.assert_called_once_with(near, "地府入口")
+
+
+def test_diyu_map_with_cursor_on_top_border():
+    frame = shot("地府跑北俱/win1_20261212_183653_825.png").copy()
+    panel = locate_tab(frame)
+    assert panel.scene == "地府"
+    frame[54:76, 390:405] = 0
+    assert locate_tab(frame) == panel
+
+
+@pytest.mark.parametrize("window, repeats", [(None, 1), ("地图窗口", 0), ("对话窗口", 0)])
+def test_tab_retry_only_on_clear_scene(window, repeats):
+    capture, interaction = Mock(), Mock()
+    walker = Walker(capture, interaction)
+    walker.vision.detect.return_value = [{"name": window}] if window else []
+    walker.vision.read_scene.return_value = "地府"
+    walker.vision.blocked.return_value = False
+    panel = Mock()
+    walker.wait = lambda check, *_: check(None) or check(None) or check(None) or check(None)
+    with patch("mhxy.core.tab_map.locate_tab", side_effect=[None, None, None, panel]), patch(
+            "mhxy.core.tab_map.monotonic", side_effect=[0, 2, 3, 4]):
+        assert walker._wait_for_map("地府") is panel
+    assert interaction.press_tab.call_count == repeats

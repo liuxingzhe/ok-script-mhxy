@@ -309,6 +309,7 @@ class Task(Navigator, BaseTask):
             self.log_info(f"本轮{first_name}已采集，直接从{second_name}继续")
         for attempt in range(2):
             observed = {}
+            active = None
             for shop in (pid, b if pid == a else a):
                 previous = book.get(shop)
                 if observed and previous and (shop == a or cargo.keys() <= previous["卖价"].keys()):
@@ -316,10 +317,14 @@ class Task(Navigator, BaseTask):
                                       {k: v for k, v in previous["卖价"].items() if k in cargo}, previous["记录时间"])
                     self.log_info(f"复用本轮{WORLD.points[shop]['name']}报价，库存为上次观测值")
                     break
-                buy, balance, stock, current, sell = self._shop(shop, previous)
+                if active:
+                    self._close_shop(slots)
+                buy, balance, stock, current, sell, slots = self._shop(shop, previous)
+                active = shop
                 now = time()
                 if (market_cycle(start) != market_cycle(now)
                         or (current and phase(start, now-start, SECOND_REFRESH) == "跨二刷")):
+                    self._close_shop()
                     if attempt:
                         raise RuntimeError("重采再次跨刷新，丢弃两家报价")
                     self.log_info(f"比价跨刷新，从{WORLD.points[shop]['name']}重新采集")
@@ -352,7 +357,7 @@ class Task(Navigator, BaseTask):
         append_record(logs / "trades", now, 票号=self.ticket_id, 操作="核对", 地图=scene,
                       银票=cash, 持货={item: n for item, (_, n) in cargo.items()})
         self.log_info(f"{scene}比价 {prices}，行囊高价方 {sales}，当前银票 {cash}")
-        cash = self._purchase(scene, observed, cash, cargo, now)
+        cash = self._purchase(scene, observed, cash, cargo, now, active, slots)
         path = history / f"{key}-prices.json"
         path.write_text(json.dumps({**quotes, "比价": prices, "库存": inventory, "银票": cash,
                                     "报价时间": recorded, first_name+"库存时间": left_time, second_name+"库存时间": right_time,
@@ -360,26 +365,31 @@ class Task(Navigator, BaseTask):
                                    ensure_ascii=False, indent=2), encoding="utf8")
         return prices
 
-    def _purchase(self, scene, observed, cash, cargo, quoted_at):
+    def _purchase(self, scene, observed, cash, cargo, quoted_at, active=None, slots=None):
         # 同一货架每件商品只尝试一次，数量由游戏的最大数量按钮决定。
         fallback = scene == "地府" and not (cargo.keys() & REFERENCE_PRICES["长安城"].keys())
-        offers = sorted((price, pid, item) for pid, (buy, stock, _, _) in observed.items()
-                        for item, price in buy.items() if stock.get(item) != 0
-                        and can_buy(scene, item, price, fallback=fallback))
+        # 优先选相对本地基准价折扣最大的商品，同折扣优先单价低、当前店。
+        offers = [(price, pid, item) for pid, (buy, _, _, _) in observed.items()
+                  for item, price in buy.items() if can_buy(scene, item, price, fallback=fallback)]
+        base = REFERENCE_PRICES[scene]
+        offers.sort(key=lambda row: (row[0] / base[row[2]], row[0], row[1] != active))
         for price, pid, item in offers:
-            if price > cash or sum(n for _, n in cargo.values()) >= CAPACITY:
-                break
+            if price > cash:
+                continue
             if market_cycle(time()) != market_cycle(quoted_at):
                 self.log_info("货架已刷新，停止使用上一轮报价")
                 break
-            slots = self._open_shop(pid)
-            cash, counts, cargo = self._shop_state(pid, slots)
-            if (item in slots and counts.get(item, 0) > 0 and cash >= price
-                    and sum(n for _, n in cargo.values()) < CAPACITY
-                    and self._quote(item, slots[item]) == price):
-                result = self._buy_max(pid, item, slots, cash, price, quoted_at)
-                if result:
-                    cash, _, cargo = result
+            if active != pid:
+                if active:
+                    self._close_shop()
+                slots = self._open_shop(pid)
+                active = pid
+            cash = self._balance(pid)
+            if item in slots and cash >= price and self._quote(item, slots[item]) == price:
+                balance = self._buy_max(pid, item, slots, cash, price, quoted_at)
+                if balance is not None:
+                    cash = balance
+        if active:
             self._close_shop()
         return cash
 
@@ -393,23 +403,28 @@ class Task(Navigator, BaseTask):
 
         def order():
             boxes = self.ocr()
-            if shop_origin(boxes) != origin or selected_price(self.frame, boxes, slots[item]) != price:
+            if (shop_origin(boxes) != origin or selected_price(self.frame, boxes, slots[item]) != price
+                    or (self._stock() or {}).get(item) != slots[item]):
                 return None
-            quantity, total, balance = (amount(self.frame[dy+y:dy+y+24, dx+195:dx+307])
-                                        for y in (334, 362, 390))
-            if quantity and quantity <= CAPACITY and balance == cash and total == quantity*price <= cash:
-                return quantity
+            return amount(self.frame[dy+390:dy+414, dx+195:dx+307]) == cash
 
-        quantity = self.wait_until(stable(order), time_out=3, settle_time=0)
-        if not quantity or market_cycle(time()) != market_cycle(quoted_at):
-            self.log_info(f"{item}最大数量或价格未确认，跳过")
+        if not self.wait_until(stable(order), time_out=3, settle_time=0) or market_cycle(time()) != market_cycle(quoted_at):
+            self.log_info(f"{item}报价或银票已变化，跳过")
             return None
         self._click_once(Box(dx+101, dy+396, 37, 12, name="确定买入"), "确定买入")
-        result = self._shop_state(pid, slots, before=cash)
+        balance = self._balance(pid, before=cash)
         append_record(ROOT / "mhxy/logs/trades", time(), 票号=self.ticket_id, 操作="买入",
-                      商人ID=pid, 商品=item, 单价=price, 数量=quantity, 银票=result[0])
-        self.log_info(f"买入{item} {quantity}件，最新银票 {result[0]}")
-        return result
+                      商人ID=pid, 商品=item, 单价=price, 银票=balance)
+        self.log_info(f"{item}按最大数量买入，最新银票 {balance}")
+        return balance
+
+    def _balance(self, pid, before=None):
+        def read():
+            values = shop_numbers(self.ocr(), {}, self.frame, self.npc_vision)
+            if values and (before is None or values[0] < before):
+                return (values[0],)  # 余额为零也是有效结果
+
+        return self._wait(stable(read), f"{WORLD.points[pid]['name']}银票未确认", timeout=8)[0]
 
     def _dismiss_open_window(self):
         panel = locate_tab(self.frame)
@@ -474,28 +489,15 @@ class Task(Navigator, BaseTask):
 
         return self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
 
-    def _shop_state(self, pid, stock, before=None):
+    def _shop_state(self, pid, stock):
         name = WORLD.points[pid]["name"]
-        previous = None
-
         def numbers():
-            nonlocal previous
-            last = previous
             boxes = self.ocr()
-            values = shop_numbers(boxes, stock, self.frame, self.npc_vision)
-            if not values or (before is not None and values[0] >= before):
-                previous = None
-                return None
-            cash, counts = values
-            cargo = cargo_slots(self.frame, boxes, self.npc_vision)
-            previous = cash, counts, cargo
-            if last and cash == last[0] and cargo == last[2]:
-                return cash, {k: n for k, n in counts.items() if last[1].get(k) == n}, cargo
+            values = shop_numbers(boxes, {}, self.frame, self.npc_vision)
+            if values:
+                return values[0], {}, cargo_slots(self.frame, boxes, self.npc_vision)
 
-        cash, counts, cargo = self._wait(numbers, f"{name}银票或行囊未连续确认", timeout=12)
-        if missing := stock.keys() - counts.keys():
-            self.log_info(f"{name}库存未确认，仅采价，跳过该店对应商品采购：{sorted(missing)}")
-        return cash, counts, cargo
+        return self._wait(stable(numbers), f"{name}银票或行囊未连续确认", timeout=12)
 
     def _shop(self, pid, cached=None):
         stock = self._open_shop(pid)
@@ -507,11 +509,10 @@ class Task(Navigator, BaseTask):
                 continue
             resale[item] = self._quote(item, slot, selling=True)
         if cached and cached["买价"].keys() == stock.keys():
-            self._close_shop(stock)
             prices = cached["买价"]
         else:
             prices = self._quotes(stock)
-        return prices, cash, counts, cargo, resale
+        return prices, cash, counts, cargo, resale, stock
 
     def _quote(self, item, slot, *, selling=False):
         origin = shop_origin(self.ocr())
@@ -545,7 +546,6 @@ class Task(Navigator, BaseTask):
         prices = {}
         for item, slot in sorted(stock.items(), key=lambda pair: pair[1]):
             prices[item] = self._quote(item, slot)
-        self._close_shop(stock)
         return prices
 
     def _close_shop(self, stock=None):

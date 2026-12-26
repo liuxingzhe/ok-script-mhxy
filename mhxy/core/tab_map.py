@@ -62,7 +62,7 @@ PANELS = {
 def _border_panel(frame):
     bright = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) > 135
     # 所有标定窗口都跨过画面中部。边框外可能有亮色地形或交易窗口。
-    rows = bright[:, 230:420].mean(axis=1) >= .95  # 允许光标遮住一小段下边框
+    rows = bright[:, 230:420].mean(axis=1) >= .85  # 允许光标遮住约 28 像素，仍核对两侧边框、标题和路径
     cols = bright.sum(axis=0) > 285
     panels = []
     for scene, (w, h, shift, scale) in PANELS.items():
@@ -211,6 +211,28 @@ class Walker:
         name, pos = self.wait(reached, timeout, f"未确认到达 {scene} {(x, y)}")
         return (name, *pos) if pos is not None else None
 
+    def _wait_for_map(self, scene):
+        # TAB 是开关。仅在连续两帧确认仍在原场景且没有窗口时补按一次。
+        retry_at = monotonic() + 2
+        clear = 0
+
+        def check(frame):
+            nonlocal retry_at, clear
+            panel = locate_tab(frame)
+            if panel or retry_at is None or monotonic() < retry_at:
+                return panel
+            if any(h["name"].endswith("窗口") for h in self.vision.detect(frame)):
+                retry_at = None
+            elif self.vision.read_scene(frame) == scene and not self.vision.blocked(frame):
+                clear += 1
+                if clear == 2:
+                    self.interaction.press_tab()
+                    retry_at = None
+            else:
+                clear = 0
+
+        return self.wait(check, 6, f"无法确认{scene} TAB 地图")
+
     def start_walk(self, scene, x, y):
         """只提交一次寻路。由调用方按坐标、过图或 NPC 身份确认到达。"""
         scene = WORLD.scene(scene)["name"]
@@ -222,7 +244,7 @@ class Walker:
         if any(hit["name"].endswith("窗口") for hit in self.vision.detect(frame)):
             raise RuntimeError("存在遮挡窗口，停止导航")
         self.interaction.press_tab()
-        panel = self.wait(locate_tab, 6, f"无法确认{scene} TAB 地图")
+        panel = self._wait_for_map(scene)
         if panel.scene != scene or locate_tab(frame := self.frame()) != panel:
             raise RuntimeError("地图发生变化")
         from mhxy.core.mouse import TargetChanged
