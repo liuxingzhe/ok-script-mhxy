@@ -22,7 +22,7 @@ def read_view(bot, after, earliest=0):
     sleep(max(0, earliest - monotonic()))
     sample = bot.capture.wait_frame(after, timeout=1)
     if sample is None:
-        return None
+        return "HDMI 未收到新帧，请检查采集卡、设备编号和占用"
     full, number, stamp = sample
     windows = bot.vision.extract_windows(full)
     if len(windows) != 1:
@@ -118,8 +118,11 @@ def monitor(capture, task):
                 if pending.done():
                     next_view = monotonic() + 1 / PREVIEW_FPS
                     result = pending.result()
-                    if result is None:
-                        view.setText("等待 HDMI 新帧和唯一完整的游戏窗口…")
+                    if result is None or isinstance(result, str):
+                        message = result or "HDMI 已收到画面，未定位到唯一完整的游戏窗口\n请检查输入画面、游戏标题栏和底部工具栏"
+                        if view.text() != message:
+                            logger.warning(message.replace("\n", "，"))
+                            view.setText(message)
                         overlay = tip = last_origin = None
                         after = bot.capture.sequence
                     else:
