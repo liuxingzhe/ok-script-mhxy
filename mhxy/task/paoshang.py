@@ -12,14 +12,28 @@ from mhxy.core.records import append_record, local_time, period, price_book
 from mhxy.core.trade import best_sale, market_cycle, phase
 from mhxy.config.mhxy_config import ROOT
 from mhxy.core.tab_map import Walker, locate_tab
-from mhxy.core.click import CLICK, CLOSE, shop_box
+from mhxy.core.click import CLICK, CLOSE, DIALOG, dialog_roi, shop_box
 from mhxy.core.npc import npc_box
 from mhxy.core.window_close import close_areas, close_window
-from mhxy.core.world_map import WORLD
+from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.navigator import Navigator
 from mhxy.core.checks import stable, text_at
 from mhxy.core.shop_digits import amount, stock_count
 from mhxy.core.diagnostics import save_timeout
+
+
+VAULT = WORLD.interactions["vault.manager"]
+MERCHANTS = {p["name"]: pid for pid, p in WORLD.points.items() if is_merchant(p)}
+MERCHANT_TITLE = re.compile("^(?:" + "|".join(map(re.escape, MERCHANTS)) + ")$")
+
+
+def merchant_option(boxes, pid=None):
+    """只接受唯一商人标题和对应的交易选项，恢复时也按配置核对身份。"""
+    title = text_at(boxes, MERCHANT_TITLE, DIALOG["title"])
+    if not title or (pid is not None and MERCHANTS[title.name] != pid):
+        return None
+    option = WORLD.interactions[MERCHANTS[title.name]]["option"]
+    return text_at(boxes, f"^{re.escape(option)}$", DIALOG["trade"])
 
 
 def compare_prices(first, second, left="长安货商", right="长安商人"):
@@ -191,23 +205,24 @@ class Task(Navigator, BaseTask):
         return len(self.ocr(x=18/640, y=25/480, to_x=137/640, to_y=43/480, match=pattern)) == 1
 
     def _has_ticket(self):
-        return True
         return bool(self.ocr(x=.75, y=.10, to_x=.999, to_y=.50,
                              match=re.compile(r"白虎(?:堂)?任务|为帮派赚够")))
 
     def _ticket_received(self):
         return self._has_ticket() or self._unique(
-            re.compile(r"给你银票"), x=.05, y=.45, to_x=.95, to_y=.94
+            re.compile(re.escape(VAULT["receipt"])), **dialog_roi("menu")
         ) is not None
 
     def _dialog(self, text):
         vision = getattr(self, "npc_vision", None)
         if vision is not None:
             option = text if isinstance(text, str) else text.pattern.strip("^$")
-            return vision.dialog_box(self.frame, option)
+            box = vision.dialog_box(self.frame, option)
+            if box is not None or option not in VAULT.values():
+                return box
         if isinstance(text, str):
             text = re.compile(re.escape(text))
-        return self._unique(text, x=.05, y=.45, to_x=.95, to_y=.94)
+        return self._unique(text, **dialog_roi("menu"))
 
     def run(self):
         if not self.receive_only:
@@ -224,11 +239,11 @@ class Task(Navigator, BaseTask):
 
     def _merchant_menu(self):
         # 两种身份都有领票选项，必须同时核对商人身份。
-        receive = self._dialog("给我些任务")
+        receive = self._dialog(VAULT["receive"])
         if receive is None:
             return None
-        apply = self._dialog(re.compile(r"^申请成为商人$"))
-        merchant = self._dialog("我暂时不想做商人")
+        apply = self._dialog(re.compile("^" + re.escape(VAULT["apply"]) + "$"))
+        merchant = self._dialog(VAULT["active"])
         if (apply is None) == (merchant is None):
             return None
         return apply, receive
@@ -244,9 +259,9 @@ class Task(Navigator, BaseTask):
                 if menu is not None:
                     return menu[1] if menu[0] is None else None
                 if self.ocr(match=re.compile("贡献太少|没有权限变更你的职位"),
-                            x=60/640, y=232/480, to_x=570/640, to_y=292/480):
+                            **dialog_roi("receipt")):
                     raise RuntimeError("帮派贡献不足，白虎堂总管无法授予商人职位，请联系帮主")
-                if not reopened and self._scene("vault") and not self._dialog("给我些任务"):
+                if not reopened and self._scene("vault") and not self._dialog(VAULT["receive"]):
                     if self.npc_vision is not None:
                         if any(h["name"].endswith("窗口") for h in self.npc_vision.detect(self.frame, windows_only=True)):
                             return None
@@ -259,10 +274,10 @@ class Task(Navigator, BaseTask):
                         self._click_once(npc_box(manager, WORLD.points["vault.manager"]), "重新打开白虎堂总管对话")
                 return None
 
-            receive = self.select(apply, "申请成为商人", confirmed_menu, "未确认成为商人，停止领票，不重复申请")
+            receive = self.select(apply, VAULT["apply"], confirmed_menu, "未确认成为商人，停止领票，不重复申请")
         if self._has_ticket():
             return True
-        self.select(receive, "给我些任务", self._ticket_received, "领票结果未确认。请人工核对银票或商人资格，不重复领取")
+        self.select(receive, VAULT["receive"], self._ticket_received, "领票结果未确认。请人工核对银票或商人资格，不重复领取")
         self.ticket_id = uuid4().hex
         append_record(ROOT / "mhxy/logs/trades", time(), 票号=self.ticket_id, 操作="领票", 地图="金库")
         self.log_info("已确认领取白虎任务")
@@ -516,7 +531,7 @@ class Task(Navigator, BaseTask):
             boxes = self.ocr()
             if before is not None:
                 self._check_merchant_notice(boxes)
-                receipt = text_at(boxes, r"卖出了|出售成功|卖出成功|买入了|买到了|购买了|买下了|购得|购买成功|交易成功|你花费了", (55, 130, 585, 355))
+                receipt = text_at(boxes, r"卖出了|出售成功|卖出成功|买入了|买到了|购买了|买下了|购得|购买成功|交易成功|你花费了", DIALOG["trade_receipt"])
                 dialogs = [h for h in self.npc_vision.detect(self.frame, windows_only=True) if h["name"] == "对话窗口"]
                 if receipt or dialogs:
                     if not dismissed and len(dialogs) <= 1:
@@ -551,11 +566,10 @@ class Task(Navigator, BaseTask):
                 cargo = self._wait(stable(read_bag), "行囊未确认", timeout=3)[0]
                 self._close_shop()
                 return cargo
-            elif (text_at(boxes, r"^(长安|地府|北俱)(货商|商人)$", (80, 200, 215, 231))
-                  and text_at(boxes, "^我要交易$", (60, 265, 214, 300))):
-                leave = text_at(boxes, "^[路跳]过啦[！!。]?$", (60, 290, 214, 330))
+            elif trade := merchant_option(boxes):
+                leave = text_at(boxes, "^[路跳]过啦[！!。]?$", DIALOG["leave"])
                 self._click_once(leave or Box(*CLOSE["dialog_cross"], name="关闭对话"), "关闭商人对话")
-                self._wait(lambda: not self._unique("我要交易") and self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES,
+                self._wait(lambda: not self._unique(trade.name) and self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES,
                            "商人对话未关闭")
             else:
                 return
@@ -563,13 +577,13 @@ class Task(Navigator, BaseTask):
 
     def _close_receipt(self):
         self.next_frame()
-        receipt = text_at(self.ocr(), "给你银票", (60, 230, 570, 292))
+        receipt = text_at(self.ocr(), re.escape(VAULT["receipt"]), DIALOG["receipt"])
         if receipt:
             self._click_once(receipt, "关闭领票提示")
 
     def _check_merchant_notice(self, boxes):
         notice = text_at(boxes, r"没有业务往来|不再是商人|商人(?:资格|身份).{0,6}取消|不是本帮商人",
-                         (60, 230, 570, 300))
+                         DIALOG["notice"])
         if notice:
             reason = f"商人拒绝交易「{notice.name}」，可能因长时间未交易失去商人资格，已停止跑商"
             save_timeout(self.frame, reason, self.npc_vision)
@@ -596,15 +610,14 @@ class Task(Navigator, BaseTask):
         return items if items else None
 
     def _open_shop(self, pid):
-        name = WORLD.points[pid]["name"]
+        option = WORLD.interactions[pid]["option"]
 
         def trade():
             boxes = self.ocr()
             self._check_merchant_notice(boxes)
-            if text_at(boxes, f"^{name}$", (80, 200, 215, 231)):
-                return text_at(boxes, "^我要交易$", (60, 265, 214, 300))
+            return merchant_option(boxes, pid)
 
-        return self.talk(pid, "我要交易", find=trade, confirm=stable(self._stock))
+        return self.talk(pid, option, find=trade, confirm=stable(self._stock))
 
     def _shop_state(self, pid, stock):
         name = WORLD.points[pid]["name"]

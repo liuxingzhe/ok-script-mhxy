@@ -5,7 +5,7 @@ from time import monotonic
 import cv2
 from ok.feature.Box import Box
 
-from mhxy.core.world_map import WORLD
+from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.click import GROUND, box_bounds
 from mhxy.core.vision import diyu_entrance_visible, portal_glow_matches, stalls_visible
 from mhxy.core.ch9329 import CH9329Interaction
@@ -21,10 +21,6 @@ def trace_task(task, pid, name, attempt=0, box=None):
 
 class InteractionTimeout(RuntimeError):
     pass
-
-
-def is_merchant(point):
-    return point["yolo_class"] == "商人" and "trade" in point["uses"]
 
 
 def npc_box(box, point, retry=False):
@@ -178,6 +174,7 @@ class NpcInteraction:
 
     def interact(self, pid, option, reason, *, located=None):
         """只重试打开对话。选项、交易和传送由调用方单次提交。"""
+        rule = WORLD.interactions[pid]
         if self.npc_vision is None:
             name = WORLD.points[pid]["name"]
             if pid == "guild.driver":
@@ -189,10 +186,10 @@ class NpcInteraction:
             else:
                 box = self._wait(lambda: self._npc(name), f"未唯一识别{name}")
             self._click_once(npc_box(box, WORLD.points[pid]), name)
-            return self._wait(option, reason)
+            return self._wait(option, reason, timeout=rule["timeout"])
         point = WORLD.points[pid]
         merchant = is_merchant(point)
-        attempts = 3 if merchant else 2
+        attempts = rule["attempts"]
         last_box = None
         for attempt in range(attempts):
             box = None
@@ -206,7 +203,7 @@ class NpcInteraction:
                     if trace:
                         trace.target(box, self.executor.method)
                     self._click_once(npc_box(box, point, retry=attempt), point["name"])
-                    return self._wait(option, reason, timeout=2.5 if merchant else 8)
+                    return self._wait(option, reason, timeout=rule["timeout"])
             except (InteractionTimeout, TargetChanged) as error:
                 if last_box is None or (box is None and not merchant):
                     raise

@@ -2,6 +2,7 @@ import re
 from collections import deque
 
 from mhxy.core.world_map import WORLD
+from mhxy.core.click import DIALOG
 from mhxy.core.mouse import TargetChanged
 from mhxy.core.vision import diyu_entrance_visible
 from mhxy.core.npc import InteractionTimeout, NpcInteraction, npc_box, trace_task
@@ -174,14 +175,14 @@ class Navigator(NpcInteraction):
 
         def option():
             if edge["option_match"] == "contains":
-                return self._dialog(label) or text_at(self.ocr(), re.escape(label), (62, 270, 410, 390))
+                return self._dialog(label) or text_at(self.ocr(), re.escape(label), DIALOG["transfer_contains"])
             boxes = self.ocr()
             if edge.get("prompt"):
-                if not text_at(boxes, edge["prompt"], (60, 232, 560, 268)):
+                if not text_at(boxes, edge["prompt"], DIALOG["transfer_prompt"]):
                     return None
-                if not text_at(boxes, WORLD.points[pid]["name"], (80, 200, 215, 230)):
+                if not text_at(boxes, WORLD.points[pid]["name"], DIALOG["title"]):
                     return None
-            return text_at(boxes, "^" + re.escape(label) + "$", (62, 270, 310, 390))
+            return text_at(boxes, "^" + re.escape(label) + "$", DIALOG["transfer_exact"])
 
         box = self.interact(pid, option, "未确认传送目的地及选项")
         check = stable(arrived) if self.npc_vision is not None else arrived

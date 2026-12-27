@@ -6,6 +6,10 @@
     "portal_click_ratio": [0.25, 0.25, 0.75, 0.75],
     "merchant_retry_size": [8, 10]
   },
+  "interaction_defaults": {
+    "npc": {"attempts": 2, "timeout": 8},
+    "merchant": {"attempts": 3, "timeout": 2.5, "option": "我要交易"}
+  },
   "maps": [
     {
       "id": "changan",
@@ -160,7 +164,9 @@
       "scope": "guild",
       "aliases": ["金库"],
       "points": [
-        {"id": "vault.manager", "name": "白虎堂总管", "type": "npc", "uses": ["apply_merchant", "accept_ticket", "submit_ticket", "trade"], "position": [21,14], "position_status": "verified", "yolo_class": "白虎堂总管"},
+        {"id": "vault.manager", "name": "白虎堂总管",
+          "interaction": {"receive": "给我些任务", "apply": "申请成为商人", "active": "我暂时不想做商人", "receipt": "给你银票"},
+          "type": "npc", "uses": ["apply_merchant", "accept_ticket", "submit_ticket", "trade"], "position": [21,14], "position_status": "verified", "yolo_class": "白虎堂总管"},
         {"id": "vault.automaton", "name": "黄色机关人", "type": "npc", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "黄色机关人"},
         {"id": "vault.guild_exit", "name": "金库出口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "传送点"}
       ]

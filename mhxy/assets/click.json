@@ -1,4 +1,18 @@
 {
+  "dialog_regions": {
+    "title": [80, 200, 215, 231],
+    "trade": [60, 265, 214, 300],
+    "leave": [60, 290, 214, 330],
+    "trade_receipt": [55, 130, 585, 355],
+    "notice": [60, 230, 570, 300],
+    "receipt": [60, 230, 570, 292],
+    "menu": [32, 216, 608, 451],
+    "template": [65, 260, 582, 400],
+    "short_template": [65, 260, 310, 400],
+    "transfer_prompt": [60, 232, 560, 268],
+    "transfer_exact": [62, 270, 310, 390],
+    "transfer_contains": [62, 270, 410, 390]
+  },
   "dialog_ratio": [0.14, 0.16, 0.86, 0.84],
   "point_tolerance": 4,
   "ground": {

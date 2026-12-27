@@ -6,6 +6,10 @@ from pathlib import Path
 from mhxy.core.click import check_ratio
 
 
+def is_merchant(point):
+    return point["yolo_class"] == "商人" and "trade" in point["uses"]
+
+
 class WorldMap:
     def __init__(self, data):
         if data["schema_version"] != 1:
@@ -13,6 +17,8 @@ class WorldMap:
         self.click = data["click_defaults"]
         check_ratio(self.click["portal_click_ratio"])
         check_ratio(self.click["npc_click_ratio"])
+        defaults = data["interaction_defaults"]
+        self.interactions = {}
         self.maps = {}
         self.names = {}
         self.points = {}
@@ -38,6 +44,18 @@ class WorldMap:
                     raise ValueError(f"无效地图点击半径 {pid}")
                 if "npc_click_ratio" in point:
                     check_ratio(point["npc_click_ratio"])
+                rule = defaults["npc"].copy()
+                if is_merchant(point):
+                    rule.update(defaults["merchant"])
+                rule.update(point.get("interaction", {}))
+                if type(rule["attempts"]) is not int or rule["attempts"] < 1:
+                    raise ValueError(f"无效交互次数 {pid}")
+                if type(rule["timeout"]) not in (int, float) or not 0 < rule["timeout"] < float("inf"):
+                    raise ValueError(f"无效交互等待时间 {pid}")
+                for field in rule.keys() - {"attempts", "timeout"}:
+                    if not isinstance(rule[field], str) or not rule[field].strip():
+                        raise ValueError(f"无效交互文字 {pid}.{field}")
+                self.interactions[pid] = rule
                 self.points[pid] = point
 
         ids = set()

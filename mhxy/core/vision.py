@@ -7,6 +7,7 @@ import numpy as np
 
 from mhxy.core.templates import template, template_group
 from mhxy.core.world_map import WORLD
+from mhxy.core.click import DIALOG
 from mhxy.core.ui_windows import window_hits
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
 
@@ -221,12 +222,13 @@ class Vision:
             name = f"paoshang/{names[option]}.png"
         else:
             return None
-        hits = locations(frame[260:400, 65:310 if option in fixed else 582], name)
+        l, t, r, b = DIALOG["short_template" if option in fixed else "template"]
+        hits = locations(frame[t:b, l:r], name)
         if len(hits) != 1:
             return None
         x, y = hits[0]
         h, w = template(name).shape[:2]
-        return Box(x+65, y+260, w, h, name=option)
+        return Box(x+l, y+t, w, h, name=option)
 
     def is_battle_scene(self, frame):
         # 右侧战斗菜单有展开和精简两种布局。

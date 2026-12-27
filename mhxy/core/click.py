@@ -6,6 +6,17 @@ from mhxy.config.device import ASSETS
 
 
 CLICK = json.loads((ASSETS / "click.json").read_text(encoding="utf-8-sig"))
+DIALOG = CLICK["dialog_regions"]
+for key, (x1, y1, x2, y2) in DIALOG.items():
+    if not (0 <= x1 < x2 <= 640 and 0 <= y1 < y2 <= 480):
+        raise ValueError(f"对话识别区域越界 {key}")
+
+
+def dialog_roi(key):
+    x, y, r, b = DIALOG[key]
+    return dict(x=x/640, y=y/480, to_x=r/640, to_y=b/480)
+
+
 SHOP = CLICK["shop"]
 CLOSE = CLICK["close"]
 GROUND = CLICK["ground"]

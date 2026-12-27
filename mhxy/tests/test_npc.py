@@ -378,3 +378,38 @@ def test_station_hidden_by_stalls_then_players(npc, monkeypatch):
     npc.wait_until.side_effect = wait
     assert npc._target("aolai.station", walking=True) is target
     assert [c[0] for c in actions.method_calls] == ["press_alt_h", "step", "press_f9"]
+
+
+def test_interaction_override_only_changes_one_merchant(npc, monkeypatch):
+    import json
+    from mhxy.core.world_map import MAP_FILE, WORLD, WorldMap
+
+    data = json.loads(MAP_FILE.read_text(encoding="utf-8-sig"))
+    point = next(p for m in data["maps"] for p in m["points"] if p["id"] == "diyu.merchant")
+    point["interaction"] = {"attempts": 1, "timeout": 1.25}
+    rules = WorldMap(data).interactions
+    assert rules["diyu.goods_merchant"] == WORLD.interactions["diyu.goods_merchant"]
+    assert rules["diyu.merchant"]["option"] == rules["diyu.goods_merchant"]["option"]
+    monkeypatch.setattr(WORLD, "interactions", rules)
+    npc.wait_until.return_value = None
+    npc._prepare_retry = Mock(return_value=True)
+    with pytest.raises(InteractionTimeout):
+        npc.interact("diyu.merchant", lambda: None, "未确认", located=Box(210, 180, 35, 70))
+    assert npc.wait_until.call_args.kwargs["time_out"] == 1.25
+    npc._prepare_retry.assert_not_called()
+
+
+def test_configured_trade_requires_unique_matching_title(monkeypatch):
+    from mhxy.core.world_map import WORLD
+    from mhxy.task.paoshang import merchant_option
+
+    pid = "aolai.goods_merchant"
+    monkeypatch.setitem(WORLD.interactions[pid], "option", "买卖(货物)")
+    title = Box(100, 205, 60, 15, name="傲来货商")
+    option = Box(80, 265, 80, 18, name="买卖(货物)")
+    boxes = [title, option]
+    assert merchant_option(boxes) is option
+    assert merchant_option(boxes, pid) is option
+    assert merchant_option(boxes, "aolai.merchant") is None
+    boxes.append(Box(100, 205, 60, 15, name="傲来商人"))
+    assert merchant_option(boxes, pid) is None
