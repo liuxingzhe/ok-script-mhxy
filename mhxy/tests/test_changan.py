@@ -221,7 +221,7 @@ def test_station_destination(prompt, allowed):
         return result
 
     task._wait.side_effect = wait
-    task.interact.side_effect = lambda *args: Task.interact(task, *args)
+    task.interact.side_effect = lambda *args, **kw: Task.interact(task, *args, **kw)
     task.select.side_effect = lambda *args, **kw: Task.select(task, *args, **kw)
     edge = next(e for e in WORLD.links["changan"] if e["from"] == "changan.station")
     if allowed:
@@ -250,7 +250,7 @@ def test_goto_uses_current_map(start, target, transfers, walk):
     task._walk_to = Mock()
     task._target = Mock(side_effect=lambda pid: pid)
     actions = []
-    task.interact = Mock(side_effect=lambda pid, *_: actions.append(pid))
+    task.interact = Mock(side_effect=lambda pid, *_, **kw: actions.append(pid))
     task._click_once = Mock(side_effect=lambda pid, _: actions.append(pid))
     task.select = Mock()
     task._wait = Mock()

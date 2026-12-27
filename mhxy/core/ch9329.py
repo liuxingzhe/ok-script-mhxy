@@ -9,7 +9,7 @@ class CH9329Interaction(BaseInteraction):
         self.enabled = enabled
         self.last_click_frame = None
 
-    def click(self, x=-1, y=-1, *, key="left", map_target=None, option_box=None, **_):
+    def click(self, x=-1, y=-1, *, key="left", map_target=None, map_area=None, option_box=None, **_):
         if not self.enabled or self.capture.exit_event.is_set():
             raise RuntimeError("CH9329 输入未启用或已停止")
         origin, frame_id = self.capture.origin, self.capture.frame_id
@@ -30,6 +30,8 @@ class CH9329Interaction(BaseInteraction):
         bot.hardware.reference = reference
         bot.hardware.origin = origin
         options = {"map_target": map_target} if map_target is not None else {}
+        if map_area is not None:
+            options["map_area"] = map_area
         if option_box is not None:
             options["option_box"] = option_box
         if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:

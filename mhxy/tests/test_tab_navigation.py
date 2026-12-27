@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from mhxy.core.calibration import check_grid
-from mhxy.core.tab_map import Walker, changan_panel, label_target, locate_tab
+from mhxy.core.tab_map import Walker, changan_panel, map_area, locate_tab
 from mhxy.core.vision import Vision, template
 from mhxy.core.hover import read_hover
 from mhxy.core.mouse import cursor_tip, name_highlight
@@ -63,7 +63,9 @@ def test_diyu_exit_reads_label_but_keeps_calibrated_ring():
     frame = shot("跑商/win1_20261212_182727_279.png")
     vision = Mock()
     vision.reader.return_value.boxes = None
-    assert label_target(frame, locate_tab(frame), 48, 326, vision) == (48, 326)
+    panel = locate_tab(frame)
+    u, v = panel.project(48, 326)
+    assert map_area(frame, panel, 48, 326, vision) == (u-2, v-2, u+2, v+2)
     vision.reader.assert_called_once()
 
 
@@ -77,7 +79,9 @@ def test_map_after_single_line_ocr_falls_back_without_boxes():
     frame = shot("地府跑北俱/win1_20261212_183653_825.png")
     vision = Mock()
     vision.reader.return_value = SimpleNamespace(txts=("地府货商",), scores=(.99,))
-    assert label_target(frame, locate_tab(frame), 68, 50, vision) == (68, 50)
+    panel = locate_tab(frame)
+    u, v = panel.project(68, 50)
+    assert map_area(frame, panel, 68, 50, vision) == (u-4, v-4, u+4, v+4)
     assert vision.reader.call_args.kwargs["use_det"] is True
 
 
@@ -136,14 +140,17 @@ def test_local_label_search(scene, pos, label):
     vision = Mock()
     result = vision.reader.return_value
     result.boxes, result.txts, result.scores = [box], [label], [.97]
-    target = label_target(frame, panel, *pos, vision)
+    target = map_area(frame, panel, *pos, vision)
     assert vision.reader.call_args.args[0].shape[:2] == ((min(b, y+18)-top)*3, (min(r, x+49)-left)*3)
-    assert target == pos if scene == "地府" else panel.project(*target)[1] < y
-    assert max(abs(i-j) for i, j in zip(target, pos)) <= 3
+    assert target[0] < target[2] and target[1] < target[3]
+    if scene == "长安城":
+        assert target[3] == y
+    fallback = map_area(np.zeros_like(frame), panel, *pos, vision)
+    assert (target == fallback) == (scene == "地府")
     result.txts = ["其他目标"]
-    assert label_target(frame, panel, *pos, vision) == pos
+    assert map_area(frame, panel, *pos, vision) == fallback
     result.txts, result.scores, result.boxes = [label]*2, [.99]*2, [box]*2
-    assert label_target(frame, panel, *pos, vision) == pos
+    assert map_area(frame, panel, *pos, vision) == fallback
 
 
 def test_ticket_walk_exit_and_merchant(monkeypatch):
@@ -215,7 +222,11 @@ def test_walk_clicks_once_and_confirms_twice(mode):
         panels.insert(-1, changan_panel())
     with patch("mhxy.core.tab_map.locate_tab", side_effect=panels):
         assert Walker(capture, interaction).walk("长安城", 385, 268) == ("长安城", 386, 268)
-    interaction.click.assert_any_call(*changan_panel().project(385, 268), map_target=(385, 268))
+    click = interaction.click.call_args_list[0]
+    assert click.kwargs["map_target"] == (385, 268)
+    l, t, r, b = click.kwargs["map_area"]
+    u, v = click.args
+    assert l <= u <= r and t <= v <= b and l < r and t < b
     interaction.press_tab.assert_called_once_with()
     assert interaction.click.call_count == {"auto": 1, "right": 2, "left": 3}[mode]
     if mode != "auto":
@@ -429,37 +440,40 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
 
     nav.wait_until = wait
     nav.next_frame = Mock()
+    nav._step_aside = Mock()
     nav.f9_used = True  # 前面的 NPC 已经用过 F9
-    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1, 2, 3, 4]), patch(
+    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1.3, 2, 3.3, 4]), patch(
             "mhxy.core.npc.scene_still", side_effect=[False, True]):
         nav._npc.side_effect = [far, far, None, None, None, moving, near, near]
         nav.goto("diyu", start="guojing")
-    nav.executor.interaction.press_f9.assert_called_once()
+    nav._step_aside.assert_called_once()
+    nav.executor.interaction.press_f9.assert_not_called()
     nav._click_once.assert_called_once_with(near, "地府入口")
     assert nav._npc.call_count == 8
 
 
-def test_diyu_entrance_hides_players_without_waiting_for_stop():
+def test_diyu_entrance_steps_only_after_stop_then_f9():
     nav = Navigator()
     nav.executor = Mock()
     nav.npc_vision = Mock()
     nav.npc_vision.is_battle_scene.return_value = False
     nav._scene = lambda scene: scene == "guojing"
     nav._npc = Mock(return_value=None)
+    nav._step_aside = nav.executor.interaction.step
 
     def wait(check, **kwargs):
         nav.frame = shot("地府跑北俱/win1_20261212_183644_621.png")
         assert check() is None
-        nav.executor.interaction.press_f9.assert_not_called()
         nav.frame = shot("地府跑北俱/win1_20261212_183647_687.png")
         assert check() is None
-        nav.executor.interaction.press_f9.assert_called_once()
-        assert check() is None
-        nav.executor.interaction.press_f9.assert_called_once()
+        nav._step_aside.assert_not_called()
+        for _ in range(5):
+            assert check() is None
+        assert [c[0] for c in nav.executor.interaction.method_calls] == ["step", "press_f9"]
         return True
 
     nav.wait_until = wait
-    with patch("mhxy.core.npc.monotonic", return_value=0):
+    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1.3, 2, 3.3]):
         nav._target("guojing.diyu_exit", portal_destination="地府")
 
 
@@ -493,8 +507,7 @@ def test_resume_at_diyu_entrance(visible):
     nav.goto("diyu", start="guojing")
     nav.walker.start_walk.assert_not_called()
     nav.npc_vision.is_battle_scene.assert_not_called()
-    if not visible:
-        nav.executor.interaction.press_f9.assert_called_once()
+    nav.executor.interaction.press_f9.assert_not_called()
     nav._click_once.assert_called_once_with(near, "地府入口")
 
 

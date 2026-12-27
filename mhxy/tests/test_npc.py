@@ -5,6 +5,7 @@ import pytest
 from ok.feature.Box import Box
 
 from mhxy.core.npc import InteractionTimeout, NpcInteraction
+from mhxy.core.world_map import WORLD
 
 
 @pytest.fixture
@@ -378,6 +379,50 @@ def test_station_hidden_by_stalls_then_players(npc, monkeypatch):
     npc.wait_until.side_effect = wait
     assert npc._target("aolai.station", walking=True) is target
     assert [c[0] for c in actions.method_calls] == ["press_alt_h", "step", "press_f9"]
+
+
+def test_guard_keeps_walking_then_steps_and_hides_players(npc, monkeypatch):
+    del npc._target
+    npc.frame = np.random.default_rng(7).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    actions = npc.executor.interaction
+    npc._step_aside = actions.step
+    early = Box(300, 65, 40, 80)
+    exposed = Box(380, 160, 40, 80)
+    npc._npc = Mock(side_effect=[early, early, None, None, None, None, None, exposed, exposed])
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .1, .2, 1.5, 2, 3]))
+
+    def wait(check, **kwargs):
+        for _ in range(8):
+            assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target("guojing.guard", walking=True) is exposed
+    assert [c[0] for c in actions.method_calls] == ["step", "press_f9"]
+
+
+@pytest.mark.parametrize("pid", list(WORLD.points))
+def test_missing_world_target_steps_before_f9(npc, monkeypatch, pid):
+    del npc._target
+    npc.frame = np.random.default_rng(17).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    npc._npc = Mock(return_value=None)
+    npc.npc_vision.read_position.return_value = None
+    npc.npc_vision.is_battle_scene.return_value = False
+    npc._scene.side_effect = lambda scene: scene == pid.split(".")[0]
+    actions = npc.executor.interaction
+    npc._step_aside = actions.step
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=range(0, 20, 2)))
+
+    def wait(check, **kwargs):
+        for _ in range(5):
+            assert check() is None
+        return True
+
+    npc.wait_until.side_effect = wait
+    portal = WORLD.points[pid]["type"] == "portal"
+    npc._target(pid, walking=not portal and WORLD.navigation(pid) == "tab",
+                portal_destination="目标地图" if portal else None)
+    assert [c[0] for c in actions.method_calls] == ["step", "press_f9"]
 
 
 def test_interaction_override_only_changes_one_merchant(npc, monkeypatch):

@@ -204,3 +204,20 @@ def test_label_offset_does_not_expand_hover_tolerance():
             "mhxy.core.mouse.read_hover", side_effect=[(402, 172)]*2 + [goal]*2):
         assert mouse._aim_map(panel, goal, aim)[2] == goal
     assert mouse.move_verified.call_count == 2
+
+
+def test_map_cursor_outside_area_rechecks_even_when_hover_matches():
+    panel = changan_panel()
+    goal = (396, 172)
+    x, y = panel.project(*goal)
+    area = (x-2, y-2, x+2, y+2)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    outside, inside = ((x+3, y), frame), ((x+1, y), frame)
+    mouse.move_verified = Mock(side_effect=[outside, inside])
+    mouse._cursor_frame = Mock(side_effect=[outside, outside, inside, inside])
+    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
+            "mhxy.core.mouse.read_hover", return_value=goal):
+        assert mouse._aim_map(panel, goal, (x+2, y), area)[0] == inside[0]
+    assert mouse.move_verified.call_count == 2

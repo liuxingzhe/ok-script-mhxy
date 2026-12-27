@@ -167,10 +167,13 @@ class Navigator(NpcInteraction):
                         raise
                     probe = False
 
+        located = None
         if WORLD.scene(source)["supports_tab_map"] and getattr(self, "walker", None) is not None:
             self.next_frame()
-            if not self._npc(WORLD.points[pid]["yolo_class"]):
-                self._approach(pid)
+            if self._npc(WORLD.points[pid]["yolo_class"]):
+                located = self._target(pid, walking=True)
+            else:
+                located = self._approach(pid)
         label = edge["option_text"]
 
         def option():
@@ -184,6 +187,6 @@ class Navigator(NpcInteraction):
                     return None
             return text_at(boxes, "^" + re.escape(label) + "$", DIALOG["transfer_exact"])
 
-        box = self.interact(pid, option, "未确认传送目的地及选项")
+        box = self.interact(pid, option, "未确认传送目的地及选项", located=located)
         check = stable(arrived) if self.npc_vision is not None else arrived
         self.select(box, label, check, f"未确认进入{destination}", timeout=20)
