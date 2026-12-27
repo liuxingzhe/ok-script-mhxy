@@ -1,0 +1,25 @@
+{
+  "dialog_ratio": [0.14, 0.16, 0.86, 0.84],
+  "point_tolerance": 4,
+  "ground": {
+    "screen_ratio": [0.06, 0.16, 0.74, 0.88],
+    "side": [1, 1.5], "vertical": 0.5,
+    "step_ratio": [0.125, 0.6], "step_size": [16, 12]
+  },
+  "shop": {
+    "buy_grid": [63, 76], "sell_grid": [334, 75],
+    "step": 51, "cell": [41, 41],
+    "buy_max": [74, 340, 62, 12], "sell_max": [345, 340, 62, 12],
+    "buy_confirm": [101, 396, 37, 12], "sell_confirm": [372, 396, 37, 12],
+    "ratio": [0.14, 0.16, 0.86, 0.84]
+  },
+  "close": {
+    "safe": [40, 28, 596, 436],
+    "shop_cross": [583, 52], "shop_title": [248, 391],
+    "shop_footer": [173, 418, 425],
+    "map_title": [75, 155], "map_title_y": -49,
+    "map_cross_offset": {"bottom_bar": -3, "side_bar": 71},
+    "receipt_ratio": [0.5, 0.25], "receipt_size": [20, 8],
+    "dialog_cross": [581, 236, 14, 14]
+  }
+}

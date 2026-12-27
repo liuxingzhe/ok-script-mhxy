@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from mhxy.core.templates import template
+from mhxy.core.click import CLOSE
 from mhxy.core.vision import locations
 from mhxy.core.ui_windows import window_hits
 from mhxy.core.window_close import close_areas, close_window
@@ -25,8 +26,9 @@ class TabMap:
 
     def close_areas(self):
         left, top, right, _ = self.bounds
-        cross = right + (-3 if self.scene in ("长安城", "东海岩洞") else 71)
-        return close_areas(cross, top-49, (left+75, left+155))
+        layout = "bottom_bar" if self.scene in ("长安城", "东海岩洞") else "side_bar"
+        cross = right + CLOSE["map_cross_offset"][layout]
+        return close_areas(cross, top+CLOSE["map_title_y"], tuple(left+n for n in CLOSE["map_title"]))
 
     def can_close(self, x, y, button):
         return any(a <= x <= b and y == row and button == key
@@ -146,12 +148,12 @@ def label_target(frame, panel, x, y, vision):
     # 出口名称常在光圈旁边，识别名称后仍以光圈为落点。
     if len(matches) != 1 or point["type"] == "portal":
         return x, y
-    radius = 3
+    rx, ry = WORLD.map_radius(panel.scene, (x, y))
     contour = matches[0][1].astype(np.float32)
     center_y = contour[:, 1].mean()
     candidates = []
-    for i in range(max(0, x-radius), x+radius+1):
-        for j in range(max(0, y-radius), y+radius+1):
+    for i in range(max(0, x-rx), x+rx+1):
+        for j in range(max(0, y-ry), y+ry+1):
             try:
                 pixel = panel.project(i, j)
             except ValueError:

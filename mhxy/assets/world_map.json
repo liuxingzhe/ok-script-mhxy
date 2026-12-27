@@ -1,5 +1,11 @@
 {
   "schema_version": 1,
+  "click_defaults": {
+    "map_click_radius": [3, 3],
+    "npc_click_ratio": [0.33, 0.33, 0.67, 0.67],
+    "portal_click_ratio": [0.25, 0.25, 0.75, 0.75],
+    "merchant_retry_size": [8, 10]
+  },
   "maps": [
     {
       "id": "changan",
@@ -10,7 +16,7 @@
       "aliases": [],
       "points": [
         {"id": "changan.merchant", "name": "长安商人", "type": "npc", "uses": ["trade"], "position": [299, 114], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "changan.goods_merchant", "name": "长安货商", "type": "npc", "uses": ["trade"], "position": [396, 172], "position_status": "verified", "yolo_class": "商人"},
+        {"id": "changan.goods_merchant", "name": "长安货商", "type": "npc", "uses": ["trade"], "position": [396, 172], "npc_click_ratio": [0.3, 0.3, 0.7, 0.7], "position_status": "verified", "yolo_class": "商人"},
         {"id": "changan.guild_manager", "name": "帮派主管", "type": "npc", "uses": ["transfer"], "position": [385,268], "position_status": "verified", "yolo_class": "帮派主管"},
         {"id": "changan.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [280, 43], "position_status": "verified", "yolo_class": "驿站老板"},
         {"id": "changan.guojing_exit", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [8, 4], "position_status": "verified", "yolo_class": "传送点"},

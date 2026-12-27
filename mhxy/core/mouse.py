@@ -11,6 +11,8 @@ import serial
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
 from mhxy.core.vision import locations, template
 from mhxy.core.tab_map import locate_tab
+from mhxy.core.click import CLICK, box_bounds
+from mhxy.core.world_map import WORLD
 from mhxy.core.hover import read_hover
 from mhxy.core.diagnostics import save_timeout
 
@@ -30,8 +32,8 @@ def cursor_tip(frame, origin=None):
     return x + hits[0][0] + left, y + hits[0][1] + top
 
 
-def within_map_target(actual, target):
-    return actual is not None and max(abs(a-b) for a, b in zip(actual, target)) <= 3
+def within_map_target(actual, target, radius):
+    return actual is not None and all(abs(a-b) <= limit for a, b, limit in zip(actual, target, radius))
 
 
 def name_highlight(before, after, *, on_map=False):
@@ -281,17 +283,8 @@ class Mouse:
     def _click_bounds(self, x, y, tolerance, option_box):
         left, top = self.origin
         if option_box is not None:
-            box = option_box
-            mx, my = box.width//7, box.height//6
-            if box.name == "商人躯干":
-                mx = my = 0
-            elif box.name == "传送点":
-                mx, my = box.width//4, box.height//4
-            elif box.height >= 40 and box.height > box.width:
-                # 人物框两侧、头饰和脚边常有透明区域，随机落在躯干内。
-                mx, my = box.width//3, box.height//3
-            x1, x2 = left+box.x+mx, left+box.x+box.width-mx-1
-            y1, y2 = top+box.y+my, top+box.y+box.height-my-1
+            l, t, r, b = box_bounds(option_box)
+            x1, y1, x2, y2 = left+l, top+t, left+r, top+b
             if not (left <= x1 <= x2 < left+WINDOW[0] and top <= y1 <= y2 < top+WINDOW[1]):
                 raise ValueError("点击区域越界")
         else:
@@ -301,7 +294,7 @@ class Mouse:
         return x1, y1, x2, y2
 
     @retry_cursor
-    def move_verified(self, x, y, *, tolerance=2, option_box=None, randomize=False):
+    def move_verified(self, x, y, *, tolerance=2, option_box=None, randomize=False, preview_bounds=None):
         """只移动光标并复核位置，返回实际落点和游戏画面。"""
         if self.origin is None:
             raise RuntimeError("尚未定位窗口")
@@ -327,7 +320,8 @@ class Mouse:
                 x, y = tip
             else:
                 x, y = randint(x1, x2), randint(y1, y2)
-        self.last_target = (self.origin, (x-left, y-top), monotonic())
+        bounds = preview_bounds or (x1-left, y1-top, x2-left, y2-top)
+        self.last_target = (self.origin, (x-left, y-top), monotonic(), bounds)
         if self.trace is not None:
             self.trace.data.update(预计落点=self.last_target[1], 修正误差=self.errors)
         command_x, command_y = x, y
@@ -358,10 +352,15 @@ class Mouse:
     def _aim_map(self, panel, target, aim=None):
         left, top = self.origin
         start = panel.project(*target)
+        radius = WORLD.map_radius(panel.scene, target)
+        dx, dy = (round(n*s) for n, s in zip(radius, panel.scale))
+        l, t, r, b = panel.bounds
+        preview = (max(l, start[0]-dx), max(t, start[1]-dy),
+                   min(r-1, start[0]+dx), min(b-1, start[1]+dy))
         u, v = aim or start
         for attempt in range(4):
             # 首次投影只需接近目标，实际游戏坐标由悬停数字确认。
-            tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1)
+            tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1, preview_bounds=preview)
             if locate_tab(frame) != panel:
                 raise RuntimeError("移动后地图已变化")
             # 光标可轻微抖动，连续两帧读到同一游戏坐标即可。
@@ -391,7 +390,7 @@ class Mouse:
                 if tip is None:
                     raise CursorLost(reason)
                 raise TargetChanged(reason)
-            if within_map_target(actual, target):
+            if within_map_target(actual, target, radius):
                 return tip, frame, actual
             # 仅用投影差值修正当前光标，避免重复投影到原来的错误位置。
             ax, ay = panel.project(*actual)
@@ -413,8 +412,9 @@ class Mouse:
             # 名称框只决定首次瞄准位置，悬浮数字始终与地点原坐标比较。
             aim = x-self.origin[0], y-self.origin[1]
             if button != "left" or panel is None or any(
-                abs(a-b) > round(3*scale + .5)
-                for a, b, scale in zip(aim, panel.project(*map_target), panel.scale)
+                abs(a-b) > round(limit*scale + .5)
+                for a, b, scale, limit in zip(aim, panel.project(*map_target), panel.scale,
+                                               WORLD.map_radius(panel.scene, map_target))
             ):
                 raise RuntimeError("未确认目标地图和投影位置")
             tip, _, actual = self._aim_map(panel, map_target, aim)
@@ -423,7 +423,7 @@ class Mouse:
         else:
             if panel is not None and not panel.can_close(x-self.origin[0], y-self.origin[1], button):
                 raise RuntimeError("地图点击缺少悬停校验目标")
-            tip, _ = self.move_verified(x, y, tolerance=4, option_box=option_box, randomize=True)
+            tip, _ = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         if self.trace is not None:

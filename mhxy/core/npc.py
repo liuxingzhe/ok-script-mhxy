@@ -6,6 +6,7 @@ import cv2
 from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
+from mhxy.core.click import GROUND, box_bounds
 from mhxy.core.vision import diyu_entrance_visible, portal_glow_matches, stalls_visible
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
@@ -26,17 +27,39 @@ def is_merchant(point):
     return point["yolo_class"] == "商人" and "trade" in point["uses"]
 
 
+def npc_box(box, point, retry=False):
+    if not isinstance(box, Box):
+        return box
+    key = "portal_click_ratio" if point["type"] == "portal" or box.name == "传送点" else "npc_click_ratio"
+    box.click_ratio = point.get("npc_click_ratio", WORLD.click[key])
+    if is_merchant(point):
+        if box.width < 10 or box.height < 20:
+            raise RuntimeError("商人检测框过小，取消点击")
+        l, t, r, b = box_bounds(box)
+        w, h = r-l+1, b-t+1
+        if retry:
+            max_w, max_h = WORLD.click["merchant_retry_size"]
+            w, h = min(w, max_w), min(h, max_h)
+        x, y = (l+r+1)//2, (t+b+1)//2
+        box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
+        box.click_ratio = (0, 0, 1, 1)
+    return box
+
+
 def nearby_ground(frame, box, hits, avoid=None):
     """在 NPC 脚边两侧采样，避开界面、检测框和纹理复杂的区域。"""
     height, width = frame.shape[:2]
     cx, foot = box.center()[0], box.y + box.height
     radius = max(box.width, box.height // 2)
+    low, high = [round(radius*n) for n in GROUND["side"]]
+    vertical = round(radius*GROUND["vertical"])
+    l, t, r, b = GROUND["screen_ratio"]
     for _ in range(32):
-        x = cx + choice((-1, 1)) * randint(radius, radius * 3 // 2)
-        y = foot + randint(-radius // 2, radius // 2)
+        x = cx + choice((-1, 1)) * randint(low, high)
+        y = foot + randint(-vertical, vertical)
         if avoid and abs(x-avoid[0]) < 24 and abs(y-avoid[1]) < 24:
             continue
-        if not (width*.06 < x < width*.74 and height*.16 < y < height*.88):
+        if not (width*l < x < width*r and height*t < y < height*b):
             continue
         if any(l-10 <= x <= r+10 and t-10 <= y <= b+20 for l, t, r, b in (h["xyxy"] for h in hits)):
             continue
@@ -165,7 +188,7 @@ class NpcInteraction:
                     raise RuntimeError(f"{name}识别不唯一")
             else:
                 box = self._wait(lambda: self._npc(name), f"未唯一识别{name}")
-            self._click_once(box, name)
+            self._click_once(npc_box(box, WORLD.points[pid]), name)
             return self._wait(option, reason)
         point = WORLD.points[pid]
         merchant = is_merchant(point)
@@ -182,14 +205,7 @@ class NpcInteraction:
                     last_box = box
                     if trace:
                         trace.target(box, self.executor.method)
-                    if merchant and isinstance(box, Box):
-                        # 首次点躯干，重试时收窄到中心附近，避开轮廓。
-                        x, y = box.center()
-                        if box.width < 10 or box.height < 20:
-                            raise RuntimeError("商人检测框过小，取消点击")
-                        w, h = (8, 10) if attempt else (box.width//3, box.height//3)
-                        box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
-                    self._click_once(box, point["name"])
+                    self._click_once(npc_box(box, point, retry=attempt), point["name"])
                     return self._wait(option, reason, timeout=2.5 if merchant else 8)
             except (InteractionTimeout, TargetChanged) as error:
                 if last_box is None or (box is None and not merchant):
@@ -372,9 +388,11 @@ class NpcInteraction:
                         if can_step and point.get("walk_label") and y < h//6 and box.height < 40:
                             # 车夫旁边只露出货商头部时，沿上方空地走一步，随后重新定位。
                             can_step = False
-                            gx = w//2 + (x-w//2)//8
-                            gy = h//2 + (y-h//2)*3//5
-                            ground = Box(gx-8, gy-6, 16, 12, name="车夫上方空地")
+                            sx, sy = GROUND["step_ratio"]
+                            gw, gh = GROUND["step_size"]
+                            gx = w//2 + int((x-w//2)*sx)
+                            gy = h//2 + int((y-h//2)*sy)
+                            ground = Box(gx-gw//2, gy-gh//2, gw, gh, name="车夫上方空地")
                             self._click_once(ground, ground.name)
                             self.sleep(1.5)
                             previous = None

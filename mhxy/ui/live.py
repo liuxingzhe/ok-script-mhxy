@@ -32,7 +32,8 @@ def read_view(bot, after, earliest=0):
     origin = window["left"], window["top"]
     last = bot.hardware.last_target
     target = last[1] if last and last[0] == origin and 0 <= stamp-last[2] <= 3 else None
-    return frame, number, stamp, origin, target
+    bounds = last[3] if target and len(last) > 3 else None
+    return frame, number, stamp, origin, target, bounds
 
 
 def preview_tip(frame, previous):
@@ -45,7 +46,7 @@ def preview_tip(frame, previous):
     return (left+tip[0], top+tip[1]) if tip else None
 
 
-def render(frame, number, hits, tip, target, stats):
+def render(frame, number, hits, tip, target, stats, bounds=None):
     w, h = WINDOW
     pixmap = QPixmap(w, h + 56)
     pixmap.fill(QColor("#131922"))
@@ -66,6 +67,10 @@ def render(frame, number, hits, tip, target, stats):
             pen.drawEllipse(x-8, y-8, 16, 16)
             pen.drawPoint(x, y)
         pen.drawText(10, h+21, f"光标 {tip or '未识别'}")
+        if bounds:
+            l, t, r, b = bounds
+            pen.setPen(QColor("#ffdd00"))
+            pen.drawRect(l, t, r-l, b-t)
         pen.setPen(QPen(QColor("#ff5050"), 2))
         if target:
             x, y = target
@@ -126,7 +131,7 @@ def monitor(capture, task):
                         overlay = tip = last_origin = None
                         after = bot.capture.sequence
                     else:
-                        frame, after, stamp, origin, target = result
+                        frame, after, stamp, origin, target, bounds = result
                         now = monotonic()
                         rate.tick(now)
                         if origin != last_origin:
@@ -147,7 +152,7 @@ def monitor(capture, task):
                             hits, label = overlay[3], str(overlay[2])
                         stats = (f"HDMI {bot.capture.rate.fps:.1f} FPS    预览 {rate.fps:.1f} FPS"
                                  f"    帧龄 {(now-stamp)*1000:.0f} ms    YOLO 帧 {label}")
-                        view.setPixmap(render(frame, after, hits, tip, target, stats))
+                        view.setPixmap(render(frame, after, hits, tip, target, stats, bounds))
                         if overlay and overlay[0] == origin and job is None:
                             view.setWindowTitle(title)
                             if task:

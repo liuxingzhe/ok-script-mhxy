@@ -17,8 +17,9 @@ class LiveViewTest(TestCase):
             ((10, 20), 9., (50, 60)), ((11, 20), 9., None),
             ((10, 20), 6., None), ((10, 20), 11., None),
         ]:
-            bot.hardware.last_target = (origin, (50, 60), stamp)
-            self.assertEqual(read_view(bot, 6)[4], expected)
+            bounds = (40, 50, 60, 70)
+            bot.hardware.last_target = (origin, (50, 60), stamp, bounds)
+            self.assertEqual(read_view(bot, 6)[4:], (expected, bounds if expected else None))
         bot.vision.extract_windows.return_value = []
         self.assertIsNone(read_view(bot, 6))
 
@@ -55,7 +56,7 @@ def test_click_during_warmup_and_task_failure(tmp_path, monkeypatch):
     monkeypatch.setattr("mhxy.core.diagnostics.ROOT", tmp_path)
     monkeypatch.setattr(main_background, "open_hdmi", lambda event: capture)
     monkeypatch.setattr(main_background, "run_task", Mock(side_effect=RuntimeError("模拟点击异常")))
-    monkeypatch.setattr(live, "read_view", lambda *a: (frame, 1, time.monotonic(), (0, 0), None))
+    monkeypatch.setattr(live, "read_view", lambda *a: (frame, 1, time.monotonic(), (0, 0), None, None))
     alert = Mock()
     monkeypatch.setattr(QMessageBox, "critical", alert)
 

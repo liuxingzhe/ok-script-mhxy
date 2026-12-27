@@ -12,6 +12,8 @@ from mhxy.core.records import append_record, local_time, period, price_book
 from mhxy.core.trade import best_sale, market_cycle, phase
 from mhxy.config.mhxy_config import ROOT
 from mhxy.core.tab_map import Walker, locate_tab
+from mhxy.core.click import CLICK, CLOSE, shop_box
+from mhxy.core.npc import npc_box
 from mhxy.core.window_close import close_areas, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.navigator import Navigator
@@ -254,7 +256,7 @@ class Task(Navigator, BaseTask):
                         manager = self._npc(WORLD.points["vault.manager"]["name"])
                     if manager is not None:
                         reopened = True
-                        self._click_once(manager, "重新打开白虎堂总管对话")
+                        self._click_once(npc_box(manager, WORLD.points["vault.manager"]), "重新打开白虎堂总管对话")
                 return None
 
             receive = self.select(apply, "申请成为商人", confirmed_menu, "未确认成为商人，停止领票，不重复申请")
@@ -429,7 +431,7 @@ class Task(Navigator, BaseTask):
             if origin is None:
                 raise RuntimeError("卖出前交易窗口未确认")
             dx, dy = origin
-            self._click_once(Box(dx+345, dy+340, 62, 12, name="最大数量"), "最大数量")
+            self._click_once(shop_box(dx, dy, "sell_max", "最大数量"), "最大数量")
 
             def ready():
                 boxes = self.ocr()
@@ -439,7 +441,7 @@ class Task(Navigator, BaseTask):
 
             self.sleep(.2)
             self._wait(stable(ready), f"未确认卖出{item}", timeout=3)
-            self._click_once(Box(dx+372, dy+396, 37, 12, name="确定卖出"), "确定卖出")
+            self._click_once(shop_box(dx, dy, "sell_confirm", "确定卖出"), "确定卖出")
             cash = self._balance(pid, before=cash, selling=True)
             append_record(ROOT / "mhxy/logs/trades", time(), 票号=self.ticket_id, 操作="卖出",
                           商人ID=pid, 商品=item, 单价=price, 银票=cash)
@@ -486,7 +488,7 @@ class Task(Navigator, BaseTask):
         if origin is None:
             return None
         dx, dy = origin
-        self._click_once(Box(dx+74, dy+340, 62, 12, name="最大数量"), "最大数量")
+        self._click_once(shop_box(dx, dy, "buy_max", "最大数量"), "最大数量")
         self.sleep(.2)  # 避开点击前残留的默认数量 1
 
         def order():
@@ -499,7 +501,7 @@ class Task(Navigator, BaseTask):
         if not self.wait_until(stable(order), time_out=3, settle_time=0) or market_cycle(time()) != market_cycle(quoted_at):
             self.log_info(f"{item}报价或银票已变化，跳过")
             return None
-        self._click_once(Box(dx+101, dy+396, 37, 12, name="确定买入"), "确定买入")
+        self._click_once(shop_box(dx, dy, "buy_confirm", "确定买入"), "确定买入")
         balance = self._balance(pid, before=cash)
         append_record(ROOT / "mhxy/logs/trades", time(), 票号=self.ticket_id, 操作="买入",
                       商人ID=pid, 商品=item, 单价=price, 银票=balance)
@@ -521,7 +523,9 @@ class Task(Navigator, BaseTask):
                         if not receipt:
                             # 仅点击对话正文上部，避开交易窗口下方的确认按钮。
                             l, t, r, b = dialogs[0]["xyxy"]
-                            receipt = Box((l+r)//2-10, t+(b-t)//4, 20, 8, name="交易提示")
+                            sx, sy = CLOSE["receipt_ratio"]
+                            w, h = CLOSE["receipt_size"]
+                            receipt = Box(l+int((r-l)*sx)-w//2, t+int((b-t)*sy), w, h, name="交易提示")
                         self._click_once(receipt, "关闭卖出提示" if selling else "关闭买入提示")
                         dismissed = True
                     return None
@@ -550,7 +554,7 @@ class Task(Navigator, BaseTask):
             elif (text_at(boxes, r"^(长安|地府|北俱)(货商|商人)$", (80, 200, 215, 231))
                   and text_at(boxes, "^我要交易$", (60, 265, 214, 300))):
                 leave = text_at(boxes, "^[路跳]过啦[！!。]?$", (60, 290, 214, 330))
-                self._click_once(leave or Box(581, 236, 14, 14, name="关闭对话"), "关闭商人对话")
+                self._click_once(leave or Box(*CLOSE["dialog_cross"], name="关闭对话"), "关闭商人对话")
                 self._wait(lambda: not self._unique("我要交易") and self.npc_vision.read_scene(self.frame) in REFERENCE_PRICES,
                            "商人对话未关闭")
             else:
@@ -634,9 +638,9 @@ class Task(Navigator, BaseTask):
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
-        x = dx + (334 if selling else 63) + 51*(slot % 5)
-        y = dy + (75 if selling else 76) + 51*(slot // 5)
-        self._click_once(Box(x, y, 41, 41, name=item), item)
+        grid = "sell_grid" if selling else "buy_grid"
+        cell = shop_box(dx, dy, grid, item, slot)
+        self._click_once(cell, item)
         obscured = misses = 0
 
         def quote():
@@ -657,7 +661,7 @@ class Task(Navigator, BaseTask):
                 # 货架下行为空，行囊则移至格子下沿外的文字带。
                 capture = self.executor.method
                 left, top = capture.origin
-                capture.bot.hardware.move_verified(left+x+20, top+dy+(289 if selling else 145), tolerance=3)
+                capture.bot.hardware.move_verified(left+cell.x+cell.width//2, top+dy+(289 if selling else 145), tolerance=3)
 
         label = "行囊卖价" if selling else "单价"
         return self._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
@@ -685,7 +689,8 @@ class Task(Navigator, BaseTask):
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
-        areas = close_areas(dx+583, dy+52, (dx+248, dx+391), dy+425)
+        x, y = CLOSE["shop_cross"]
+        areas = close_areas(dx+x, dy+y, tuple(dx+n for n in CLOSE["shop_title"]), dy+CLOSE["shop_footer"][2])
 
         def same_shop():
             pos = shop_origin(self.ocr())
@@ -699,7 +704,7 @@ class Task(Navigator, BaseTask):
             if stock is not None:
                 capture = self.executor.method
                 left, top = capture.origin
-                capture.bot.hardware.move_verified(left+x, top+y, tolerance=4, randomize=True)
+                capture.bot.hardware.move_verified(left+x, top+y, tolerance=CLICK["point_tolerance"], randomize=True)
                 self._wait(lambda: self._stock() == stock and same_shop(),
                            "商品刷新或窗口变化，丢弃本次报价", timeout=15)
             if not self.click(x, y, key=key, name="关闭货商"):

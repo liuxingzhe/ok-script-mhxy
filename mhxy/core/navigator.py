@@ -4,7 +4,7 @@ from collections import deque
 from mhxy.core.world_map import WORLD
 from mhxy.core.mouse import TargetChanged
 from mhxy.core.vision import diyu_entrance_visible
-from mhxy.core.npc import InteractionTimeout, NpcInteraction, trace_task
+from mhxy.core.npc import InteractionTimeout, NpcInteraction, npc_box, trace_task
 from mhxy.core.checks import stable, text_at
 
 
@@ -155,7 +155,7 @@ class Navigator(NpcInteraction):
                                 return
                             if trace:
                                 trace.target(box, self.executor.method)
-                            self._click_once(box, name)
+                            self._click_once(npc_box(box, WORLD.points[pid]), name)
                         self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
                         return
                 except (TargetChanged, InteractionTimeout):

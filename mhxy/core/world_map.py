@@ -3,11 +3,16 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from mhxy.core.click import check_ratio
+
 
 class WorldMap:
     def __init__(self, data):
         if data["schema_version"] != 1:
             raise ValueError("不支持的地图版本")
+        self.click = data["click_defaults"]
+        check_ratio(self.click["portal_click_ratio"])
+        check_ratio(self.click["npc_click_ratio"])
         self.maps = {}
         self.names = {}
         self.points = {}
@@ -28,6 +33,11 @@ class WorldMap:
                 if pos is not None or point["position_status"] == "verified":
                     if not isinstance(pos, list) or len(pos) != 2 or not all(type(n) is int and n >= 0 for n in pos):
                         raise ValueError(f"无效坐标 {pid}")
+                radius = point.get("map_click_radius", self.click["map_click_radius"])
+                if len(radius) != 2 or any(type(n) is not int or n < 0 for n in radius):
+                    raise ValueError(f"无效地图点击半径 {pid}")
+                if "npc_click_ratio" in point:
+                    check_ratio(point["npc_click_ratio"])
                 self.points[pid] = point
 
         ids = set()
@@ -49,6 +59,12 @@ class WorldMap:
         if name not in self.names:
             raise ValueError(f"未知地图 {name}")
         return self.maps[self.names[name]]
+
+    def map_radius(self, scene, target):
+        for point in self.scene(scene)["points"]:
+            if point["position"] == list(target) and point["position_status"] == "verified":
+                return point.get("map_click_radius", self.click["map_click_radius"])
+        return self.click["map_click_radius"]
 
     def navigation(self, pid):
         scene = self.scene(pid.split(".")[0])

@@ -106,7 +106,9 @@ def test_ground_miss_reacquires_shifted_merchant(npc):
     assert npc.interact("changan.goods_merchant", lambda: None, "未确认") == "我要交易"
     first, retry = [c.args[0] for c in npc.click_box.call_args_list]
     assert first.center() == old.center() and retry.center() == new.center()
-    assert (first.width, first.height) == (old.width//3, old.height//3)
+    # 长安货商在 world_map.json 中取检测框中央 40%，重试进一步收窄。
+    assert (first.width, first.height) == (16, 31)
+    assert (retry.width, retry.height) == (8, 10)
     npc.click.assert_not_called()
 
 
