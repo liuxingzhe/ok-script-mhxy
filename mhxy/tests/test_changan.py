@@ -530,17 +530,19 @@ def test_diyu_north_route():
     assert [name for name, _ in route] == [
         "大唐国境", "赤水洲", "女魃墓", "东海岩洞", "东海湾", "傲来国", "花果山", "北俱芦洲"]
 
-def test_sale_compares_only_cargo_and_uses_higher_bid(tmp_path):
+@pytest.mark.parametrize("bids,winner", [([5500, 4900], "北俱货商"), ([4900, 5500], "北俱商人")])
+def test_sale_compares_only_cargo_and_uses_higher_bid(tmp_path, bids, winner):
     task = Mock(ticket_id=None)
     task._shop.side_effect = lambda *a, **kw: Task._shop(task, *a, **kw)
     task._shop_state.return_value = 1059, {}, {"纸钱": (16, 16)}
-    task._quote.side_effect = [5500, 4900]
+    task._quote.side_effect = bids
     task._sell.return_value = 89059
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=100):
         Task._market(task, "beiju", None)
     task._purchase.assert_not_called()
     task._quotes.assert_not_called()
-    assert task._sell.call_args.args[2]["纸钱"]["商人"] == "北俱商人"
+    assert [c.args[0] for c in task._open_shop.call_args_list] == ["beiju.goods_merchant", "beiju.merchant"]
+    assert task._sell.call_args.args[2]["纸钱"]["商人"] == winner
     assert all(c.kwargs["selling"] for c in task._quote.call_args_list)
 
 

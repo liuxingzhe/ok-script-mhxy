@@ -71,7 +71,7 @@ class Navigator(NpcInteraction):
             for destination, edge in route:
                 try:
                     self._transfer(edge, destination)
-                except InteractionTimeout:
+                except InteractionTimeout as error:
                     # 传送可能延迟。只有确认已离开原地图，才从实际位置重算路线。
                     source = WORLD.scene(edge["from"].split(".")[0])["name"]
 
@@ -83,7 +83,7 @@ class Navigator(NpcInteraction):
                             if scene != source:
                                 return scene
 
-                    actual = self._wait(stable(landed), f"复核未确认进入{destination}", timeout=3)
+                    actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
                     if actual != destination:
                         if attempt:
                             raise
@@ -134,6 +134,7 @@ class Navigator(NpcInteraction):
                 if pid == "guojing.diyu_exit":
                     self.next_frame()
                     probe = self._scene(source) and diyu_entrance_visible(self.frame)
+            relocate = False
             for attempt in range(2):
                 try:
                     with trace_task(self, pid, name, attempt) as trace:
@@ -141,7 +142,7 @@ class Navigator(NpcInteraction):
                         if probe and not attempt:
                             box = self._target(pid, portal_destination=destination, probe=True)
                             probe = diyu_entrance_visible(self.frame)
-                        if tab and not box and not probe:
+                        if tab and not box and not probe and not relocate:
                             if trace:
                                 self.executor.method.bot.hardware.trace = None
                             self.walker.start_walk(source, *WORLD.position(pid))
@@ -159,12 +160,16 @@ class Navigator(NpcInteraction):
                             self._click_once(npc_box(box, WORLD.points[pid]), name)
                         self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
                         return
-                except (TargetChanged, InteractionTimeout):
+                except (TargetChanged, InteractionTimeout) as error:
                     if attempt or not tab:
                         raise
                     self.next_frame()
                     if not self._scene(source) or self.npc_vision.blocked(self.frame):
                         raise
+                    relocate = click and box is not None and isinstance(error, TargetChanged)
+                    if relocate and not self.f9_used:
+                        self._hide_players()
+                        self.sleep(.4)
                     probe = False
 
         located = None

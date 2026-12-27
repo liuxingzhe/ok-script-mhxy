@@ -45,12 +45,17 @@ class CH9329Interaction(BaseInteraction):
         self.capture.bot.hardware.press_tab()
 
     def press_f9(self):
-        self._check_keyboard(None)
-        self.capture.bot.hardware.press_f9()
+        self._hide("F9", self.capture.bot.hardware.press_f9)
 
     def press_alt_h(self):
+        self._hide("Alt+H", self.capture.bot.hardware.press_alt_h)
+
+    def _hide(self, name, send):
         self._check_keyboard(None)
-        self.capture.bot.hardware.press_alt_h()
+        send()
+        trace = self.capture.bot.hardware.trace
+        if trace is not None:
+            trace.data.setdefault("已发送按键", []).append(name)
 
     def escape_battle(self):
         if not self.enabled or self.capture.exit_event.is_set() or self.capture.origin is None:

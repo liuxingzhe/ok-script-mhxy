@@ -395,3 +395,62 @@ def test_cursor_search_preserves_hdmi_coordinates_at_window_edge():
     assert cursor_tip(full, (200, 100)) == (839, 579)
     full[180:180+h, 300:300+w] = icon
     assert cursor_tip(full, (200, 100)) is None
+
+
+@pytest.mark.parametrize("pid", ["donghai.boatman", "changan.merchant", "vault.manager",
+                                 "guild.driver", "aolai.huaguo_exit"])
+def test_world_target_moved_before_press(pid):
+    from ok.feature.Box import Box
+    from mhxy.core.npc import npc_box, WORLD
+    from mhxy.core.mouse import TargetChanged
+
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = np.random.default_rng(4).integers(0, 255, (480, 640, 3), np.uint8)
+    mouse._click_button = Mock()
+    box = npc_box(Box(193, 165, 38, 79), WORLD.points[pid])
+    mouse.move_verified = Mock(return_value=((208, 199), np.roll(mouse.reference, 190, axis=1)))
+    with pytest.raises(TargetChanged):
+        mouse.mouse_click(*box.center(), option_box=box)
+    mouse._click_button.assert_not_called()
+    mouse.move_verified.return_value = ((208, 199), mouse.reference)
+    mouse.mouse_click(*box.center(), option_box=box)
+    mouse._click_button.assert_called_once_with("left")
+    mouse.close()
+
+
+def test_title_waits_for_hdmi_before_single_press():
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse._move, mouse._click_button = Mock(), Mock()
+    before = np.full((1080, 1920, 3), 140, np.uint8)
+    after = before.copy()
+    after[258:277, 1111:1123] = 0
+    mouse.camera.capture_hdmi.side_effect = [(before, 1, 0), (after, 2, 0)]
+    mouse.vision.extract_windows.return_value = [dict(left=692, top=300)]
+    with patch("mhxy.core.mouse.randint", return_value=0):
+        mouse.focus_window((692, 300), before)
+    mouse._click_button.assert_called_once_with("left")
+    mouse.close()
+
+
+@pytest.mark.parametrize("window", ["对话窗口", "交易窗口"])
+@pytest.mark.parametrize("shift", [None, 2, 12])
+def test_window_disappears_or_moves_before_press(window, shift):
+    from mhxy.core.mouse import TargetChanged
+
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = np.zeros((480, 640, 3), np.uint8)
+    mouse.move_verified = Mock(return_value=((208, 199), mouse.reference.copy()))
+    mouse._click_button = Mock()
+    def hits(dx):
+        return [] if dx is None else [dict(name=window, xyxy=(50+dx, 50, 590+dx, 420))]
+    with patch("mhxy.core.ui_windows.window_hits", side_effect=[hits(0), hits(shift)]):
+        if shift == 2:
+            mouse.mouse_click(208, 199)
+            mouse._click_button.assert_called_once()
+        else:
+            with pytest.raises(TargetChanged):
+                mouse.mouse_click(208, 199)
+            mouse._click_button.assert_not_called()
+    mouse.close()

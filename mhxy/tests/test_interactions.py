@@ -119,6 +119,7 @@ def test_portal_records_occlusion_and_arrival(setup_trace, monkeypatch):
     folder, = root.iterdir()
     info = json.loads((folder / "info.json").read_text("utf8"))
     assert info["目标"] == "guojing.diyu_exit" and info["结果"] == "成功"
+    assert info["已发送按键"] == ["F9"]
     assert {k: v["帧号"] for k, v in info["帧"].items()} == {
         "before": 3, "result": 5}
     assert mouse.trace is None

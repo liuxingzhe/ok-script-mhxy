@@ -140,7 +140,7 @@
     },
     {
       "id": "beiju",
-      "market_order": ["merchant", "goods_merchant"],
+      "market_order": ["goods_merchant", "merchant"],
       "supports_tab_map": true,
       "name": "北俱芦洲",
       "aliases": ["北俱"],

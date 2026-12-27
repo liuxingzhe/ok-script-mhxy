@@ -551,3 +551,25 @@ def test_tab_with_broadcast_over_path():
     assert locate_tab(frame).scene == "北俱芦洲"
     frame[48:83, 92:130] = 0
     assert locate_tab(frame) is None
+
+
+def test_portal_relocate_before_press_does_not_reopen_map():
+    from mhxy.core.mouse import TargetChanged
+    from ok.feature.Box import Box
+
+    nav = Navigator()
+    nav.walker = Mock()
+    nav.executor = Mock()
+    nav.frame = np.zeros((480, 640, 3), np.uint8)
+    nav.next_frame = Mock()
+    nav.sleep = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.blocked.return_value = False
+    nav._scene = lambda key: key == "aolai"
+    nav._target = Mock(side_effect=[Box(280, 150, 90, 50), Box(340, 160, 90, 50)])
+    nav._click_once = Mock(side_effect=[TargetChanged("画面移动"), True])
+    nav._wait = Mock()
+    nav._transfer(next(e for e in WORLD.links["aolai"] if e["from"] == "aolai.huaguo_exit"), "花果山")
+    nav.walker.start_walk.assert_called_once()
+    nav.executor.interaction.press_f9.assert_called_once()
+    assert [c.args[0].x for c in nav._click_once.call_args_list] == [280, 340]

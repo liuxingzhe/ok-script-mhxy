@@ -71,6 +71,17 @@ def stalls_visible(frame):
     return False
 
 
+def portal_side(frame):
+    """边缘残留的蓝光只引导让位方向，不作为传送点击依据。"""
+    mask = cv2.inRange(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV), (95, 100, 170), (122, 255, 255))
+    width = frame.shape[1]
+    sides = {1 if x+w//2 > width//2 else -1
+             for x, y, w, h, area in cv2.connectedComponentsWithStats(mask)[2][1:]
+             if 60 < y < 390 and 40 <= w <= 125 and 7 <= h <= 54 and area >= 180
+             and abs(x+w//2-width//2) > width//5}
+    return sides.pop() if len(sides) == 1 else None
+
+
 def portal_glow_matches(before, after, x, y):
     """光标可能遮挡一侧光圈，核对落点附近及更大范围的蓝光重合。"""
     if not (18 <= x < 622 and 36 <= y < 444):

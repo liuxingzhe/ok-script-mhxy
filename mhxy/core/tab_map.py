@@ -1,7 +1,7 @@
 """640×480 窗口内 TAB 地图的标定与投影。"""
 import logging
 from dataclasses import dataclass
-from random import choice
+from random import randint
 from time import monotonic
 
 import cv2
@@ -120,22 +120,25 @@ def locate_tab(frame):
     return panel
 
 
-def label_target(frame, panel, x, y, vision):
-    """只在已知地点附近读名字。返回文字内部、仍满足到达容差的游戏坐标。"""
+def map_area(frame, panel, x, y, vision):
+    """以地图投影为基准，在配置半径内取可点击像素框。"""
+    u, v = panel.project(x, y)
+    l, t, r, b = panel.bounds
     points = [p for p in WORLD.scene(panel.scene)["points"]
               if p["position"] == [x, y] and p["position_status"] == "verified"]
-    if len(points) != 1:
-        return x, y
-    point = points[0]
+    point = points[0] if len(points) == 1 else None
+    limit = 2 if point and point["type"] == "portal" else 4
+    dx, dy = (min(limit, round(n*s)) for n, s in zip(WORLD.map_radius(panel.scene, (x,y)), panel.scale))
+    area = max(l, u-dx), max(t, v-dy), min(r-1, u+dx), min(b-1, v+dy)
+    if not point:
+        return area
     labels = {point["name"], point["name"].removesuffix("入口"), *point.get("map_labels", ())}
     if point.get("walk_label"):
         labels = {point["walk_label"]}
-    u, v = panel.project(x, y)
-    l, t, r, b = panel.bounds
     left, top = max(l, u-48), max(t, v-17)
     roi = frame[top:min(b, v+18), left:min(r, u+49)]
     if np.ptp(roi) < 40:
-        return x, y
+        return area
     # RapidOCR 沿用上次调用的模式，读取单行数字后须重新开启文字定位。
     result = vision.reader(cv2.resize(roi, None, fx=3, fy=3), use_det=True, use_cls=False, use_rec=True)
     boxes = getattr(result, "boxes", None)
@@ -147,20 +150,13 @@ def label_target(frame, panel, x, y, vision):
                                      matches[0][0] if len(matches) == 1 else "未唯一匹配，使用坐标")
     # 出口名称常在光圈旁边，识别名称后仍以光圈为落点。
     if len(matches) != 1 or point["type"] == "portal":
-        return x, y
-    rx, ry = WORLD.map_radius(panel.scene, (x, y))
-    contour = matches[0][1].astype(np.float32)
-    center_y = contour[:, 1].mean()
-    candidates = []
-    for i in range(max(0, x-rx), x+rx+1):
-        for j in range(max(0, y-ry), y+ry+1):
-            try:
-                pixel = panel.project(i, j)
-            except ValueError:
-                continue
-            if abs(pixel[1]-center_y) <= 3 and cv2.pointPolygonTest(contour, pixel, True) >= 2:
-                candidates.append((i, j))
-    return choice(candidates) if candidates else (x, y)
+        return area
+    box = matches[0][1]
+    x1, y1 = np.ceil(box.min(axis=0)).astype(int) + 1
+    x2, y2 = np.floor(box.max(axis=0)).astype(int) - 1
+    left, top = max(area[0], int(x1)), max(area[1], int(y1))
+    right, bottom = min(area[2], int(x2)), min(area[3], int(y2))
+    return (left, top, right, bottom) if left <= right and top <= bottom else area
 
 
 class Walker:
@@ -283,14 +279,16 @@ class Walker:
         if panel.scene != scene or locate_tab(frame := self.frame()) != panel:
             raise RuntimeError("地图发生变化")
         from mhxy.core.mouse import TargetChanged
-        target = label_target(frame, panel, x, y, self.vision)
-        try:
-            self.interaction.click(*panel.project(*target), map_target=(x, y))
-        except TargetChanged:
-            # 只重试确定未发送的点击。再次核对地图，用原始坐标重新定位。
-            if locate_tab(self.frame()) != panel:
-                raise
-            self.interaction.click(*panel.project(x, y), map_target=(x, y))
+        area = map_area(frame, panel, x, y, self.vision)
+        left, top, right, bottom = area
+        for attempt in range(2):
+            try:
+                self.interaction.click(randint(left, right), randint(top, bottom),
+                                       map_target=(x, y), map_area=area)
+                break
+            except TargetChanged:
+                if attempt or locate_tab(self.frame()) != panel:
+                    raise
         if locate_tab(self.frame()) == panel:
             self.close_map(panel)
 

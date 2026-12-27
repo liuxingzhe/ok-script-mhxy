@@ -49,3 +49,11 @@ def window_hits(frame):
     if entry := match("entry", (210, 120, 640, 420)):
         add("输入窗口", entry, (-306, -103, 169, 43))
     return hits
+
+
+def same_windows(before, after):
+    """只比较窗口锚点，允许悬浮高亮和三像素定位抖动。"""
+    old, new = window_hits(before), window_hits(after)
+    return len(old) == len(new) and all(
+        a["name"] == b["name"] and max(abs(x-y) for x, y in zip(a["xyxy"], b["xyxy"])) <= 3
+        for a, b in zip(old, new))

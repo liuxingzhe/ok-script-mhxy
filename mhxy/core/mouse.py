@@ -9,8 +9,10 @@ import cv2
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
-from mhxy.core.vision import locations, template
+from mhxy.core.vision import locations, portal_glow_matches, template
 from mhxy.core.tab_map import locate_tab
+from mhxy.core.checks import scene_still
+from mhxy.core.ui_windows import same_windows
 from mhxy.core.click import CLICK, box_bounds
 from mhxy.core.world_map import WORLD
 from mhxy.core.hover import read_hover
@@ -129,16 +131,22 @@ class Mouse:
         self._move(x, y)
         if self.exit_event.wait(.2):
             raise RuntimeError("已停止")
-        sample = self.camera.capture_hdmi()
-        if sample is None:
-            raise RuntimeError("无法复核标题栏")
-        windows = self.vision.extract_windows(sample[0], rescan=True)
-        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != origin:
-            raise RuntimeError("激活前窗口位置改变")
-        # 标题栏使用系统箭头，按移动前后的局部差异复核箭头尖端。
-        diff = cv2.absdiff(full[area], sample[0][area]).max(axis=2)
-        u, v, w, h = cv2.boundingRect((diff > 55).astype("uint8"))
-        if not (5 <= u <= 11 and 5 <= v <= 11 and 7 <= w <= 18 and 12 <= h <= 23):
+        # HDMI 有时仍返回移动前的画面。只复核新帧，激活点击仍只发送一次。
+        for _ in range(3):
+            sample = self.camera.capture_hdmi()
+            if sample is None:
+                raise RuntimeError("无法复核标题栏")
+            windows = self.vision.extract_windows(sample[0], rescan=True)
+            if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != origin:
+                raise RuntimeError("激活前窗口位置改变")
+            # 标题栏使用系统箭头，按移动前后的局部差异复核箭头尖端。
+            diff = cv2.absdiff(full[area], sample[0][area]).max(axis=2)
+            u, v, w, h = cv2.boundingRect((diff > 55).astype("uint8"))
+            if 5 <= u <= 11 and 5 <= v <= 11 and 7 <= w <= 18 and 12 <= h <= 23:
+                break
+            if self.exit_event.wait(.06):
+                raise RuntimeError("已停止")
+        else:
             raise RuntimeError("未确认标题栏上的系统光标，取消激活")
         self._click_button("left")
         if not self.exit_event.wait(.12):
@@ -349,7 +357,7 @@ class Mouse:
             return tip, window
         return tip, self._game_frame(frame)
 
-    def _aim_map(self, panel, target, aim=None):
+    def _aim_map(self, panel, target, aim=None, area=None):
         left, top = self.origin
         start = panel.project(*target)
         radius = WORLD.map_radius(panel.scene, target)
@@ -360,7 +368,7 @@ class Mouse:
         u, v = aim or start
         for attempt in range(4):
             # 首次投影只需接近目标，实际游戏坐标由悬停数字确认。
-            tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1, preview_bounds=preview)
+            tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1, preview_bounds=area or preview)
             if locate_tab(frame) != panel:
                 raise RuntimeError("移动后地图已变化")
             # 光标可轻微抖动，连续两帧读到同一游戏坐标即可。
@@ -390,6 +398,11 @@ class Mouse:
                 if tip is None:
                     raise CursorLost(reason)
                 raise TargetChanged(reason)
+            if area is not None:
+                x1, y1, x2, y2 = area
+                if not (x1 <= local[0] <= x2 and y1 <= local[1] <= y2):
+                    u, v = (x1+x2)//2, (y1+y2)//2
+                    continue
             if within_map_target(actual, target, radius):
                 return tip, frame, actual
             # 仅用投影差值修正当前光标，避免重复投影到原来的错误位置。
@@ -401,7 +414,7 @@ class Mouse:
         raise RuntimeError("地图悬停坐标修正三次仍超差")
 
     @retry_cursor
-    def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
+    def mouse_click(self, x, y, button="left", *, map_target=None, map_area=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
         # CH9329Interaction 已在新帧检查战斗和验证码，不再对旧决策帧重复 OCR。
@@ -417,13 +430,22 @@ class Mouse:
                                                WORLD.map_radius(panel.scene, map_target))
             ):
                 raise RuntimeError("未确认目标地图和投影位置")
-            tip, _, actual = self._aim_map(panel, map_target, aim)
+            tip, _, actual = self._aim_map(panel, map_target, aim, map_area)
             if self.trace is not None:
                 self.trace.data.update(地图=panel.scene, 目标坐标=map_target, 悬浮坐标=actual)
         else:
             if panel is not None and not panel.can_close(x-self.origin[0], y-self.origin[1], button):
                 raise RuntimeError("地图点击缺少悬停校验目标")
-            tip, _ = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
+            tip, frame = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
+            if panel is not None:
+                if locate_tab(frame) != panel:
+                    raise TargetChanged("关窗前地图已变化")
+            elif not same_windows(self.reference, frame):
+                raise TargetChanged("鼠标移动期间窗口已变化，取消点击")
+            elif getattr(option_box, "check_terrain", False) and not scene_still(self.reference, frame):
+                if not getattr(option_box, "portal", False) or not portal_glow_matches(
+                        self.reference, frame, *option_box.center()):
+                    raise TargetChanged("场景目标已移动，重新定位")
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         if self.trace is not None:

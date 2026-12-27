@@ -458,3 +458,39 @@ def test_configured_trade_requires_unique_matching_title(monkeypatch):
     assert merchant_option(boxes, "aolai.merchant") is None
     boxes.append(Box(100, 205, 60, 15, name="傲来商人"))
     assert merchant_option(boxes, pid) is None
+
+
+def test_boatman_relocates_after_missed_dialog(npc):
+    old, new = Box(193, 165, 38, 79), Box(452, 180, 38, 79)
+    npc.wait_until.side_effect = [None, "送我到傲来国"]
+    npc._target.return_value = new
+    assert npc.interact("donghai.boatman", lambda: None, "失败", located=old) == "送我到傲来国"
+    npc._target.assert_called_once_with("donghai.boatman", walking=True)
+    assert [c.args[0].center() for c in npc.click_box.call_args_list] == [old.center(), new.center()]
+
+
+def test_portal_side_is_only_a_direction_hint():
+    from mhxy.core.vision import portal_side
+    frame = np.zeros((480, 640, 3), np.uint8)
+    frame[19:25, 450:510] = (240, 140, 30)
+    assert portal_side(frame) is None
+    frame[85:97, 534:595] = (240, 140, 30)
+    assert portal_side(frame) == 1
+    frame[85:97, 30:91] = (240, 140, 30)
+    assert portal_side(frame) is None
+
+
+def test_tracker_overlaps_portal_hide_once_and_click_visible_strip(npc, monkeypatch):
+    from mhxy.core.npc import npc_box, box_bounds
+
+    del npc._target
+    npc._scene.side_effect = lambda scene: scene == "aolai"
+    npc.npc_vision.is_battle_scene.return_value = False
+    portal = Box(444, 86, 95, 56, name="传送点")
+    npc._npc = Mock(return_value=portal)
+    monkeypatch.setattr("mhxy.core.npc.stalls_visible", lambda frame: True)
+    monkeypatch.setattr("mhxy.core.npc.portal_glow_matches", lambda *args: True)
+    npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or check()
+    box = npc._target("aolai.huaguo_exit", portal_destination="花果山")
+    assert [c[0] for c in npc.executor.interaction.method_calls] == ["press_alt_h", "press_f9"]
+    assert box_bounds(npc_box(box, WORLD.points["aolai.huaguo_exit"])) == (468, 100, 514, 107)
