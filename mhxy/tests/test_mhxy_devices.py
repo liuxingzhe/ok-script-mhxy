@@ -367,7 +367,8 @@ def test_lost_twice_recenters_before_next_close_area():
     def attempt(x, y, key, retry):
         return mouse.mouse_click(100+x, 50+y, button=key)
 
-    with patch("mhxy.core.window_close.randint", return_value=320):
+    with patch("mhxy.core.window_close.getrandbits", return_value=0), patch(
+            "mhxy.core.window_close.randint", return_value=320):
         close_window(close_areas(583, 52, (248, 391), 425), attempt)
     assert [call.args for call in mouse._move.call_args_list] == [(420, 290)] * 2
     mouse._click_button.assert_called_once_with("right")

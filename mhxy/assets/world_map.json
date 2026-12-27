@@ -1,14 +1,42 @@
 {
+  "_说明_schema_version": "地图数据格式版本。以 _说明_ 开头的字段仅供阅读。修改实际配置后重启程序生效。",
   "schema_version": 1,
+
+  "_说明_click_defaults": {
+    "map_click_radius": "地图选点和悬停校验允许的 [横向, 纵向] 偏差，单位为游戏地图格。例：目标 [396,172]、半径 [3,3]，允许 X 393～399，Y 169～175。",
+    "npc_click_ratio": "相对于 YOLO 人物框的 [左, 上, 右, 下] 比例，0～1。例：[0.3,0.3,0.7,0.7] 取中央 40% 宽高。",
+    "portal_click_ratio": "传送点识别框内的默认点击比例，顺序同上。",
+    "merchant_retry_size": "商人重试时的最大点击框 [宽, 高]，单位像素，不超过该商人的有效点击范围。"
+  },
   "click_defaults": {
     "map_click_radius": [3, 3],
     "npc_click_ratio": [0.33, 0.33, 0.67, 0.67],
     "portal_click_ratio": [0.25, 0.25, 0.75, 0.75],
     "merchant_retry_size": [8, 10]
   },
+
+  "_说明_interaction_defaults": {
+    "优先级": "先读 npc，交易商人再套用 merchant，最后由地点的 interaction 覆盖同名字段。",
+    "attempts": "视觉交互打开 NPC 对话的最多尝试次数，含首次。不会重复提交交易或传送选项。",
+    "timeout": "每次点击 NPC 后等待对话选项出现的秒数。",
+    "option": "交易商人的选项文字，需与画面一致。传送选项由 links 指定。"
+  },
   "interaction_defaults": {
     "npc": {"attempts": 2, "timeout": 8},
     "merchant": {"attempts": 3, "timeout": 2.5, "option": "我要交易"}
+  },
+
+  "_说明_maps": {
+    "id / name / aliases": "地图唯一编号、游戏显示名称、可用于查找地图的别名。scope 为地图归属标记。",
+    "market_order": "本地图两家商人的询价顺序，填写地点编号中小数点后的部分。",
+    "supports_tab_map / navigation": "不支持 TAB 时直接找可见目标。支持时默认 tab，coordinate 模式还会利用角色坐标判断到达。",
+    "points": "地点列表。id 用 地图编号.地点编号，name 是游戏名称，aliases 为地点别名，type 区分 NPC 和入口，uses 列出用途。",
+    "position / position_status": "游戏地图坐标 [X, Y]。确认后标记 verified，未确认坐标不能直接寻路。",
+    "yolo_class": "模型识别类别。商人和货商共用商人类别，交互时再核对对话标题。",
+    "map_labels / walk_label": "地图文字候选名。walk_label 可指定不同的寻路文字，例如傲来货商先找社区车夫，交互仍找货商。",
+    "map_point / map_roi": "历史标定参考，当前地图投影使用 position 和实时窗口位置。",
+    "map_click_radius / npc_click_ratio": "按需写在单个地点上，分别覆盖地图半径和目标点击比例。未写时继承默认值。",
+    "interaction": "按地点覆盖 attempts、timeout 或交易 option。白虎堂总管的 receive、apply、active、receipt 分别是领票、申请商人、已任商人标志和领票回执。"
   },
   "maps": [
     {
@@ -172,6 +200,15 @@
       ]
     }
   ],
+
+  "_说明_links": {
+    "id / from / to_map": "每条连接单向生效。依次为路线编号、出发地点完整编号、目的地图编号。返程需另配。",
+    "enabled / status": "导航器仅开放 enabled 为 true 的路线。pending 待确认，configured 已配置，observed 已观察。pending 不参加规划。",
+    "action / click_portal": "talk_transfer 通过对话传送；walk_exit 走到出口，click_portal 为 true 时还需点击传送点。",
+    "option_text / option_match / prompt": "传送选项文字。exact 完整匹配，contains 包含匹配。prompt 用于额外核对传送提示。",
+    "trading_allowed": "持票时只允许明确为 true 且采用步行出口或 NPC 传送的路线。",
+    "transfer_seconds": "预留的传送耗时记录。当前按过图次数规划路线，通过画面确认到达。"
+  },
   "links": [
     {"id": "vault.guild_exit.to_guild", "from": "vault.guild_exit", "to_map": "guild", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "pending"},
     {"id": "guild.changan_exit.to_changan", "enabled": true, "from": "guild.changan_exit", "to_map": "changan", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},

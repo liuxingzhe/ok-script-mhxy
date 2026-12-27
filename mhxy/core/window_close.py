@@ -1,15 +1,17 @@
-from random import randint
+from random import getrandbits, randint
 
 from mhxy.core.click import CLOSE
 
 
 def close_areas(cross_x, title_y, title_span, footer_y=None):
-    """按标题栏、底边、关闭按钮排序，给光标和移动偏差留出边距。"""
+    """交易窗随机先右击标题或底部深色条，X 始终最后尝试。"""
     areas = [(*title_span, title_y, "right")]
     if footer_y is not None:
         x = cross_x - CLOSE["shop_cross"][0]
         a, b, _ = CLOSE["shop_footer"]
         areas.append((x+a, x+b, footer_y, "right"))
+        if getrandbits(1):
+            areas.reverse()
     areas.append((cross_x, cross_x, title_y, "left"))
     left, top, right, bottom = CLOSE["safe"]
     return [(max(a, left), min(b, right), y, key) for a, b, y, key in areas

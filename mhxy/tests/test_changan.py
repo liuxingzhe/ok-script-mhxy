@@ -76,14 +76,18 @@ def test_quotes_follow_shelf_order():
     (1, "right", 183, 428, 430),
     (2, "left", 593, 593, 57),
 ])
-def test_close_shop_retries_only_unsent_move(failures, key, lo, hi, row):
+@pytest.mark.parametrize("footer_first", [False, True])
+def test_close_shop_retries_only_unsent_move(failures, key, lo, hi, row, footer_first):
+    if footer_first and failures < 2:
+        lo, hi, row = (183, 428, 430) if not failures else (258, 401, 57)
     from mhxy.core.mouse import TargetChanged
 
     task = Mock()
     task.executor.method.origin = (0, 0)
     move = task.executor.method.bot.hardware.move_verified
     move.side_effect = [TargetChanged()] * failures + [None]
-    with patch("mhxy.task.paoshang.shop_origin", return_value=(10, 5)):
+    with patch("mhxy.core.window_close.getrandbits", return_value=footer_first), patch(
+            "mhxy.task.paoshang.shop_origin", return_value=(10, 5)):
         Task._close_shop(task, {"纸钱": 1})
     task.click.assert_called_once()
     x, y = task.click.call_args.args
@@ -146,7 +150,7 @@ def test_refresh_restarts_at_current_merchant(tmp_path):
 def test_second_shop_timeout_keeps_first_quote(tmp_path):
     from mhxy.core.records import price_book
 
-    task = Mock()
+    task = Mock(ticket_id=None)
     history = tmp_path / "mhxy/logs/prices"
 
     def visit(pid, cached):
@@ -186,7 +190,7 @@ def test_route_order_and_no_repeat_ticket(tmp_path):
             task._market.side_effect = lambda *args: Task._market(task, *args)
             task._shop.side_effect = [
                 ({item: p}, 42000, {item: 180}, {}, {}, {item: 0})
-                for item in ("佛珠", "纸钱") for p in ((3000,) if has_ticket else (3000, 2900))]
+                for item in ("佛珠", "纸钱") for p in ((2900,) if has_ticket else (3000, 2900))]
             result = Task.run_paoshang(task)
             assert result["纸钱"]["低价方"] == "地府货商"
             if has_ticket:
@@ -194,12 +198,11 @@ def test_route_order_and_no_repeat_ticket(tmp_path):
             else:
                 task._receive_ticket.assert_called_once()
                 task._close_receipt.assert_called_once()
-            expected = ["changan.goods_merchant"]
-            if not has_ticket:
-                expected.append("changan.merchant")
-            expected.append("diyu.merchant")
-            if not has_ticket:
-                expected.append("diyu.goods_merchant")
+            if has_ticket:
+                expected = ["changan.merchant", "diyu.goods_merchant"]
+                task._close_shop.assert_not_called()
+            else:
+                expected = ["changan.goods_merchant", "changan.merchant", "diyu.merchant", "diyu.goods_merchant"]
             assert [c.args[0] for c in task._shop.call_args_list] == expected
             assert [c.args[0] for c in task.goto.call_args_list] == ([] if has_ticket else ["vault.manager"])
 
@@ -435,7 +438,7 @@ def test_buy_max_checks_order_and_submits_once(balance, clicks):
     with patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch(
             "mhxy.task.paoshang.selected_price", return_value=2817), patch(
             "mhxy.task.paoshang.amount", return_value=balance), patch(
-            "mhxy.task.paoshang.time", return_value=100), patch("mhxy.task.paoshang.append_record"):
+            "mhxy.task.paoshang.time", return_value=100), patch("mhxy.task.paoshang.save_trade"):
         result = Task._buy_max(task, "diyu.merchant", "纸钱", {"纸钱": 1}, 42000, 2817, 100)
     assert task._click_once.call_count == clicks
     assert bool(result) == (clicks == 2)
@@ -506,7 +509,7 @@ def test_recheck_suspicious_paper_price_before_leaving():
     task._close_shop.assert_not_called()
 
 def test_diyu_low_cash_skips_both_quotes_and_goes_north(tmp_path):
-    task = Mock()
+    task = Mock(ticket_id=None)
     task._shop.side_effect = lambda *args: Task._shop(task, *args)
     task._shop_state.return_value = 1059, {}, {"纸钱": (16, 16)}
     with patch("mhxy.task.paoshang.ROOT", tmp_path):

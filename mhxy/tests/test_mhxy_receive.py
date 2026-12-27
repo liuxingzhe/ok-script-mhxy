@@ -8,7 +8,7 @@ from mhxy.task.paoshang import Task
 
 class TestReceiveFlow(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("mhxy.task.paoshang.append_record"))
+        self.enterContext(patch("mhxy.task.paoshang.save_trade"))
 
     def make_task(self, screens):
         task = Task.__new__(Task)
