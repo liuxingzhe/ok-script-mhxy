@@ -223,6 +223,19 @@ def test_walk_clicks_once_and_confirms_twice(mode):
         assert not changan_panel().can_close(x, 425, "right")
 
 
+def test_walk_retries_stopped_character_once():
+    capture = Mock(origin=(100, 50), exit_event=Event())
+    walker = Walker(capture, Mock())
+    walker.start_walk = Mock()
+    stuck = ("长安城", (448, 170))
+    arrived = ("长安城", (399, 172))
+    walker.vision.read_location.side_effect = [stuck, stuck, arrived, arrived]
+    walker.wait = lambda check, *_: check(None) or check(None) or check(None)
+    with patch("mhxy.core.tab_map.monotonic", side_effect=[0, 1, 6]):
+        assert walker._wait_arrival("长安城", 396, 172, 7, 90) == ("长安城", 399, 172)
+    walker.start_walk.assert_called_once_with("长安城", 396, 172)
+
+
 def test_reject_unmapped_scene_and_changed_origin():
     capture = Mock(origin=(100, 50), exit_event=Event())
     interaction = Mock()

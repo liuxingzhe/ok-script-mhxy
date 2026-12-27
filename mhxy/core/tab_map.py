@@ -211,16 +211,35 @@ class Walker:
         return self._wait_arrival(scene, x, y, tolerance, timeout=90)
 
     def _wait_arrival(self, scene, x, y, tolerance, timeout):
+        last = None
+        stopped_at = monotonic()
+        retried = False
+
         def reached(frame):
+            nonlocal last, stopped_at, retried
             location = self.vision.read_location(frame)
             if location and location[0] != scene:
                 raise RuntimeError(f"意外进入 {location[0]}")
             position = (scene, *location[1]) if location and location[1] is not None else None
             if location == (scene, None) or self.arrived(position, scene, x, y, tolerance):
+                last = None
                 # 60 FPS 下连续两帧可能仍在同一格，跨过走路动画再确认。
                 self.capture.exit_event.wait(.5)
                 if self.vision.read_location(self.frame()) == location:
                     return location
+            elif position:
+                if position != last:
+                    last, stopped_at = position, monotonic()
+                elif monotonic() - stopped_at >= 5:
+                    if retried:
+                        reason = f"重新寻路后仍停在 {position}，目标 {(x, y)}"
+                        save_timeout(frame, reason, self.vision)
+                        raise RuntimeError(reason)
+                    self.start_walk(scene, x, y)
+                    retried = True
+                    last = None
+            else:
+                last = None
 
         name, pos = self.wait(reached, timeout, f"未确认到达 {scene} {(x, y)}")
         return (name, *pos) if pos is not None else None
