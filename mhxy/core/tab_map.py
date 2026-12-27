@@ -128,6 +128,8 @@ def label_target(frame, panel, x, y, vision):
     if point["id"] == "guojing.diyu_exit":
         return x, y
     labels = {point["name"], point["name"].removesuffix("入口"), *point.get("map_labels", ())}
+    if point.get("walk_label"):
+        labels = {point["walk_label"]}
     u, v = panel.project(x, y)
     l, t, r, b = panel.bounds
     left, top = max(l, u-48), max(t, v-17)

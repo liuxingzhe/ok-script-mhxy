@@ -328,7 +328,11 @@ class Task(Navigator, BaseTask):
                     break
                 if active:
                     self._close_shop(slots)
-                if destination:
+                if attempt and not observed:
+                    # 跨刷新时仍在刚确认的店内，重新读取货架，不关窗重找 NPC。
+                    buy, balance, stock, current, sell, slots = self._shop(
+                        shop, selling=not destination, opened=True)
+                elif destination:
                     buy, balance, stock, current, sell, slots = self._shop(shop, previous)
                 else:
                     buy, balance, stock, current, sell, slots = self._shop(shop, selling=True)
@@ -343,8 +347,8 @@ class Task(Navigator, BaseTask):
                 now = time()
                 if (market_cycle(start) != market_cycle(now)
                         or (current and phase(start, now-start, SECOND_REFRESH) == "跨二刷")):
-                    self._close_shop()
                     if attempt:
+                        self._close_shop()
                         raise RuntimeError("重采再次跨刷新，丢弃两家报价")
                     self.log_info(f"比价跨刷新，从{WORLD.points[shop]['name']}重新采集")
                     start, pid = now, shop
@@ -595,8 +599,8 @@ class Task(Navigator, BaseTask):
 
         return self._wait(stable(numbers), f"{name}银票或行囊未连续确认", timeout=12)
 
-    def _shop(self, pid, cached=None, *, selling=False):
-        stock = self._open_shop(pid)
+    def _shop(self, pid, cached=None, *, selling=False, opened=False):
+        stock = self._wait(stable(self._stock), "刷新后货架未确认", timeout=5) if opened else self._open_shop(pid)
         cash, counts, cargo = self._shop_state(pid, stock)
         if cargo or selling:
             resale = {}

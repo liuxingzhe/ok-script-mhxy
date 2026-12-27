@@ -159,6 +159,29 @@ def test_merchant_moves_before_press(npc):
     npc.click.assert_not_called()
 
 
+def test_changan_still_position_accepts_two_visible_frames(npc):
+    del npc._target
+    npc.npc_vision.read_position.return_value = ("长安城", 295, 115)
+    npc.npc_vision.detect.side_effect = [
+        [dict(name="商人", confidence=.502, xyxy=(389, 190, 411, 248))],
+        [dict(name="商人", confidence=.591, xyxy=(388, 191, 412, 249))],
+    ]
+    npc.wait_until.side_effect = lambda check, **kw: check() or check()
+    assert npc._target("changan.merchant").center() == (400, 220)
+
+
+def test_driver_approach_relocates_partial_merchant_once(npc, monkeypatch):
+    del npc._target
+    npc.npc_vision.read_position.return_value = None
+    npc.frame = np.random.default_rng(1).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    small, visible = Box(146, 38, 23, 30), Box(129, 95, 60, 73)
+    npc._npc = Mock(side_effect=[small, small, visible, visible])
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .5, 2, 2.5]))
+    npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or check()
+    assert npc._target("aolai.goods_merchant", walking=True) is visible
+    npc.click_box.assert_called_once()
+
+
 def test_merchant_without_coordinates_requires_stable_background(npc, monkeypatch):
     del npc._target
     npc._npc = Mock(return_value=Box(260, 130, 38, 77))

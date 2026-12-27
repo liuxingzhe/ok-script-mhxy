@@ -137,6 +137,8 @@ def test_refresh_restarts_at_current_merchant(tmp_path):
         prices = Task._market(task, "changan", "地府")
     a, b = "changan.goods_merchant", "changan.merchant"
     assert [c.args[0] for c in task._shop.call_args_list] == [a, b, b, a]
+    assert task._shop.call_args_list[2].kwargs["opened"] is True
+    assert task._close_shop.call_count == 2
     assert prices["佛珠"] == {"长安货商": 6500, "长安商人": 6400, "低价方": "长安商人"}
     task._receive_ticket.assert_not_called()
 
