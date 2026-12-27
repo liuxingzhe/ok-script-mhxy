@@ -12,7 +12,7 @@ from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
 from mhxy.core.vision import locations, template
 from mhxy.core.tab_map import locate_tab
 from mhxy.core.hover import read_hover
-from mhxy.core.diagnostics import record_input, save_timeout
+from mhxy.core.diagnostics import save_timeout
 
 
 def cursor_tip(frame, origin=None):
@@ -90,12 +90,9 @@ class Mouse:
         self.reference = None
         self.last_target = None
         self.trace = None
-        self._recording = False
-        self._screens = ThreadPoolExecutor(1, thread_name_prefix="input-screens")
         self._checks = ThreadPoolExecutor(1, thread_name_prefix="cursor-check")
 
     def close(self):
-        self._screens.shutdown()
         self._checks.shutdown()
         if self.port:
             self.port.close()
@@ -111,11 +108,9 @@ class Mouse:
         if reply[:6] != bytes([0x57, 0xAB, 0, command | 0x80, 1, 0]) or sum(reply[:6]) & 255 != reply[6]:
             raise RuntimeError("CH9329 串口应答异常")
 
-    @record_input("TAB")
     def press_tab(self):
         self._key(0x2B)
 
-    @record_input("激活窗口")
     def focus_window(self, origin, full):
         """打开 TAB 前单击标题栏空白处，不在游戏内点地面。"""
         left, top = origin
@@ -148,15 +143,12 @@ class Mouse:
             # 避开地图上边框、标题和路径栏。
             self._move(x + randint(-24, 24), top + randint(170, 210))
 
-    @record_input("F9")
     def press_f9(self):
         self._key(0x42)
 
-    @record_input("Alt+H")
     def press_alt_h(self):
         self._key(0x0B, modifier=0x04)
 
-    @record_input("移开物品提示")
     def clear_tooltip(self, x, y):
         left, top = self.origin
         self._move(left+x, top+y)
@@ -207,7 +199,7 @@ class Mouse:
             tip = cursor_tip(frame, self.origin)
             # 微调可能被游戏取整。消化尾帧后允许原位读数，由外层累加修正，不能直接点击。
             if tip is not None and tip == last and (tip != previous or monotonic() - start >= .2):
-                self._record_hover(tip, frame, sample[1])
+                self._record_hover(tip)
                 return tip, frame
             last = tip
         if self.exit_event.is_set():
@@ -222,23 +214,22 @@ class Mouse:
         full = sample[0]
         if not rescan:
             tip = cursor_tip(full, self.origin)
-            self._record_hover(tip, full, sample[1])
+            self._record_hover(tip)
             return tip, self._game_frame(full)
         pending = self._checks.submit(cursor_tip, full, self.origin)
         windows = self.vision.extract_windows(full, rescan=True)
         tip = pending.result()
         if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
             raise RuntimeError("未确认唯一游戏窗口或窗口已移动")
-        self._record_hover(tip, full, sample[1])
+        self._record_hover(tip)
         return tip, windows[0]["frame"]
 
     def _game_frame(self, full):
         left, top = self.origin
         return full[top:top+WINDOW[1], left:left+WINDOW[0]]
 
-    def _record_hover(self, tip, full, number):
+    def _record_hover(self, tip):
         if self.trace is not None and tip is not None:
-            self.trace.record("hover", self._game_frame(full), number, self.origin)
             self.trace.data["实际落点"] = (tip[0]-self.origin[0], tip[1]-self.origin[1])
 
     def _verified_frame(self, expected):
@@ -309,7 +300,6 @@ class Mouse:
 
         return x1, y1, x2, y2
 
-    @record_input("移动")
     @retry_cursor
     def move_verified(self, x, y, *, tolerance=2, option_box=None, randomize=False):
         """只移动光标并复核位置，返回实际落点和游戏画面。"""
@@ -410,7 +400,6 @@ class Mouse:
                 raise RuntimeError("地图坐标修正越界，取消点击")
         raise RuntimeError("地图悬停坐标修正三次仍超差")
 
-    @record_input("点击")
     @retry_cursor
     def mouse_click(self, x, y, button="left", *, map_target=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
@@ -437,7 +426,6 @@ class Mouse:
             self.trace.data["点击状态"] = "已发送"
         return tip
 
-    @record_input("逃跑")
     def escape_battle(self):
         """战斗中只允许点击经过复核的逃跑按钮。"""
         _, frame = self._cursor_frame()

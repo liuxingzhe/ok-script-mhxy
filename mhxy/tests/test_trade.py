@@ -108,7 +108,7 @@ def test_shop_glyphs_and_timeout_snapshot(tmp_path):
     with patch("mhxy.core.diagnostics.ROOT", tmp_path), pytest.raises(InteractionTimeout):
         NpcInteraction._wait(task, lambda: False, "单价超时")
     path, = (tmp_path / "mhxy/logs/screenshots").glob("*_超时/timeout.json")
-    assert path.with_suffix(".png").exists()
+    assert not path.with_suffix(".png").exists()
     data = json.loads(path.read_text(encoding="utf8"))
     assert data["原因"] == "单价超时"
     assert data["字模"]["银票"] == [42000, 42000]

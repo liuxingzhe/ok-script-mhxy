@@ -44,9 +44,6 @@ class CH9329Interaction(BaseInteraction):
 
     def press_f9(self):
         self._check_keyboard(None)
-        trace = getattr(self.capture.bot.hardware, "trace", None)
-        if trace is not None:
-            trace.snapshot("before_f9", self.capture)
         self.capture.bot.hardware.press_f9()
 
     def press_alt_h(self):

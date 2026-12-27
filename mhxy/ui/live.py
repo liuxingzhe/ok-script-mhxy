@@ -91,7 +91,7 @@ def monitor(capture, task):
     view.show()
     stop, bot = capture.exit_event, capture.bot
     rate = FrameRate()
-    job = inference = overlay = view_frame = None
+    job = inference = overlay = None
     cursor_job = tip = last_origin = None
     next_cursor = next_yolo = 0.
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -127,7 +127,6 @@ def monitor(capture, task):
                         after = bot.capture.sequence
                     else:
                         frame, after, stamp, origin, target = result
-                        view_frame = frame
                         now = monotonic()
                         rate.tick(now)
                         if origin != last_origin:
@@ -164,8 +163,6 @@ def monitor(capture, task):
                 logger.info("任务正常结束")
         except Exception:
             stop.set()
-            from mhxy.core.diagnostics import save_failure
-            save_failure(getattr(capture, "decision_frame", None), view_frame)
             raise
         finally:
             stop.set()
