@@ -59,11 +59,12 @@ def test_tab_projection_against_hover(name, scene, coord):
         panel.project(*WORLD.position(point["id"]))
 
 
-def test_diyu_exit_keeps_calibrated_point_without_label_ocr():
+def test_diyu_exit_reads_label_but_keeps_calibrated_ring():
     frame = shot("跑商/win1_20261212_182727_279.png")
     vision = Mock()
+    vision.reader.return_value.boxes = None
     assert label_target(frame, locate_tab(frame), 48, 326, vision) == (48, 326)
-    vision.reader.assert_not_called()
+    vision.reader.assert_called_once()
 
 
 def test_covered_map_path_is_not_a_confirmed_panel():
@@ -97,6 +98,7 @@ def test_only_relocate_before_submission(retry):
     from mhxy.core.mouse import TargetChanged
 
     capture = Mock(origin=(0, 0), exit_event=Event())
+    capture.bot.vision.reader.return_value.boxes = None
     capture.bot.vision.read_scene.return_value = "大唐国境"
     capture.bot.vision.detect.return_value = []
     panel = shot("跑商/win1_20261212_182727_279.png")
@@ -117,6 +119,7 @@ def test_only_relocate_before_submission(retry):
 
 @pytest.mark.parametrize("scene,pos,label", [
     ("长安城", (299, 114), "长安商人"),
+    ("长安城", (396, 172), "长安货商"),
     ("长安城", (280, 43), "驿站老板"),
     ("地府", (146, 4), "大唐国境"),
 ])
@@ -135,8 +138,8 @@ def test_local_label_search(scene, pos, label):
     result.boxes, result.txts, result.scores = [box], [label], [.97]
     target = label_target(frame, panel, *pos, vision)
     assert vision.reader.call_args.args[0].shape[:2] == ((min(b, y+18)-top)*3, (min(r, x+49)-left)*3)
-    assert panel.project(*target)[1] < y
-    assert max(abs(i-j) for i, j in zip(target, pos)) <= 6
+    assert target == pos if scene == "地府" else panel.project(*target)[1] < y
+    assert max(abs(i-j) for i, j in zip(target, pos)) <= 3
     result.txts = ["其他目标"]
     assert label_target(frame, panel, *pos, vision) == pos
     result.txts, result.scores, result.boxes = [label]*2, [.99]*2, [box]*2

@@ -189,3 +189,18 @@ def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):
     assert mouse._recover_cursor.call_count == int(recovered)
     assert mouse.move_verified.call_count == 1 + int(recovered)
     assert mouse._cursor_frame.call_count == len(offsets)
+
+
+def test_label_offset_does_not_expand_hover_tolerance():
+    panel = changan_panel()
+    goal = (396, 172)
+    aim = panel.project(399, 172)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse.move_verified = Mock(return_value=(aim, frame))
+    mouse._cursor_frame = Mock(return_value=(aim, frame))
+    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
+            "mhxy.core.mouse.read_hover", side_effect=[(402, 172)]*2 + [goal]*2):
+        assert mouse._aim_map(panel, goal, aim)[2] == goal
+    assert mouse.move_verified.call_count == 2

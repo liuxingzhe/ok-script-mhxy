@@ -355,9 +355,10 @@ class Mouse:
             return tip, window
         return tip, self._game_frame(frame)
 
-    def _aim_map(self, panel, target):
+    def _aim_map(self, panel, target, aim=None):
         left, top = self.origin
-        start = u, v = panel.project(*target)
+        start = panel.project(*target)
+        u, v = aim or start
         for attempt in range(4):
             # 首次投影只需接近目标，实际游戏坐标由悬停数字确认。
             tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1)
@@ -409,9 +410,16 @@ class Mouse:
         if option_box is not None and panel is not None:
             raise RuntimeError("地图打开时不能点击对话选项")
         if map_target is not None:
-            if button != "left" or panel is None or panel.project(*map_target) != (x-self.origin[0], y-self.origin[1]):
+            # 名称框只决定首次瞄准位置，悬浮数字始终与地点原坐标比较。
+            aim = x-self.origin[0], y-self.origin[1]
+            if button != "left" or panel is None or any(
+                abs(a-b) > round(3*scale + .5)
+                for a, b, scale in zip(aim, panel.project(*map_target), panel.scale)
+            ):
                 raise RuntimeError("未确认目标地图和投影位置")
-            tip, _, _ = self._aim_map(panel, map_target)
+            tip, _, actual = self._aim_map(panel, map_target, aim)
+            if self.trace is not None:
+                self.trace.data.update(地图=panel.scene, 目标坐标=map_target, 悬浮坐标=actual)
         else:
             if panel is not None and not panel.can_close(x-self.origin[0], y-self.origin[1], button):
                 raise RuntimeError("地图点击缺少悬停校验目标")

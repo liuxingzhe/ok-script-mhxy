@@ -52,7 +52,7 @@ def test_direct_interaction_without_offset(npc):
 
 @pytest.mark.parametrize("visible,position,move", [
     (True, (299, 114), True), (False, (299, 114), True), (False, (299, 116), True),
-    (False, (293, 115), False),
+    (False, (293, 115), True),
 ])
 def test_step_before_hiding_players(npc, visible, position, move):
     npc._npc = Mock(side_effect=[None, visible])
@@ -355,3 +355,24 @@ def test_merchant_wait_budget(npc, options, seconds):
 def test_merchant_dialog_wait_is_short(npc):
     npc.interact("diyu.goods_merchant", Mock(), "未确认", located=Box(224, 187, 49, 96))
     assert npc.wait_until.call_args.kwargs["time_out"] == 2.5
+
+
+def test_station_hidden_by_stalls_then_players(npc, monkeypatch):
+    del npc._target
+    npc.frame = np.random.default_rng(4).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    actions = npc.executor.interaction
+    npc._step_aside = actions.step
+    npc.f9_used = True
+    target = Box(210, 160, 40, 80)
+    npc._npc = Mock(side_effect=[None]*6 + [target, target])
+    monkeypatch.setattr("mhxy.core.npc.stalls_visible", lambda frame: True)
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1, 2.3, 3, 4, 5]))
+
+    def wait(check, **kwargs):
+        for _ in range(7):
+            assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target("aolai.station", walking=True) is target
+    assert [c[0] for c in actions.method_calls] == ["press_alt_h", "step", "press_f9"]

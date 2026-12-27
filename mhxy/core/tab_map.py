@@ -1,4 +1,5 @@
 """640×480 窗口内 TAB 地图的标定与投影。"""
+import logging
 from dataclasses import dataclass
 from random import choice
 from time import monotonic
@@ -124,9 +125,6 @@ def label_target(frame, panel, x, y, vision):
     if len(points) != 1:
         return x, y
     point = points[0]
-    # 国境的“地府”文字在蓝圈下方，按已标定的入口坐标走。
-    if point["id"] == "guojing.diyu_exit":
-        return x, y
     labels = {point["name"], point["name"].removesuffix("入口"), *point.get("map_labels", ())}
     if point.get("walk_label"):
         labels = {point["walk_label"]}
@@ -138,16 +136,18 @@ def label_target(frame, panel, x, y, vision):
         return x, y
     # RapidOCR 沿用上次调用的模式，读取单行数字后须重新开启文字定位。
     result = vision.reader(cv2.resize(roi, None, fx=3, fy=3), use_det=True, use_cls=False, use_rec=True)
-    if getattr(result, "boxes", None) is None or not result.txts:
+    boxes = getattr(result, "boxes", None)
+    matches = [(text.strip(), box / 3 + (left, top)) for box, text, score in
+               zip(boxes, result.txts, result.scores)
+               if score >= .8 and text.strip() in labels] if boxes is not None and result.txts else []
+    logging.getLogger(__name__).info("地图 %s %s 目标 %s 投影 %s 局部OCR %s",
+                                     panel.scene, point["name"], (x, y), (u, v),
+                                     matches[0][0] if len(matches) == 1 else "未唯一匹配，使用坐标")
+    # 出口名称常在光圈旁边，识别名称后仍以光圈为落点。
+    if len(matches) != 1 or point["type"] == "portal":
         return x, y
-    matches = [box / 3 + (left, top) for box, text, score in
-               zip(result.boxes, result.txts, result.scores)
-               if score >= .8 and text.strip() in labels]
-    if len(matches) != 1:
-        return x, y
-    # 商人到达容差 7 格，给悬浮读数预留 3 格。
-    radius = 4 if "trade" in point["uses"] else 2
-    contour = matches[0].astype(np.float32)
+    radius = 3
+    contour = matches[0][1].astype(np.float32)
     center_y = contour[:, 1].mean()
     candidates = []
     for i in range(max(0, x-radius), x+radius+1):
@@ -283,7 +283,7 @@ class Walker:
         from mhxy.core.mouse import TargetChanged
         target = label_target(frame, panel, x, y, self.vision)
         try:
-            self.interaction.click(*panel.project(*target), map_target=target)
+            self.interaction.click(*panel.project(*target), map_target=(x, y))
         except TargetChanged:
             # 只重试确定未发送的点击。再次核对地图，用原始坐标重新定位。
             if locate_tab(self.frame()) != panel:

@@ -6,7 +6,7 @@ import cv2
 from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD
-from mhxy.core.vision import Vision, diyu_entrance_visible, portal_glow_matches, stalls_visible
+from mhxy.core.vision import diyu_entrance_visible, portal_glow_matches, stalls_visible
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
@@ -55,21 +55,26 @@ class NpcInteraction:
         position = self.walker.walk(scene, x, y, tolerance=7 if "trade" in point["uses"] else 3)
         if position is None:
             return self._target(pid, walking=True)
+        self.f9_used = False
         self.next_frame()
-        if "trade" not in point["uses"] or self._npc(point["yolo_class"]):
+        if point["type"] != "npc" or not self._scene(scene):
             return
-        # 有坐标时只在角色与商人可能重叠的位置让位。
-        pos = self.npc_vision.read_position(self.frame)
-        if pos and pos[0] == WORLD.scene(scene)["name"] and abs(pos[1]-x) <= 1 and abs(pos[2]-y) <= 2:
-            self._step_aside()
-            self.next_frame()
-            if not self._scene(scene) or self._npc(point["yolo_class"]):
-                return
-        self._hide_players()
+        box = self._npc(point["yolo_class"])
+        if box and not self._overlaps_player(box):
+            return
+        self._step_aside()
+        self.next_frame()
+        if self._scene(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.blocked(self.frame):
+            self._hide_players()
 
     def _hide_players(self):
         self.executor.interaction.press_f9()
         self.f9_used = True
+
+    def _overlaps_player(self, box):
+        h, w = self.frame.shape[:2]
+        x, y = box.center()
+        return abs(x-w//2) <= 24 and h//2-80 <= y <= h//2
 
     def _step_aside(self):
         """以角色脚下为中心向侧面走一步，即使 NPC 被完全遮住也可让位。"""
@@ -262,7 +267,7 @@ class NpcInteraction:
         source_name = WORLD.scene(scene)["name"]
         other_scene = stable(lambda: self.npc_vision.read_scene(self.frame))
         portal_sample = None
-        can_step = walking and merchant
+        can_step = walking and point["type"] == "npc"
         hid_stalls = False
         if can_step:
             self.f9_used = False
@@ -271,7 +276,7 @@ class NpcInteraction:
 
         def detect():
             nonlocal previous, misses, portal_sample, can_step, stopped, hid_stalls, missing_since
-            now = monotonic() if merchant else None
+            now = monotonic() if merchant or can_step else None
             if portal_destination and arrived():
                 return True
             if not self._scene(scene):
@@ -295,9 +300,10 @@ class NpcInteraction:
                 x, y = WORLD.position(pid)
                 if max(abs(position[1]-x), abs(position[2]-y)) > 7:
                     box = None
-            if (box is None and self.f9_used and misses >= 3 and not hid_stalls and isinstance(self.npc_vision, Vision)
-                    and stalls_visible(self.frame)):
+            if (not hid_stalls and not probe and (scene == "aolai" or (box is None and self.f9_used and misses >= 3))
+                    and stalls_visible(self.frame) and not self.npc_vision.blocked(self.frame)):
                 self.executor.interaction.press_alt_h()
+                previous = stopped = missing_since = None
                 hid_stalls = True
                 self.sleep(.4)
                 return None
@@ -354,11 +360,11 @@ class NpcInteraction:
             if previous:
                 px, py, pos, since, frame = previous
                 drift = max(abs(px-x), abs(py-y))
-                if not merchant and drift <= 4:
+                if not merchant and drift <= 4 and not (can_step and self._overlaps_player(box)):
                     return box
                 if merchant and not walking and position and position == pos and drift <= 5:
                     return box
-                if merchant and drift <= 2 and not (position and pos and position != pos):
+                if (merchant or can_step) and drift <= 2 and not (position and pos and position != pos):
                     if now - since < .45:
                         return None
                     if (position and pos) or scene_still(frame, self.frame):
@@ -373,13 +379,13 @@ class NpcInteraction:
                             self.sleep(1.5)
                             previous = None
                             return None
-                        if can_step and abs(x-w//2) <= 24 and h//2-80 <= y <= h//2:
+                        if can_step and self._overlaps_player(box):
                             can_step = False
                             if self._step_aside():
                                 previous = None
                                 return None
                         return box
-            previous = (x, y, position, now, self.frame if merchant else None)
+            previous = (x, y, position, now, self.frame if merchant or can_step else None)
             return None
 
         if probe:
