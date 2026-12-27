@@ -137,8 +137,8 @@ def test_refresh_restarts_at_current_merchant(tmp_path):
         prices = Task._market(task, "changan", "地府")
     a, b = "changan.goods_merchant", "changan.merchant"
     assert [c.args[0] for c in task._shop.call_args_list] == [a, b, b, a]
-    assert task._shop.call_args_list[2].kwargs["opened"] is True
-    assert task._close_shop.call_count == 2
+    assert task._shop.call_args_list[2].args[1] is None
+    assert task._close_shop.call_count == 3
     assert prices["佛珠"] == {"长安货商": 6500, "长安商人": 6400, "低价方": "长安商人"}
     task._receive_ticket.assert_not_called()
 
@@ -166,7 +166,7 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
     restarted = Mock(ticket_id=None)
     restarted._purchase.side_effect = lambda scene, observed, cash, cargo, now, active, slots: cash
     restarted._shop.return_value = ({"佛珠": 6700}, 40000, {"佛珠": 90}, {}, {}, {"佛珠": 0})
-    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=595):
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=594):
         prices = Task._market(restarted, "changan", "地府")
     restarted._shop.assert_called_once_with("changan.merchant", None)
     assert prices["佛珠"]["低价方"] == "长安货商"
@@ -553,3 +553,41 @@ def test_sale_clicks_right_side_once(tmp_path):
     task._open_shop.assert_called_once_with("beiju.merchant")
     assert [c.args[0].x for c in task._click_once.call_args_list] == [345, 372]
     task._balance.assert_called_once_with("beiju.merchant", before=1059, selling=True)
+
+
+@pytest.mark.parametrize("instant, selling, expected", [
+    (595, False, 17), (594, False, 0), (80, True, 5), (80, False, 0),
+])
+def test_refresh_wait(instant, selling, expected):
+    from mhxy.task.paoshang import refresh_wait
+    with patch("mhxy.task.paoshang.SECOND_REFRESH", "01:23"):
+        assert refresh_wait(instant, selling) == expected
+
+
+def test_near_refresh_closes_before_wait_and_reopens(tmp_path):
+    task = Mock(ticket_id=None)
+    events = []
+    task._close_shop.side_effect = lambda *args: events.append("close")
+    task.sleep.side_effect = lambda delay: events.append(delay)
+    def shop(pid, cached):
+        events.append(pid)
+        return {"佛珠": 6200}, 42000, {}, {}, {}, {"佛珠": 0}
+    task._shop.side_effect = shop
+    task._purchase.return_value = 42000
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch(
+            "mhxy.task.paoshang.time", side_effect=[580, 602, 612, 620, 640]):
+        Task._market(task, "changan", "地府")
+    assert events[:4] == ["changan.goods_merchant", "close", 10, "changan.goods_merchant"]
+
+
+def test_wait_before_first_dialog(tmp_path):
+    task = Mock(ticket_id=None)
+    task._purchase.return_value = 42000
+    def shop(pid, cached):
+        task.sleep.assert_called_once_with(12)
+        return {"佛珠": 6200}, 42000, {}, {}, {}, {"佛珠": 0}
+    task._shop.side_effect = shop
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch(
+            "mhxy.task.paoshang.time", side_effect=[600, 612, 620, 640]):
+        Task._market(task, "changan", "地府")
+    assert task._shop.call_count == 2

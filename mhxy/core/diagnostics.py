@@ -1,4 +1,4 @@
-"""仅 NPC 交互和传送保存游戏画面，超时只记录文字诊断。"""
+"""记录交互和超时现场，关闭截图时保留文字诊断。"""
 import json
 import logging
 from contextlib import contextmanager
@@ -46,6 +46,8 @@ def save_timeout(frame, reason, vision):
         except Exception as error:
             data["识别异常"] = str(error)
         path.with_suffix(".json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
+        if SAVE_INTERACTIONS != "off":
+            path.with_suffix(".png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
         logging.warning("识别超时现场已保存 %s", path.parent)
     except Exception:
         logging.exception("超时诊断失败")
