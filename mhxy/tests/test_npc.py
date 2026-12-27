@@ -170,6 +170,19 @@ def test_changan_still_position_accepts_two_visible_frames(npc):
     assert npc._target("changan.merchant").center() == (400, 220)
 
 
+def test_stopped_without_portal_does_not_wait_full_timeout(npc, monkeypatch):
+    del npc._target
+    npc.f9_used = True
+    npc._scene.side_effect = lambda name: name == "diyu"
+    npc.npc_vision.is_battle_scene.return_value = False
+    npc.frame = np.random.default_rng(8).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    npc.wait_until.side_effect = lambda check, **kw: check() or check()
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[1, 6]))
+    with pytest.raises(InteractionTimeout, match="停步后未找到"):
+        npc._target("diyu.guojing_exit", portal_destination="大唐国境")
+    npc.click_box.assert_not_called()
+
+
 def test_driver_approach_relocates_partial_merchant_once(npc, monkeypatch):
     del npc._target
     npc.npc_vision.read_position.return_value = None

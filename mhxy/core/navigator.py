@@ -37,12 +37,21 @@ class Navigator(NpcInteraction):
     def _approach(self, pid):
         scene = pid.split(".")[0]
         mode = WORLD.navigation(pid)
-        if mode == "coordinate":
-            return self._walk_to(pid)
-        if mode == "tab":
+        if mode == "visible":
+            return self._target(pid)
+        try:
+            if mode == "coordinate":
+                located = self._walk_to(pid)
+                return located if located is not None else self._target(pid)
             self.walker.start_walk(scene, *WORLD.position(pid))
             return self._target(pid, walking=True)
-        return self._target(pid)
+        except InteractionTimeout:
+            # 人物已停下但没有找到目标。只重走，不重发对话选项。
+            self.next_frame()
+            if not self._scene(scene) or self.npc_vision.blocked(self.frame):
+                raise
+            self.walker.start_walk(scene, *WORLD.position(pid))
+            return self._target(pid, walking=True)
 
     def goto(self, target, *, start=None):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
@@ -56,14 +65,31 @@ class Navigator(NpcInteraction):
             if not start:
                 start = self._wait(stable(lambda: self.npc_vision.read_scene(self.frame)),
                                    "未确认起点地图，请检查左上角地图名称", timeout=3)
-        route = plan_route(start, goal, carrying_ticket=self.carrying_ticket, allowed=self.routes)
-        for destination, edge in route:
-            try:
-                self._transfer(edge, destination)
-            except InteractionTimeout:
-                # 画面可能晚于提交结果。只复核目的地，不再次提交传送。
-                self._wait(stable(lambda: self._scene(destination)),
-                           f"复核未确认进入{destination}", timeout=3)
+        for attempt in range(2):
+            route = plan_route(start, goal, carrying_ticket=self.carrying_ticket, allowed=self.routes)
+            for destination, edge in route:
+                try:
+                    self._transfer(edge, destination)
+                except InteractionTimeout:
+                    # 传送可能延迟。只有确认已离开原地图，才从实际位置重算路线。
+                    source = WORLD.scene(edge["from"].split(".")[0])["name"]
+
+                    def landed():
+                        if self._scene(destination):
+                            return destination
+                        if getattr(self, "npc_vision", None) is not None:
+                            scene = self.npc_vision.read_scene(self.frame)
+                            if scene != source:
+                                return scene
+
+                    actual = self._wait(stable(landed), f"复核未确认进入{destination}", timeout=3)
+                    if actual != destination:
+                        if attempt:
+                            raise
+                        start = actual
+                        break
+            else:
+                break
         if point:
             if not route and WORLD.navigation(target) == "tab" and "trade" in point["uses"]:
                 self.next_frame()
@@ -72,7 +98,10 @@ class Navigator(NpcInteraction):
                     x, y = nearby.center()
                     h, w = self.frame.shape[:2]
                     if abs(x-w//2) <= w//5 and abs(y-h//2) <= h//4:
-                        return self._target(target)
+                        try:
+                            return self._target(target)
+                        except InteractionTimeout:
+                            pass  # 近处目标丢失，恢复正常寻路。
             return self._approach(target)
 
     def talk(self, target, option, *, confirm, find=None):
@@ -111,7 +140,7 @@ class Navigator(NpcInteraction):
                         if probe and not attempt:
                             box = self._target(pid, portal_destination=destination, probe=True)
                             probe = diyu_entrance_visible(self.frame)
-                        if tab and not attempt and not box and not probe:
+                        if tab and not box and not probe:
                             if trace:
                                 self.executor.method.bot.hardware.trace = None
                             self.walker.start_walk(source, *WORLD.position(pid))
@@ -119,7 +148,7 @@ class Navigator(NpcInteraction):
                                 self.executor.method.bot.hardware.trace = trace
                         if click or not tab:
                             if tab and not box:
-                                box = self._target(pid, portal_destination=destination, retry=bool(attempt))
+                                box = self._target(pid, portal_destination=destination)
                             elif not tab:
                                 box = self._target(pid)
                             if box is True:
@@ -129,10 +158,13 @@ class Navigator(NpcInteraction):
                             self._click_once(box, name)
                         self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
                         return
-                except TargetChanged:
-                    if attempt or not click:
+                except (TargetChanged, InteractionTimeout):
+                    if attempt or not tab:
                         raise
                     self.next_frame()
+                    if not self._scene(source) or self.npc_vision.blocked(self.frame):
+                        raise
+                    probe = False
 
         if WORLD.scene(source)["supports_tab_map"] and getattr(self, "walker", None) is not None:
             self.next_frame()

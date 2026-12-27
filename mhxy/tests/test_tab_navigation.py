@@ -236,6 +236,38 @@ def test_walk_retries_stopped_character_once():
     walker.start_walk.assert_called_once_with("长安城", 396, 172)
 
 
+def test_wrong_map_replans_from_confirmed_scene():
+    from mhxy.core.npc import InteractionTimeout
+    nav = Navigator()
+    nav.frame = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.read_scene.return_value = "大唐国境"
+    nav._scene = Mock(return_value=False)
+    nav.wait_until = lambda check, **kwargs: check() or check()
+    nav._transfer = Mock(side_effect=[InteractionTimeout("过图超时"), None])
+    nav.goto("地府", start="无名城")
+    assert [call.args[1] for call in nav._transfer.call_args_list] == ["帮派", "地府"]
+
+
+def test_missing_merchant_rewalks_once_only_on_clear_scene():
+    from mhxy.core.npc import InteractionTimeout
+    nav = Navigator()
+    nav.frame = Mock()
+    nav.next_frame = Mock()
+    nav.walker = Mock()
+    nav._scene = Mock(return_value=True)
+    nav.npc_vision = Mock()
+    nav.npc_vision.blocked.return_value = False
+    nav._target = Mock(side_effect=[InteractionTimeout("停错位置"), "货商"])
+    assert nav._approach("diyu.goods_merchant") == "货商"
+    assert nav.walker.start_walk.call_count == 2
+    nav.npc_vision.blocked.return_value = True
+    nav._target.side_effect = InteractionTimeout("战斗")
+    with pytest.raises(InteractionTimeout):
+        nav._approach("diyu.goods_merchant")
+    assert nav.walker.start_walk.call_count == 3
+
+
 def test_reject_unmapped_scene_and_changed_origin():
     capture = Mock(origin=(100, 50), exit_event=Event())
     interaction = Mock()
@@ -395,7 +427,7 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
     nav.wait_until = wait
     nav.next_frame = Mock()
     nav.f9_used = True  # 前面的 NPC 已经用过 F9
-    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1, 2, 3]), patch(
+    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1, 2, 3, 4]), patch(
             "mhxy.core.npc.scene_still", side_effect=[False, True]):
         nav._npc.side_effect = [far, far, None, None, None, moving, near, near]
         nav.goto("diyu", start="guojing")

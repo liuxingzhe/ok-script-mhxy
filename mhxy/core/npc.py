@@ -259,19 +259,27 @@ class NpcInteraction:
         misses = 0
         merchant = is_merchant(point)
         arrived = stable(lambda: self._scene(portal_destination))
+        source_name = WORLD.scene(scene)["name"]
+        other_scene = stable(lambda: self.npc_vision.read_scene(self.frame))
         portal_sample = None
         can_step = walking and merchant
         hid_stalls = False
         if can_step:
             self.f9_used = False
         stopped = None
+        missing_since = None
 
         def detect():
-            nonlocal previous, misses, portal_sample, can_step, stopped, hid_stalls
+            nonlocal previous, misses, portal_sample, can_step, stopped, hid_stalls, missing_since
             now = monotonic() if merchant else None
             if portal_destination and arrived():
                 return True
             if not self._scene(scene):
+                if portal_destination and not probe:
+                    actual = other_scene()
+                    if actual and actual not in (portal_destination, source_name):
+                        raise InteractionTimeout(f"过图后位于{actual}，预期{portal_destination}")
+                missing_since = None
                 stopped = None
                 portal_sample = None
                 previous = None
@@ -283,6 +291,10 @@ class NpcInteraction:
             position = self.npc_vision.read_position(self.frame) if merchant else None
             # 到点后直接用唯一的 YOLO 框，交易前由对话标题区分商人和货商。
             box = self._npc(point["yolo_class"])
+            if walking and position and position[0] == source_name and not point.get("walk_label"):
+                x, y = WORLD.position(pid)
+                if max(abs(position[1]-x), abs(position[2]-y)) > 7:
+                    box = None
             if (box is None and self.f9_used and misses >= 3 and not hid_stalls and isinstance(self.npc_vision, Vision)
                     and stalls_visible(self.frame)):
                 self.executor.interaction.press_alt_h()
@@ -300,6 +312,14 @@ class NpcInteraction:
             if box is None:
                 previous = None
                 misses += 1
+                if (walking or portal_destination) and self.f9_used and not probe and not can_step:
+                    stamp = now if now is not None else monotonic()
+                    if missing_since is None:
+                        missing_since = stamp, self.frame
+                    elif stamp - missing_since[0] >= 5:
+                        if scene_still(missing_since[1], self.frame):
+                            raise InteractionTimeout(f"停步后未找到{point['name']}")
+                        missing_since = stamp, self.frame
                 if portal_destination and not retry and not self.f9_used:
                     # 先看入口地标，岩壁也被挡住时才用地形停稳兜底。
                     hide = entrance
@@ -327,7 +347,7 @@ class NpcInteraction:
                 elif not portal_destination and misses >= 3 and not self.f9_used and point["type"] == "npc":
                     self._hide_players()
                 return None
-            stopped = None
+            stopped = missing_since = None
             misses = 0
             portal_sample = None
             x, y = box.center()
