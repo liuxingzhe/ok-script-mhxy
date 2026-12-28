@@ -71,7 +71,7 @@ def test_cursor_recovery_only_moves(tips, moves):
     mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     mouse._send = Mock()
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse._cursor_frame = Mock(side_effect=[(tip, frame) for tip in tips])
     if tips[-1] is None:
@@ -86,7 +86,7 @@ def test_cursor_recovery_stops_when_window_moves():
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (100, 50)
     mouse._send = Mock()
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse.camera.capture_hdmi.return_value = (frame, 1, 0)
     mouse.vision.extract_windows.side_effect = [
@@ -126,7 +126,7 @@ def test_mouse_corrections(random_target):
     frame = np.zeros((480, 640, 3), np.uint8)
     camera.capture_hdmi.return_value = (frame, 1, 0)
     vision.extract_windows.return_value = [dict(left=0, top=0, frame=frame)]
-    vision.blocked.return_value = False
+    vision.captcha.return_value = False
     mouse = Mouse(camera, vision, Event())
     mouse.origin = (0, 0)
     mouse.reference = frame
@@ -211,7 +211,7 @@ def test_inside_box_clicks_without_redetection(name):
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin, mouse.reference = (0, 0), frame
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.vision.detect.return_value = [dict(name="传送点", xyxy=(100, 100, 140, 140))]
     mouse._cursor_frame = Mock(side_effect=[((112, 113), frame), (None, frame), ((114, 115), frame)])
     mouse._move = Mock()
@@ -232,7 +232,7 @@ def test_dialog_accepts_off_center_tip_without_correction():
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (100, 50)
     mouse.reference = frame
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.vision.extract_windows.return_value = [dict(left=100, top=50, frame=frame)]
     mouse._start_cursor = Mock(return_value=((350, 150), frame))
     mouse._glide = Mock()
@@ -254,7 +254,7 @@ def test_recover_cursor_ignores_last_edge_target():
     mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     mouse.last_target = (mouse.origin, (630, 10), 1)
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse._move = Mock()
     mouse._cursor_frame = Mock(side_effect=[(None, frame), ((420, 290), frame), ((420, 290), frame)])
     assert mouse._start_cursor()[0] == (420, 290)
@@ -267,7 +267,7 @@ def test_nearby_click_never_recenters(button):
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse.origin = (0, 0)
     mouse.reference = frame
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse._start_cursor = Mock(return_value=((104, 97), frame))
     mouse._verified_frame = Mock(return_value=((104, 97), frame))
     mouse._move = Mock()
@@ -286,7 +286,7 @@ def test_random_click_reaches_both_sides_of_safe_area(size, edge):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (0, 0)
     mouse.reference = frame
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.vision.extract_windows.return_value = [dict(left=0, top=0, frame=frame)]
     mouse._start_cursor = Mock(return_value=((20, 20), frame))
     mouse._glide = Mock()
@@ -335,7 +335,7 @@ def test_recenter_and_resume_before_single_click():
     mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.vision.extract_windows.return_value = [dict(left=100, top=50, frame=frame)]
     center, target = (420, 290), (200, 150)
     mouse._glide = Mock()
@@ -357,7 +357,7 @@ def test_lost_twice_recenters_before_next_close_area():
     mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
     mouse.origin = (100, 50)
     frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse._cursor_frame = Mock(return_value=((420, 290), frame))
     mouse._move = Mock()
     mouse._glide = Mock()

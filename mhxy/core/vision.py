@@ -189,10 +189,6 @@ class Vision:
             crop.setflags(write=False)
         return dict(left=left, top=top, width=width, height=height, frame=crop)
 
-    def match_template(self, frame, name, threshold=.94):
-        hits = locations(frame, name, threshold)
-        return bool(hits), hits[0] if len(hits) == 1 else None
-
     def goods_icon(self, frame, item):
         from mhxy.config.goods import REFERENCE_PRICES
         if not any(item in items for items in REFERENCE_PRICES.values()):
@@ -336,8 +332,5 @@ class Vision:
         return values[0] if len(values) >= 2 and len(set(values)) == 1 else None
 
     def captcha(self, frame):
-        return (self.match_template(frame, "paoshang/captcha_buttons.png", .80)[0]
+        return (bool(locations(frame, "paoshang/captcha_buttons.png", .80))
                 or any("请鼠标点选移动着的" in s for s in self.texts(frame[129:169, 134:372])))
-
-    def blocked(self, frame):
-        return self.is_battle_scene(frame) or self.captcha(frame)

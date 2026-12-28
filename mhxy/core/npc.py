@@ -7,7 +7,7 @@ from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.click import CLICK, GROUND, box_bounds
-from mhxy.core.vision import diyu_entrance_visible, portal_glow_matches, portal_side, stalls_visible
+from mhxy.core.vision import portal_glow_matches, portal_side, stalls_visible
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
@@ -98,7 +98,7 @@ class NpcInteraction:
             return
         self._step_aside()
         self.next_frame()
-        if self.in_map(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.blocked(self.frame):
+        if self.in_map(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.captcha(self.frame):
             self._hide_players()
 
     def _hide_players(self):
@@ -120,7 +120,7 @@ class NpcInteraction:
         point = None
         for attempt in range(2):
             hits = self.npc_vision.detect(self.frame)
-            if any(h["name"].endswith("窗口") for h in hits) or self.npc_vision.blocked(self.frame):
+            if any(h["name"].endswith("窗口") for h in hits) or self.npc_vision.captcha(self.frame):
                 return False
             point = nearby_ground(self.frame, box, hits, point, side)
             if not point:
@@ -135,7 +135,7 @@ class NpcInteraction:
                     raise
 
     def _prepare_retry(self, pid, box):
-        if not self.in_map(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
+        if not self.in_map(pid.split(".")[0]) or self.npc_vision.captcha(self.frame):
             return False
         point = WORLD.points[pid]
         if is_merchant(point):
@@ -155,7 +155,7 @@ class NpcInteraction:
             before = self.frame
             self.sleep(.45)
             self.next_frame()
-            if not self.in_map(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
+            if not self.in_map(pid.split(".")[0]) or self.npc_vision.captcha(self.frame):
                 return False
             hits = self.npc_vision.detect(self.frame)
             if any(h["name"].endswith("窗口") for h in hits):
@@ -193,18 +193,6 @@ class NpcInteraction:
     def interact(self, pid, option, reason, *, located=None):
         """只重试打开对话。选项、交易和传送由调用方单次提交。"""
         rule = WORLD.interactions[pid]
-        if self.npc_vision is None:
-            name = WORLD.points[pid]["name"]
-            if pid == "guild.driver":
-                box = self._wait(self._driver, "未唯一识别帮派车夫")
-            elif pid == "changan.guild_manager":
-                box = self._npc(name)
-                if box is None:
-                    raise RuntimeError(f"{name}识别不唯一")
-            else:
-                box = self._wait(lambda: self._npc(name), f"未唯一识别{name}")
-            self.click_target(pid, box)
-            return self._wait(option, reason, timeout=rule["timeout"])
         point = WORLD.points[pid]
         merchant = is_merchant(point)
         attempts = rule["attempts"]
@@ -326,10 +314,6 @@ class NpcInteraction:
                 stopped = None
                 previous = None
                 return None
-            entrance = portal_destination and pid == "guojing.diyu_exit" and diyu_entrance_visible(self.frame)
-            # 入口探测需连续两帧。岩壁可见时省去逐帧菜单 OCR，按键前仍由交互层复核。
-            if portal_destination and not entrance and self.npc_vision.is_battle_scene(self.frame):
-                raise RuntimeError("步行过图遇到战斗")
             position = self.npc_vision.read_position(self.frame) if merchant else None
             # 到点后直接用唯一的 YOLO 框，交易前由对话标题区分商人和货商。
             box = self._npc(point["yolo_class"])
@@ -338,7 +322,7 @@ class NpcInteraction:
                 if max(abs(position[1]-x), abs(position[2]-y)) > 7:
                     box = None
             if (not hid_stalls and not probe and (box is None or portal_destination)
-                    and stalls_visible(self.frame) and not self.npc_vision.blocked(self.frame)):
+                    and stalls_visible(self.frame) and not self.npc_vision.captcha(self.frame)):
                 self.executor.interaction.press_alt_h()
                 previous = stopped = None
                 hid_stalls = True
@@ -365,7 +349,7 @@ class NpcInteraction:
                 if probe:
                     return None
                 if not can_step and not self.f9_used:
-                    if misses >= 3 and not self.npc_vision.blocked(self.frame):
+                    if misses >= 3 and not self.npc_vision.captcha(self.frame):
                         self._hide_players()
                     return None
                 if not can_step and not (walking or portal_destination):
@@ -376,7 +360,7 @@ class NpcInteraction:
                 if stopped is None:
                     stopped = stamp, self.frame
                 elif stamp - stopped[0] >= (1.2 if can_step else 2.5):
-                    if self.npc_vision.blocked(self.frame):
+                    if self.npc_vision.captcha(self.frame):
                         stopped = None
                         return None
                     if scene_still(stopped[1], self.frame):

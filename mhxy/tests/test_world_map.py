@@ -30,3 +30,16 @@ def test_no_flight_even_before_ticket(monkeypatch):
     monkeypatch.setitem(edge, "trading_allowed", True)
     with pytest.raises(RuntimeError, match="无可用路线"):
         Task.__new__(Task).goto("vault", start="长安城")
+
+
+def test_named_ids_cover_world_map():
+    from mhxy.config.ids import 人物, 地图, 传送点
+    from mhxy.core.world_map import WORLD
+
+    def ids(group):
+        return {value for name, value in vars(group).items() if not name.startswith("_")}
+
+    assert ids(地图) == set(WORLD.maps)
+    assert ids(人物) | ids(传送点) == set(WORLD.points)
+    assert WORLD.market_pair(地图.傲来国) == (人物.傲来商人, 人物.傲来货商)
+    assert WORLD.points[人物.白虎堂总管]["name"] == "白虎堂总管"

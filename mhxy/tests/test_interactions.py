@@ -29,7 +29,7 @@ def setup_trace(tmp_path, monkeypatch):
         dict(left=20, top=30, width=640, height=480, frame=full[30:510, 20:660])]
     vision.read_location.return_value = ("长安城", (299, 114))
     vision.detect.return_value = []
-    vision.blocked.return_value = False
+    vision.captcha.return_value = False
     camera.capture_hdmi.side_effect = [
         (np.full((600, 800, 3), i, np.uint8), i, 0) for i in range(1, 6)]
     mouse.reference = capture.get_frame()

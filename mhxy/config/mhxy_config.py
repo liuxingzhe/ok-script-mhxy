@@ -18,7 +18,7 @@ config = {
     "config_folder": str(ROOT / "configs" / "mhxy"),
     "screenshots_folder": str(ROOT / "screenshots"),
     "custom_tabs": [["mhxy.ui.hdmi_preview", "HdmiPreviewTab"]],
-    "onetime_tasks": [["mhxy.task.paoshang", "ReceiveTicket"]],
+    "onetime_tasks": [],  # 仅通过 HDMI 页提交任务，不注册本机窗口任务卡。
     "mcp": {"enabled": False, "artifact_directory": str(ROOT / "logs" / "mcp")},
     "ocr": {"default": {"lib": "onnxocr", "params": {"use_npu": False}}},
     "windows": {

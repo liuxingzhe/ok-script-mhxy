@@ -271,11 +271,11 @@ def test_missing_merchant_rewalks_once_only_on_clear_scene():
     nav.walker = Mock()
     nav.in_map = Mock(return_value=True)
     nav.npc_vision = Mock()
-    nav.npc_vision.blocked.return_value = False
+    nav.npc_vision.captcha.return_value = False
     nav._target = Mock(side_effect=[InteractionTimeout("停错位置"), "货商"])
     assert nav._approach("diyu.goods_merchant") == "货商"
     assert nav.walker.start_walk.call_count == 2
-    nav.npc_vision.blocked.return_value = True
+    nav.npc_vision.captcha.return_value = True
     nav._target.side_effect = InteractionTimeout("战斗")
     with pytest.raises(InteractionTimeout):
         nav._approach("diyu.goods_merchant")
@@ -442,7 +442,7 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
     nav.wait_until = wait
     nav.next_frame = Mock()
     nav._step_aside = Mock()
-    nav.npc_vision.blocked.return_value = False
+    nav.npc_vision.captcha.return_value = False
     nav.sleep = Mock()
     nav.f9_used = True  # 前面的 NPC 已经用过 F9
     with patch("mhxy.core.npc.monotonic", side_effect=[0, 1.3, 2, 3.3, 4]), patch(
@@ -464,7 +464,7 @@ def test_diyu_entrance_hides_while_moving_but_steps_only_after_stop():
     nav.in_map = lambda scene: scene == "guojing"
     nav._npc = Mock(return_value=None)
     nav._step_aside = nav.executor.interaction.step
-    nav.npc_vision.blocked.return_value = False
+    nav.npc_vision.captcha.return_value = False
     nav.sleep = Mock()
 
     def wait(check, **kwargs):
@@ -532,7 +532,7 @@ def test_tab_retry_only_on_clear_scene(window, repeats):
     walker = Walker(capture, interaction)
     walker.vision.detect.return_value = [{"name": window}] if window else []
     walker.vision.read_scene.return_value = "地府"
-    walker.vision.blocked.return_value = False
+    walker.vision.captcha.return_value = False
     panel = Mock()
     walker.wait = lambda check, *_: check(None) or check(None) or check(None) or check(None)
     with patch("mhxy.core.tab_map.locate_tab", side_effect=[None, None, None, panel]), patch(
@@ -571,7 +571,7 @@ def test_portal_relocate_before_press_does_not_reopen_map():
     nav.next_frame = Mock()
     nav.sleep = Mock()
     nav.npc_vision = Mock()
-    nav.npc_vision.blocked.return_value = False
+    nav.npc_vision.captcha.return_value = False
     nav.in_map = lambda key: key == "aolai"
     nav._target = Mock(side_effect=[Box(280, 150, 90, 50), Box(340, 160, 90, 50)])
     nav._click_once = Mock(side_effect=[TargetChanged("画面移动"), True])

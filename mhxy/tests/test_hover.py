@@ -66,7 +66,7 @@ def test_map_click_uses_confirmed_hover_without_extra_frame():
     mouse.origin = (0, 0)
     mouse.reference = np.zeros((480, 640, 3), np.uint8)
     mouse._aim_map = Mock(return_value=(tip, mouse.reference, point))
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse._click_button = Mock()
     with patch("mhxy.core.mouse.locate_tab", return_value=panel):
         assert mouse.mouse_click(*tip, map_target=point) == tip
@@ -80,7 +80,7 @@ def test_click_ignores_animated_background():
     mouse.reference = np.zeros((480, 640, 3), np.uint8)
     final = mouse.reference.copy()
     final[120:160, 90:120] = 255
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.move_verified = Mock(return_value=((120, 140), final))
     mouse._verified_frame = Mock(return_value=((120, 140), final))
     mouse._click_button = Mock()
@@ -104,7 +104,7 @@ def test_click_requires_stable_hover(save, samples, success, moves):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.reference = frame
     mouse.origin = (100, 50)
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.vision.extract_windows.return_value = [dict(left=100, top=50, frame=frame)]
     mouse.camera.capture_hdmi.return_value = (frame, 1, 0)
     mouse._send = Mock()
@@ -134,7 +134,7 @@ def test_map_hover_reacquires_without_moving(offsets, success):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (100, 50)
     frame = np.zeros((480, 640, 3), np.uint8)
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.move_verified = Mock(return_value=((100+u, 50+v), frame))
     mouse._cursor_frame = Mock(side_effect=[
         (None if d is None else (100+u+d, 50+v), frame) for d in offsets])
@@ -169,7 +169,7 @@ def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (0, 0)
     mouse.reference = frame
-    mouse.vision.blocked.return_value = False
+    mouse.vision.captcha.return_value = False
     mouse.move_verified = Mock(return_value=((x, y), frame))
     mouse._cursor_frame = Mock(side_effect=[
         (None if dx is None else (x+dx, y), frame) for dx in offsets])

@@ -23,7 +23,7 @@ from ok.util.GlobalConfig import GlobalConfig
 
 from mhxy.config.mhxy_config import ROOT, TASKS, config
 from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.hdmi import open_hdmi
+from mhxy.core.hdmi import open_hdmi, submit_hdmi
 
 
 def run_task(capture, interaction, task_type):
@@ -31,11 +31,7 @@ def run_task(capture, interaction, task_type):
     executor = TaskExecutor(device, exit_event=capture.exit_event, global_config=GlobalConfig(None),
                             config={"ocr": config["ocr"]})
     try:
-        task = task_type(executor, None)
-        if hasattr(task, "bind_hdmi"):
-            task.bind_hdmi(capture)
-        future = executor.submit(task.run, name=task.name, capture=capture, interaction=interaction).future
-        return future.result()
+        return submit_hdmi(executor, capture, interaction, task_type).future.result()
     finally:
         executor.stop()
         if executor.thread is not None:

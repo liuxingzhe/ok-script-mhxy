@@ -20,7 +20,7 @@ def npc():
     task.next_frame = Mock()
     task.npc_vision = Mock()
     task.npc_vision.detect.return_value = []
-    task.npc_vision.blocked.return_value = False
+    task.npc_vision.captcha.return_value = False
     task.npc_vision.read_position.return_value = ("长安城", 299, 114)
     task._target = Mock()
     task.click_box = Mock(return_value=True)
@@ -502,7 +502,7 @@ def test_tracker_overlaps_portal_hide_once_and_click_visible_strip(npc, monkeypa
 ])
 @pytest.mark.parametrize("blocked", [False, True])
 def test_crowded_target_hides_once_without_ground_click(npc, monkeypatch, pid, destination, blocked):
-    npc.npc_vision.blocked.return_value = blocked
+    npc.npc_vision.captcha.return_value = blocked
     del npc._target
     npc.in_map.side_effect = lambda scene: scene == pid.split(".")[0]
     npc._npc = Mock(return_value=None)

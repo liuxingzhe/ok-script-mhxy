@@ -1,19 +1,12 @@
 """640×480 游戏画面中的固定界面特征。窗口用于定位及避让，地图投影仍由 tab_map 校验。"""
-from functools import lru_cache
-
 import cv2
 
-from mhxy.core.templates import template_group
-
-
-@lru_cache(maxsize=1)
-def _templates():
-    return template_group("windows")
+from mhxy.core.templates import template
 
 
 def _match(gray, key, roi, threshold=.84):
     x, y, r, b = roi
-    scores = cv2.matchTemplate(gray[y:b, x:r], _templates()[key], cv2.TM_CCOEFF_NORMED)
+    scores = cv2.matchTemplate(gray[y:b, x:r], template(f"windows/{key}.png"), cv2.TM_CCOEFF_NORMED)
     _, score, _, (dx, dy) = cv2.minMaxLoc(scores)
     if score >= threshold:
         return x + dx, y + dy, score

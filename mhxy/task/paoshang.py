@@ -1,4 +1,4 @@
-"""HDMI 跑商主流程、本机领票和金库导航调试。"""
+"""HDMI 跑商主流程。"""
 import re
 from uuid import uuid4
 from time import time
@@ -18,9 +18,10 @@ from mhxy.core.records import (
 )
 from mhxy.core.trade import best_sale, market_cycle, phase
 from mhxy.config.mhxy_config import ROOT
-from mhxy.core.tab_map import Walker, locate_tab
+from mhxy.core.tab_map import Walker
 from mhxy.core.click import CLICK, CLOSE, DIALOG, dialog_roi, shop_box
 from mhxy.core.window_close import close_areas, close_window
+from mhxy.config.ids import 地图, 人物
 from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.navigator import Navigator
 from mhxy.core.checks import stable, text_at
@@ -28,7 +29,8 @@ from mhxy.core.shop_digits import amount, stock_count
 from mhxy.core.diagnostics import save_timeout
 
 
-VAULT = WORLD.interactions["vault.manager"]
+TICKET_TEXT = re.compile(r"白虎(?:堂)?任务|为帮派赚够")
+VAULT = WORLD.interactions[人物.白虎堂总管]
 MERCHANTS = {p["name"]: pid for pid, p in WORLD.points.items() if is_merchant(p)}
 MERCHANT_TITLE = re.compile("^(?:" + "|".join(map(re.escape, MERCHANTS)) + ")$")
 
@@ -159,14 +161,14 @@ def holdings(cargo):
 def purchase_route(scene):
     """空仓时按当前区域采购，长安无合适商品再去地府。"""
     if scene in ("北俱芦洲", "花果山"):
-        return [("beiju", "长安城")]
+        return [(地图.北俱芦洲, "长安城")]
     if scene in ("大唐国境", "地府"):
-        return [("diyu", "北俱芦洲")]
-    return [("changan", "北俱芦洲"), ("diyu", "北俱芦洲")]
+        return [(地图.地府, "北俱芦洲")]
+    return [(地图.长安城, "北俱芦洲"), (地图.地府, "北俱芦洲")]
 
 
 def sale_market(cargo):
-    return "changan" if cargo.keys() & REFERENCE_PRICES["北俱芦洲"].keys() else "beiju"
+    return 地图.长安城 if cargo.keys() & REFERENCE_PRICES["北俱芦洲"].keys() else 地图.北俱芦洲
 
 
 def price_covered(frame, dx, dy):
@@ -232,15 +234,21 @@ class Task(Navigator, BaseTask):
             self._frame_ocr = frame, frame_id, super().ocr(frame=frame)
         return self._frame_ocr[2]
 
-    def bind_hdmi(self, capture):
+    def bind_hdmi(self, capture, interaction):
+        self.walker = Walker(capture, interaction)
         self.npc_vision = capture.bot.vision
 
     def run(self):
         state = self._resume()
-        if state.get("操作") == "交票待确认":
-            return self._confirm_submission()
+        if not self._ticket_active():
+            if (state.get("银票") or 0) >= TICKET_GOAL and self.in_map(地图.金库):
+                save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "已交票", 地图=WORLD.scene(地图.金库)["name"])
+            self.goto(人物.白虎堂总管)
+            self._receive_ticket()
+            state = {}
+
         while True:
-            self._check_battle()
+            self.next_frame()
             scene = self.require_map()
             cargo = state.get("持货") or {}
             if (state.get("银票") or 0) >= TICKET_GOAL:
@@ -252,49 +260,18 @@ class Task(Navigator, BaseTask):
                 return
 
             updated = latest_trade(data_folder(ROOT, "trades"))
-            if updated.get("票号") != self.ticket_id or updated.get("待确认交易"):
+            if updated.get("票号") != self.ticket_id:
                 raise RuntimeError("未确认本票交易结果，停止重复提交")
             if (updated.get("持货") or {}).keys() == cargo.keys() and updated.get("银票") == state.get("银票"):
                 raise RuntimeError("交易后行囊和银票均未变化，停止重复交易")
             state = updated
 
-    def _check_battle(self):
-        self.next_frame()
-        if self.npc_vision.is_battle_scene(self.frame):
-            self._escape_battle()
-            self.next_frame()
-
     def _resume(self):
         if self.npc_vision is None:
-            raise RuntimeError("跑商需要 HDMI，请通过 main_background.py 启动")
-        self.walker = Walker(self.executor.method, self.executor.interaction)
-        self.f9_used = False
-        folder = data_folder(ROOT, "trades")
-        saved = resume_trade(folder, time())
-        self.ticket_id = saved.get("票号") or uuid4().hex
-        if saved.get("操作") == "交票待确认":
-            return saved
-        self._check_battle()
-        bag = self._dismiss_open_window()
-        pending = saved.get("待确认交易")
-        if pending and bag is None:
-            pid = pending.get("商人ID")
-            if pid not in MERCHANTS.values() or not self.in_map(pid.split(".")[0]):
-                raise RuntimeError("上次交易未确认，请打开交易窗口后重启核对行囊，避免重复交易")
-            slots = self._open_shop(pid)
-            _, _, bag = self._shop_state(pid, slots)
-            self._close_shop(slots)
-        if bag is not None:
-            saved = latest_trade(folder)
-            saved["持货"] = holdings(bag)
-        if not self._has_ticket():
-            if saved.get("持货") or pending or (saved.get("银票") or 0) >= TICKET_GOAL:
-                raise RuntimeError("未确认白虎任务，请展开任务追踪核对")
-            self.goto("vault.manager")
-            self._receive_ticket()
-            self._close_receipt()
-            return {}
-        return saved
+            raise RuntimeError("跑商需要绑定 HDMI，请从 HDMI 页或后台启动")
+        state = resume_trade(data_folder(ROOT, "trades"), time())
+        self.ticket_id = state.get("票号") or uuid4().hex
+        return state
 
     def _sell_goods(self, scene, cargo):
         market = sale_market(cargo)
@@ -311,33 +288,36 @@ class Task(Navigator, BaseTask):
         return False
 
     def _submit_ticket(self):
-        pid = "vault.manager"
-        located = self.goto(pid)
-        if not self.in_map("vault") or not self._has_ticket():
+        located = self.goto(人物.白虎堂总管)
+        if not self.in_map(地图.金库) or not self._has_ticket():
             raise RuntimeError("交票前未确认金库和白虎任务，请展开任务追踪")
         label = VAULT["receive"]
-        option = self.interact(pid, lambda: self._dialog(label), "未确认总管交票选项", located=located)
-        save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "交票待确认",
-                   地图=WORLD.scene("vault")["name"])
+        option = self.interact(人物.白虎堂总管, lambda: self._dialog(label), "未确认总管交票选项", located=located)
         self._click_once(option, label)
-        return self._confirm_submission()
-
-    def _confirm_submission(self):
-        """提交后只读画面。重启也不自动重发交票操作。"""
-        self.log_info("交票待确认，如出现成语验证请手动完成，并保持任务追踪展开")
-
-        def finished():
-            if self.npc_vision.captcha(self.frame) or not self.in_map("vault"):
-                self.sleep(.4)
-                return False
-            if not self.ocr(x=.75, y=.10, to_x=.999, to_y=.50, match=re.compile("任务追踪")):
-                return False
-            return not self._has_ticket()
-
-        self._wait(stable(finished), "交票结果未确认，请核对任务追踪，不重复提交", timeout=120)
-        save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "已交票",
-                   地图=WORLD.scene("vault")["name"], 持货={}, 银票=None)
+        self.log_info("如出现成语验证请手动完成，并保持任务追踪展开")
+        self._ticket_active(after_submit=True)
+        save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "已交票", 地图=WORLD.scene(地图.金库)["name"])
         return True
+
+    def _ticket_active(self, *, after_submit=False):
+        """只有任务追踪可读，才判断白虎任务是否消失。"""
+        def read():
+            if self.npc_vision.captcha(self.frame):
+                self.sleep(.4)
+                return None
+            if after_submit and not self.in_map(地图.金库):
+                return None
+            boxes = self.ocr(x=.75, y=.10, to_x=.999, to_y=.50)
+            text = "".join(box.name for box in boxes)
+            if TICKET_TEXT.search(text):
+                return None if after_submit else "有票"
+            if "任务追踪" in text and any(box.y >= 135 and box.name.strip() for box in boxes):
+                return "无票"
+            return None
+
+        status = self._wait(stable(read), "请展开任务追踪，核对白虎任务和验证窗口",
+                            timeout=120 if after_submit else 8)
+        return status == "有票"
 
     def reset_to_start(self):
         """不盲目关窗或走位；起点由用户准备，再由画面验证。"""
@@ -346,17 +326,6 @@ class Task(Navigator, BaseTask):
     def verify_start_state(self):
         return self._has_ticket() or self.current_map() is not None
 
-    def _driver(self):
-        if not self.in_map("guild"):
-            return None
-        point = WORLD.points["guild.driver"]
-        # 帮派内唯一的商人框即车夫，名字可能被人物遮挡。
-        if getattr(self, "npc_vision", None) is not None:
-            return self._npc(point["yolo_class"])
-        labels = [point["name"], *point.get("aliases", [])]
-        pattern = re.compile(r"^(?:" + "|".join(map(re.escape, labels)) + r")$")
-        return self._unique(pattern)
-
     def _unique(self, text, **roi):
         """只点击唯一识别到的目标。"""
         boxes = self.ocr(match=text, **roi)
@@ -364,7 +333,7 @@ class Task(Navigator, BaseTask):
 
     def _has_ticket(self):
         return bool(self.ocr(x=.75, y=.10, to_x=.999, to_y=.50,
-                             match=re.compile(r"白虎(?:堂)?任务|为帮派赚够")))
+                             match=TICKET_TEXT))
 
     def _ticket_received(self):
         return self._has_ticket() or self._unique(
@@ -394,7 +363,7 @@ class Task(Navigator, BaseTask):
         return apply, receive
 
     def _receive_ticket(self):
-        apply, receive = self.interact("vault.manager", self._merchant_menu, "未确认领票选项和商人身份")
+        apply, receive = self.interact(人物.白虎堂总管, self._merchant_menu, "未确认领票选项和商人身份")
         if apply is not None:
             reopened = False
 
@@ -406,17 +375,17 @@ class Task(Navigator, BaseTask):
                 if self.ocr(match=re.compile("贡献太少|没有权限变更你的职位"),
                             **dialog_roi("receipt")):
                     raise RuntimeError("帮派贡献不足，白虎堂总管无法授予商人职位，请联系帮主")
-                if not reopened and self.in_map("vault") and not self._dialog(VAULT["receive"]):
+                if not reopened and self.in_map(地图.金库) and not self._dialog(VAULT["receive"]):
                     if self.npc_vision is not None:
                         if any(h["name"].endswith("窗口") for h in self.npc_vision.detect(self.frame, windows_only=True)):
                             return None
                         # 申请结果 OCR 期间对话可能已关闭，重新定位后再点。
-                        manager = self._target("vault.manager")
+                        manager = self._target(人物.白虎堂总管)
                     else:
-                        manager = self._npc(WORLD.points["vault.manager"]["name"])
+                        manager = self._npc(WORLD.points[人物.白虎堂总管]["name"])
                     if manager is not None:
                         reopened = True
-                        self.click_target("vault.manager", manager)
+                        self.click_target(人物.白虎堂总管, manager)
                 return None
 
             receive = self.select(apply, VAULT["apply"], confirmed_menu, "未确认成为商人，停止领票，不重复申请")
@@ -426,37 +395,21 @@ class Task(Navigator, BaseTask):
         self.ticket_id = uuid4().hex
         save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "领票", 地图="金库")
         self.log_info("已确认领取白虎任务")
+        self.next_frame()
+        receipt = self._unique(re.compile(re.escape(VAULT["receipt"])), **dialog_roi("receipt"))
+        if receipt:
+            self._click_once(receipt, "关闭领票提示")
         return True
 
-    def _escape_battle(self):
-        self.executor.interaction.escape_battle()
-        self.log_info("已提交逃跑，等待白虎任务重新出现")
-        self._wait(stable(lambda: not self.npc_vision.blocked(self.frame) and self._has_ticket()),
-                   "逃跑后未确认恢复白虎任务，停止重复操作", timeout=60)
-
     def _transfer(self, edge, destination):
-        for attempt in range(3):
-            try:
-                Navigator._transfer(self, edge, destination)
-                break
-            except RuntimeError:
-                if edge["action"] != "walk_exit" or attempt == 2 or self.npc_vision is None:
-                    raise
-                self.next_frame()
-                if not self.npc_vision.is_battle_scene(self.frame):
-                    raise
-                self._escape_battle()
-                if self.in_map(destination):
-                    break
-                if not self.in_map(edge["from"].split(".")[0]):
-                    raise RuntimeError("逃跑后所在地图不符")
+        Navigator._transfer(self, edge, destination)
         if isinstance(getattr(self, "ticket_id", None), str):
             save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "过图",
                        地图=destination, 入口=edge["from"])
 
     def _market(self, key, destination, *, retry_sale=True, opened=None):
         scene = WORLD.scene(key)["name"]
-        a, b = (key + "." + role for role in WORLD.scene(key)["market_order"])
+        a, b = WORLD.market_pair(key)
         first_name, second_name = WORLD.points[a]["name"], WORLD.points[b]["name"]
         start = time()
         if delay := refresh_wait(start, not destination):
@@ -484,13 +437,9 @@ class Task(Navigator, BaseTask):
                     break
                 if active:
                     self._close_shop(slots)
-                if opened:
-                    buy, balance, stock, current, sell, slots = self._shop(shop, previous, selling=True, slots=opened[1])
-                    opened = None
-                elif destination:
-                    buy, balance, stock, current, sell, slots = self._shop(shop, previous)
-                else:
-                    buy, balance, stock, current, sell, slots = self._shop(shop, previous, selling=True)
+                buy, balance, stock, current, sell, slots = self._shop(
+                    shop, previous, selling=not destination, slots=opened[1] if opened else None)
+                opened = None
                 if destination and balance >= TICKET_GOAL:
                     self._close_shop(slots)
                     return
@@ -585,7 +534,7 @@ class Task(Navigator, BaseTask):
                 active = pid
                 cargo = None
             if cargo is None:
-                cash, _, cargo = self._shop_state(pid, {})
+                cash, cargo = self._shop_state(pid)
             if item not in cargo:
                 self.log_info(f"行囊已无{item}，跳过卖出")
                 continue
@@ -613,17 +562,19 @@ class Task(Navigator, BaseTask):
                                           or phase(quoted_at, now-quoted_at, SECOND_REFRESH) == "跨二刷"):
                 self._close_shop()
                 return None
-            save_trade(data_folder(ROOT, "trades"), now, self.ticket_id, "准备卖出",
-                       地图=WORLD.scene(pid.split(".")[0])["name"], 商人ID=pid, 商品=item,
-                       单价=price, 银票=cash, 持货=holdings(cargo))
             self._click_once(shop_box(dx, dy, "sell_confirm", "确定卖出"), "确定卖出")
             before = cash
             cash = self._balance(pid, before=cash, selling=True)
-            save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "卖出",
-                       地图=WORLD.scene(pid.split(".")[0])["name"], 商人ID=pid, 商品=item,
-                       单价=price, 成交前银票=before, 银票=cash, 持货=holdings(cargo))
-            # 最大数量卖出后直接看行囊，避免用旧数量推断是否已售清。
-            cash, _, cargo = self._shop_state(pid, {})
+            # 银票已增加，成交已确认。即使行囊复核超时，也要保存这笔成交。
+            sold_at = time()
+            remaining = None
+            try:
+                _, cargo = self._shop_state(pid, record=False)
+                remaining = holdings(cargo)
+            finally:
+                save_trade(data_folder(ROOT, "trades"), sold_at, self.ticket_id, "卖出",
+                           地图=WORLD.scene(pid.split(".")[0])["name"], 商人ID=pid, 商品=item,
+                           单价=price, 成交前银票=before, 银票=cash, 持货=remaining)
             if cash >= TICKET_GOAL:
                 break
         self._close_shop()
@@ -643,7 +594,7 @@ class Task(Navigator, BaseTask):
                     self._close_shop()
                 slots = self._open_shop(pid)
                 active = pid
-                cash, _, cargo = self._shop_state(pid, slots)
+                cash, cargo = self._shop_state(pid)
             if cash >= TICKET_GOAL:
                 save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "核对",
                            地图=scene, 商人ID=pid, 银票=cash)
@@ -692,8 +643,6 @@ class Task(Navigator, BaseTask):
         if not self.wait_until(stable(order), time_out=3, settle_time=0) or market_cycle(time()) != market_cycle(quoted_at):
             self.log_info(f"{item}报价或银票已变化，跳过")
             return None
-        save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "准备买入",
-                   地图=WORLD.scene(pid.split(".")[0])["name"], 商人ID=pid, 商品=item, 单价=price, 银票=cash)
         self._click_once(shop_box(dx, dy, "buy_confirm", "确定买入"), "确定买入")
         balance = self._balance(pid, before=cash)
         save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "买入",
@@ -731,32 +680,6 @@ class Task(Navigator, BaseTask):
                 return (values[0],)  # 余额为零也是有效结果
 
         return self._wait(stable(read), f"{WORLD.points[pid]['name']}银票未确认", timeout=8)[0]
-
-    def _dismiss_open_window(self):
-        panel = locate_tab(self.frame)
-        if panel:
-            self.walker.close_map(panel)
-        else:
-            if shop_origin(frame=self.frame):
-                _, _, cargo = self._shop_state(None, {})
-                self._close_shop()
-                return cargo
-            boxes = self.ocr(**dialog_roi("merchant"))
-            self._check_merchant_notice(boxes)
-            if trade := merchant_option(boxes):
-                leave = text_at(boxes, "^[路跳]过啦[！!。]?$", DIALOG["leave"])
-                self._click_once(leave or Box(*CLOSE["dialog_cross"], name="关闭对话"), "关闭商人对话")
-                self._wait(lambda: not self._unique(trade.name, **dialog_roi("trade")) and self.current_map() in REFERENCE_PRICES,
-                           "商人对话未关闭")
-            else:
-                return
-        self.next_frame()
-
-    def _close_receipt(self):
-        self.next_frame()
-        receipt = text_at(self.ocr(**dialog_roi("receipt")), re.escape(VAULT["receipt"]), DIALOG["receipt"])
-        if receipt:
-            self._click_once(receipt, "关闭领票提示")
 
     def _check_merchant_notice(self, boxes):
         notice = text_at(boxes, r"没有业务往来|不再是商人|商人(?:资格|身份).{0,6}取消|不是本帮商人",
@@ -798,7 +721,7 @@ class Task(Navigator, BaseTask):
 
         return self.talk(pid, option, find=trade, confirm=stable(self._stock))
 
-    def _shop_state(self, pid, stock):
+    def _shop_state(self, pid, *, record=True):
         """余额、商品和格子连续一致即可。数量只做记录，不影响成交。"""
         previous = None
 
@@ -820,12 +743,12 @@ class Task(Navigator, BaseTask):
                 if old_slot != slot:
                     return None
                 confirmed[item] = (slot, quantity if quantity == old_quantity else None)
-            return cash, {}, confirmed
+            return cash, confirmed
 
         name = WORLD.points[pid]["name"] if pid else "交易窗口"
         result = self._wait(read, f"{name}银票或行囊未确认", timeout=12 if pid else 3)
-        cash, _, cargo = result
-        if isinstance(getattr(self, "ticket_id", None), str):
+        cash, cargo = result
+        if record and isinstance(getattr(self, "ticket_id", None), str):
             scene = WORLD.scene(pid.split(".")[0])["name"] if pid else self.current_map()
             save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "行囊核对",
                        地图=scene, 商人ID=pid, 银票=cash, 持货=holdings(cargo))
@@ -833,7 +756,7 @@ class Task(Navigator, BaseTask):
 
     def _shop(self, pid, cached=None, *, selling=False, slots=None):
         stock = self._open_shop(pid) if slots is None else slots
-        cash, counts, cargo = self._shop_state(pid, stock)
+        cash, cargo = self._shop_state(pid)
         if cargo or selling:
             known = cached["卖价"] if cached and selling else {}
             resale = {item: known[item] for item in cargo if item in known}
@@ -842,13 +765,12 @@ class Task(Navigator, BaseTask):
                     if item not in resale and sale_market({item: None}) == pid.split(".")[0]:
                         resale[item] = self._quote(item, slot, selling=True)
                         record_price(self.ticket_id, pid, item, resale[item], selling=True)
-            return {}, cash, counts, cargo, resale, stock
-        resale = {}
+            return {}, cash, {}, cargo, resale, stock
         if cached and cached["买价"].keys() == stock.keys():
             prices = cached["买价"]
         else:
             prices = self._quotes(stock, pid)
-        return prices, cash, counts, cargo, resale, stock
+        return prices, cash, {}, cargo, {}, stock
 
     def _quote(self, item, slot, *, selling=False, origin=None):
         origin = origin or shop_origin(frame=self.frame)
@@ -936,30 +858,3 @@ class Task(Navigator, BaseTask):
 
         close_window(areas, attempt)
         self._wait(lambda: self.current_map() in REFERENCE_PRICES and shop_origin(frame=self.frame) is None, "货商窗口未关闭")
-
-
-class ReceiveTicket(Task):
-    """本机 GUI 任务卡，仅领票。"""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.name = "跑商领票"
-        self.description = "从长安帮派主管、帮派车夫或金库白虎堂总管附近开始领票。"
-        self.add_first_run_alert("此任务卡使用本机游戏窗口。双机请先用 HDMI 预览，不要从这张卡操作被控机。")
-
-    def run(self):
-        self.next_frame()
-        if self._has_ticket():
-            return True
-        self.goto("vault", start=self.require_map())
-        return self._receive_ticket()
-
-
-class VaultNavigation(Task):
-    """仅验证过图，抵达金库后停止。"""
-
-    def run(self):
-        self.walker = Walker(self.executor.method, self.executor.interaction)
-        self.goto("vault.manager")
-        return True
-

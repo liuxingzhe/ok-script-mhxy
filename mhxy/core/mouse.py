@@ -159,11 +159,6 @@ class Mouse:
     def press_alt_h(self):
         self._key(0x0B, modifier=0x04)
 
-    def clear_tooltip(self, x, y):
-        left, top = self.origin
-        self._move(left+x, top+y)
-        self.exit_event.wait(.18)
-
     def _key(self, code, modifier=0):
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
@@ -272,7 +267,7 @@ class Mouse:
         self.last_target = None
         panel = locate_tab(frame)
         for x, y in self._recovery_points():
-            if self.vision.blocked(frame) or self.exit_event.is_set():
+            if self.vision.captcha(frame) or self.exit_event.is_set():
                 raise RuntimeError("画面异常或已停止，取消光标归位")
             self._move(x, y)
             if self.exit_event.wait(.12):
@@ -417,7 +412,7 @@ class Mouse:
     def mouse_click(self, x, y, button="left", *, map_target=None, map_area=None, option_box=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
-        # CH9329Interaction 已在新帧检查战斗和验证码，不再对旧决策帧重复 OCR。
+        # CH9329Interaction 已在新帧检查验证码，不再对旧决策帧重复 OCR。
         panel = locate_tab(self.reference)
         if option_box is not None and panel is not None:
             raise RuntimeError("地图打开时不能点击对话选项")

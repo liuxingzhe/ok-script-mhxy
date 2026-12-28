@@ -45,18 +45,29 @@ def restart():
     task._buy_goods.side_effect = lambda scene: ps.Task._buy_goods(task, scene)
     task._sell_goods.side_effect = lambda *args: ps.Task._sell_goods(task, *args)
     task._has_ticket.return_value = True
-    task._dismiss_open_window.return_value = None
+    task.npc_vision.captcha.return_value = False
+    task._ticket_active.return_value = True
     return task
+
+
+def test_resume_initializes_ticket_without_game_actions(logs):
+    task = ps.Task.__new__(ps.Task)
+    task.npc_vision = Mock()
+    assert task._resume() == {}
+    assert len(task.ticket_id) == 32
+    save_trade(logs / "trades", 100, "test", "核对", 银票=1059, 持货={"纸钱": 16})
+    state = task._resume()
+    assert state["票号"] == "test" and state["持货"] == {"纸钱": 16}
+    assert task.ticket_id == "test"
+    assert not task.npc_vision.mock_calls
 
 
 def test_resume(logs):
     folder = logs / "trades"
     save_trade(folder, 100, "test", "核对", 银票=42000, 持货={})
-    save_trade(folder, 101, "test", "准备买入", 商品="纸钱", 单价=2558)
     task = restart()
-    with pytest.raises(RuntimeError, match="上次交易未确认"):
-        ps.Task.run(task)
-    task._market.assert_not_called()
+    assert task._resume()["银票"] == 42000
+    task._open_shop.assert_not_called()
     save_trade(folder, 102, "test", "买入", 商人ID="diyu.merchant", 商品="纸钱",
                单价=2558, 成交前银票=42000, 银票=1072)
     save_trade(folder, 110, "test", "过图", 地图="大唐国境")
@@ -66,10 +77,9 @@ def test_resume(logs):
     state = latest_trade(folder)
     assert state["持货"] == {"纸钱": 16}
     assert state["银票"] == 1072 and state["下一站"] == "北俱芦洲"
-    task = restart()
-    task._dismiss_open_window.return_value = {}
-    ps.Task.run(task)
-    task._market.assert_called_once_with("diyu", "北俱芦洲")
+    task._open_shop.assert_not_called()
+    task._shop_state.assert_not_called()
+    task._close_shop.assert_not_called()
 
 
 def test_direct_sale(logs):
@@ -78,7 +88,7 @@ def test_direct_sale(logs):
         ps.record_price("test", pid, "纸钱", price, True)
     task = Mock(ticket_id="test")
     task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
-    task._shop_state.return_value = 1072, {}, {"纸钱": (16, 16)}
+    task._shop_state.return_value = 1072, {"纸钱": (16, 16)}
     task._sell.return_value = 89072
     ps.Task._market(task, "beiju", None)
     task._open_shop.assert_called_once_with("beiju.goods_merchant")
@@ -94,7 +104,7 @@ def test_switch_to_sale_in_open_shop(logs, known):
     task._market.side_effect = lambda *a, **kw: ps.Task._market(task, *a, **kw)
     task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
     task._open_shop.return_value = {"佛珠": 0}
-    task._shop_state.return_value = 1072, {}, {"香油": (5, 3)}
+    task._shop_state.return_value = 1072, {"香油": (5, 3)}
     task._quote.return_value = 5100
     task._sell.return_value = 16372
     ps.record_price("test", "changan.merchant", "香油", 4500, True)
@@ -132,23 +142,30 @@ def test_sell_buy_return_and_reach_goal(logs):
     task._receive_ticket.assert_not_called()
 
 
-def test_pending_trade_rechecks_same_merchant_without_submit(logs):
+def test_first_normal_visit_refreshes_cached_holdings(logs):
     task = restart()
     folder = logs / "trades"
-    pid = "diyu.merchant"
-    save_trade(folder, 100, "test", "准备买入", 商人ID=pid, 银票=42000, 商品="纸钱", 单价=2558)
-    task.in_map.return_value = True
+    save_trade(folder, 100, "test", "核对", 银票=42000, 持货={})
+    task._market.side_effect = lambda *a, **kw: ps.Task._market(task, *a, **kw)
+    task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
+    task._open_shop.return_value = {"纸钱": 2}
 
-    def check(shop, slots):
-        save_trade(folder, 120, "test", "行囊核对", 银票=1072, 持货={"纸钱": 16})
-        return 1072, {}, {"纸钱": (16, 16)}
+    def check(shop):
+        save_trade(folder, 120, "test", "行囊核对", 银票=1072, 持货={"佛珠": 7})
+        return 1072, {"佛珠": (16, 7)}
 
     task._shop_state.side_effect = check
-    state = ps.Task._resume(task)
-    assert state["待确认交易"] is None and state["持货"] == {"纸钱": 16}
-    task._open_shop.assert_called_once_with(pid)
+    task._sell_goods.side_effect = lambda *_: save_trade(
+        folder, 121, "test", "行囊核对", 银票=150000, 持货={})
+    ps.Task.run(task)
+    task._submit_ticket.assert_called_once()
+    task._open_shop.assert_called_once()
+    assert task._open_shop.call_args.args[0].startswith("diyu.")
+    task._shop_state.assert_called_once()
+    task._sell_goods.assert_called_once_with("大唐国境", {"佛珠": 7})
     task._buy_max.assert_not_called()
-    task._close_shop.assert_called_once()
+    state = latest_trade(folder)
+    assert "待确认交易" not in state and state["银票"] == 150000
 
 
 def test_empty_beiju_does_not_sell_or_repeat(logs):
@@ -160,39 +177,62 @@ def test_empty_beiju_does_not_sell_or_repeat(logs):
     task._sell_goods.assert_not_called()
 
 
-def test_submission_waits_for_manual_validation_and_never_resubmits(logs):
+def test_submission_timeout_keeps_last_real_balance(logs):
     folder = logs / "trades"
     save_trade(folder, 100, "test", "核对", 银票=150000, 持货={})
     task = restart()
     task.ticket_id = "test"
     task.in_map.return_value = True
-    task._confirm_submission.side_effect = TimeoutError()
+    task._ticket_active.side_effect = TimeoutError()
     task.interact.side_effect = lambda pid, check, *a, **kw: check()
     with pytest.raises(TimeoutError):
         ps.Task._submit_ticket(task)
-    task._dialog.assert_called_once_with("给我些任务")
     task._click_once.assert_called_once_with(task._dialog.return_value, "给我些任务")
-    assert latest_trade(folder)["操作"] == "交票待确认"
+    assert latest_trade(folder)["操作"] == "核对"
+    assert latest_trade(folder)["银票"] == 150000
 
-    again = restart()
-    again.in_map.return_value = True
-    again._confirm_submission.side_effect = lambda: ps.Task._confirm_submission(again)
-    again.npc_vision.captcha.side_effect = [True, False, False, False, False]
-    again.ocr.side_effect = [[], ["任务追踪"], ["任务追踪"], ["任务追踪"]]
-    again._has_ticket.side_effect = [True, False, False]
 
-    def wait(check, *a, **kw):
-        for _ in range(4):
-            assert not check()
-        assert check()
-
-    again._wait.side_effect = wait
-    assert ps.Task.run(again)
-    again._dismiss_open_window.assert_not_called()
-    again._click_once.assert_not_called()
-    again._market.assert_not_called()
-    assert latest_trade(folder)["操作"] == "已交票"
+def test_restart_uses_current_ticket_status_for_legacy_record(logs):
+    folder = logs / "trades"
+    save_trade(folder, 100, "test", "交票待确认", 银票=150000, 持货={})
+    task = restart()
+    task.in_map.return_value = True
+    task._ticket_active.return_value = False
+    task._buy_goods.side_effect = None
+    task._buy_goods.return_value = False
+    ps.Task.run(task)
+    task.npc_vision.captcha.assert_not_called()
+    task._wait.assert_not_called()
+    task._submit_ticket.assert_not_called()
+    task._receive_ticket.assert_called_once()
+    task._click_once.assert_not_called()
+    state = latest_trade(folder)
+    assert state["操作"] == "已交票"
+    assert state["银票"] is None and state["持货"] == {} and state["下一站"] is None
     assert ps.resume_trade(folder, 121) == {}
+
+
+def test_submission_requires_visible_tracker_and_stable_absence(logs):
+    task = restart()
+    task.ticket_id = "test"
+    task.in_map.return_value = True
+    title = ps.Box(520, 110, 50, 15, name="任务追踪")
+    active = ps.Box(490, 145, 60, 15, name="白虎任务")
+    other = ps.Box(490, 145, 60, 15, name="签到答题")
+    task.ocr.side_effect = [[], [title], [title, other], [title, active], [title, other], [title, other]]
+    task.npc_vision.captcha.side_effect = [True] + [False] * 6
+
+    def wait(check, *args, **kwargs):
+        for _ in range(6):
+            assert not check()
+        return check()
+
+    task._wait.side_effect = wait
+    task._ticket_active.side_effect = lambda **kw: ps.Task._ticket_active(task, **kw)
+    assert ps.Task._submit_ticket(task)
+    task._click_once.assert_called_once()
+    assert latest_trade(logs / "trades")["操作"] == "已交票"
+
 
 
 def test_data_migration_and_history_fallback(tmp_path):
@@ -285,7 +325,7 @@ def test_cache_reads_only_once_and_tracks_writes(logs):
     with patch.object(records.json, "loads", wraps=json.loads) as parse:
         for _ in range(10):
             assert latest_trade(trades)["持货"].pop("纸钱") == 16
-            assert records.latest_prices(prices).pop(ps.period(120))
+            assert records.cycle_prices(prices, ps.period(120)).pop("地府")
             assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"].pop("纸钱") == 2800
         assert parse.call_count == 3
         ps.record_price("test", pid, "纸钱", 3000, True)
@@ -322,7 +362,7 @@ def test_bag_count_optional(logs, counts, expected):
     task.current_map.return_value = "地府"
     with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(ps, "shop_numbers", return_value=(1072, {})), patch.object(
             ps, "cargo_slots", side_effect=[{"纸钱": (16, n)} for n in counts]):
-        cash, _, cargo = ps.Task._shop_state(task, None, {})
+        cash, cargo = ps.Task._shop_state(task, None)
     assert cash == 1072 and cargo == {"纸钱": (16, expected)}
     state = latest_trade(logs / "trades")
     assert state["持货"] == {"纸钱": expected}

@@ -22,8 +22,8 @@ class CH9329Interaction(BaseInteraction):
             raise RuntimeError("点击前无法确认原窗口位置，已取消")
         bot = self.capture.bot
         vision = bot.vision
-        if vision.blocked(frame):
-            raise RuntimeError("发现验证码或战斗，停止并等待人工处理")
+        if vision.captcha(frame):
+            raise RuntimeError("发现验证码，停止并等待人工处理")
         if self.capture.exit_event.is_set():
             raise RuntimeError("CH9329 输入已停止")
         self.last_click_frame = self.capture.frame_id
@@ -78,7 +78,7 @@ class CH9329Interaction(BaseInteraction):
         if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != origin:
             raise RuntimeError("窗口发生变化")
         frame = windows[0]["frame"]
-        if bot.vision.blocked(frame) or locate_tab(frame) != expected_panel:
+        if bot.vision.captcha(frame) or locate_tab(frame) != expected_panel:
             raise RuntimeError("键盘操作前画面不符合预期")
         if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口")

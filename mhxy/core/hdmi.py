@@ -69,3 +69,15 @@ class HdmiCapture(BaseCaptureMethod):
 
 def open_hdmi(exit_event):
     return HdmiCapture(Devices(exit_event), exit_event, WINDOW)
+
+
+def submit_hdmi(executor, capture, interaction, task_type):
+    """仅在任务执行期间覆盖框架的采集和输入设备。"""
+    from mhxy.core.ch9329 import CH9329Interaction
+    if (not isinstance(capture, HdmiCapture) or not capture.connected()
+            or not isinstance(interaction, CH9329Interaction)
+            or interaction.capture is not capture or not interaction.enabled):
+        raise RuntimeError("需要同一套已启用的 HDMI 采集和 CH9329 输入")
+    task = task_type(executor, None)
+    task.bind_hdmi(capture, interaction)
+    return executor.submit(task.run, name=task.name, capture=capture, interaction=interaction)

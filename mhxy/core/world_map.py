@@ -84,6 +84,11 @@ class WorldMap:
                 return point.get("map_click_radius", self.click["map_click_radius"])
         return self.click["map_click_radius"]
 
+    def market_pair(self, key):
+        """按地图配置的访问顺序返回商人和货商的 ID。"""
+        scene = self.scene(key)
+        return tuple(f"{scene['id']}.{role}" for role in scene["market_order"])
+
     def navigation(self, pid):
         scene = self.scene(pid.split(".")[0])
         if not scene["supports_tab_map"]:

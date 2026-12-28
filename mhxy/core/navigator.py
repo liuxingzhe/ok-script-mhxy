@@ -1,6 +1,7 @@
 import re
 from collections import deque
 
+from mhxy.config.ids import 传送点
 from mhxy.core.world_map import WORLD
 from mhxy.core.click import DIALOG, dialog_roi
 from mhxy.core.mouse import TargetChanged
@@ -71,7 +72,7 @@ class Navigator(NpcInteraction):
         except InteractionTimeout:
             # 人物已停下但没有找到目标。只重走，不重发对话选项。
             self.next_frame()
-            if not self.in_map(scene) or self.npc_vision.blocked(self.frame):
+            if not self.in_map(scene) or self.npc_vision.captcha(self.frame):
                 raise
             self.walker.start_walk(scene, *WORLD.position(pid))
             return self._target(pid, walking=True)
@@ -134,11 +135,7 @@ class Navigator(NpcInteraction):
         source = pid.split(".")[0]
 
         def arrived():
-            if self.in_map(destination):
-                return True
-            if edge.get("click_portal") and self.npc_vision.is_battle_scene(self.frame):
-                raise RuntimeError("步行过图遇到战斗")
-            return False
+            return self.in_map(destination)
 
         if edge["action"] == "walk_exit":
             name = WORLD.points[pid]["name"]
@@ -147,7 +144,7 @@ class Navigator(NpcInteraction):
             probe = False
             if click:
                 self.f9_used = False
-                if pid == "guojing.diyu_exit":
+                if pid == 传送点.地府入口:
                     self.next_frame()
                     probe = self.in_map(source) and diyu_entrance_visible(self.frame)
             relocate = False
@@ -178,7 +175,7 @@ class Navigator(NpcInteraction):
                     if attempt or not tab:
                         raise
                     self.next_frame()
-                    if not self.in_map(source) or self.npc_vision.blocked(self.frame):
+                    if not self.in_map(source) or self.npc_vision.captcha(self.frame):
                         raise
                     relocate = click and box is not None and isinstance(error, TargetChanged)
                     if relocate and not self.f9_used:

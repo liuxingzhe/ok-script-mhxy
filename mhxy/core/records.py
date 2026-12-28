@@ -109,8 +109,6 @@ def resume_trade(folder, now):
         return {}
     if state.get("操作") == "已交票":
         return {}
-    if state.get("待确认交易") or state.get("操作") == "交票待确认":
-        return state
     try:
         stamp = datetime.fromisoformat(state.get("核实时间") or state["记录时间"])
     except (ValueError, TypeError):
@@ -127,29 +125,31 @@ def save_trade(folder, now, ticket, action, **fields):
     if action == "领票" or old.get("票号") != ticket:
         old = {}
     state = {k: old.get(k) for k in ("银票", "持货", "商人资格", "资格确认时间", "核实时间",
-                                      "下一站", "最近成交", "待确认交易")}
+                                      "下一站", "最近成交")}
     state.update(票号=ticket, 操作=action, 当前节点=action, **fields)
     if not state["商人资格"]:
         state["商人资格"] = "未核实"
     if action in ("领票", "核对", "行囊核对", "买入", "卖出"):
-        state.update(核实时间=stamp, 待确认交易=None)
+        state["核实时间"] = stamp
     if action in ("领票", "买入", "卖出"):
         state.update(商人资格="已确认", 资格确认时间=stamp)
     if action == "资格异常":
         state.update(商人资格="需核实", 资格确认时间=stamp)
     if action == "领票":
         state["持货"] = {}
-    if action in ("准备买入", "准备卖出"):
-        state["待确认交易"] = dict(fields, 方向=action[2:], 时间=stamp)
+    elif action == "已交票":
+        state.update(持货={}, 银票=None)
     if action in ("买入", "卖出"):
         amount = abs(fields["银票"] - fields["成交前银票"])
         price, item = fields["单价"], fields["商品"]
         qty, rem = divmod(amount, price)
         qty = qty if not rem and 0 < qty <= CAPACITY else None
-        cargo = dict(state["持货"] or {})
+        cargo = dict(old.get("持货") or {})
         if action == "买入":
             previous = cargo.get(item, 0)
             cargo[item] = previous+qty if previous is not None and qty else None
+        elif fields.get("持货") is not None:
+            cargo = fields["持货"]
         elif qty and cargo.get(item) and qty <= cargo[item]:
             cargo[item] -= qty
             if not cargo[item]:
@@ -187,10 +187,6 @@ def write_latest(folder, data, filename="latest.json"):
     _snapshot(target).update(version=_version(target), data=deepcopy(data))
 
 
-def latest_prices(folder):
-    return _read_snapshot(folder / "latest.json")
-
-
 def _update_item(shop, item, side, observation):
     row = shop["商品"].setdefault(item, {
         "单价": None, "单价时间": None, "回收价": {"二刷前": None, "二刷后": None},
@@ -208,7 +204,7 @@ def _update_item(shop, item, side, observation):
 
 def cycle_prices(folder, cycle):
     """兼容按商人 ID 或按大刷时间存储的旧快照。"""
-    latest = latest_prices(folder)
+    latest = _read_snapshot(folder / "latest.json")
     maps = latest.get(cycle, {})
     for pid, shop in latest.items():
         if "地图" in shop and "商人" in shop:

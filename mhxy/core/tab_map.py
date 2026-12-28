@@ -254,7 +254,7 @@ class Walker:
                 return panel
             if any(h["name"].endswith("窗口") for h in self.vision.detect(frame, windows_only=True)):
                 retry_at = None
-            elif self.vision.read_scene(frame) == scene and not self.vision.blocked(frame):
+            elif self.vision.read_scene(frame) == scene and not self.vision.captcha(frame):
                 clear += 1
                 if clear == 2:
                     self.interaction.press_tab()

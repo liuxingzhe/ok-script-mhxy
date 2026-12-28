@@ -8,7 +8,8 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.hdmi import HdmiCapture
+from mhxy.core.hdmi import HdmiCapture, submit_hdmi
+from mhxy.config.ids import 人物
 from mhxy import main_background
 from mhxy.task.paoshang import Task
 from ok.feature.Box import Box
@@ -25,7 +26,7 @@ class TestHdmi(unittest.TestCase):
                                      mouse_click=Mock(return_value=(110, 220))),
         )
         self.bot.vision.extract_windows.return_value = [self.window]
-        self.bot.vision.blocked.return_value = False
+        self.bot.vision.captcha.return_value = False
         self.capture = HdmiCapture(self.bot, Event(), (640, 480))
         self.input = CH9329Interaction(self.capture, enabled=True)
 
@@ -73,7 +74,7 @@ class TestHdmi(unittest.TestCase):
     def test_captcha_blocks_click(self):
         self.set_frames(1, 2)
         self.capture.get_frame()
-        self.bot.vision.blocked.return_value = True
+        self.bot.vision.captcha.return_value = True
         with self.assertRaisesRegex(RuntimeError, "验证码"):
             self.input.click(10, 20)
         self.bot.hardware.mouse_click.assert_not_called()
@@ -84,17 +85,29 @@ class TestHdmi(unittest.TestCase):
                 main_background.main()
             op.assert_not_called()
 
-    def test_background_requires_hdmi_and_gui_only_receives(self):
+    def test_no_local_task_card_or_unbound_run(self):
         task = Task.__new__(Task)
         with self.assertRaisesRegex(RuntimeError, "HDMI"):
             task.run()
-        self.assertIn(["mhxy.task.paoshang", "ReceiveTicket"], main_background.config["onetime_tasks"])
+        self.assertEqual(main_background.config["onetime_tasks"], [])
+
+    def test_hdmi_rejects_mismatched_or_disabled_input(self):
+        executor = Mock()
+        for interaction in (CH9329Interaction(self.capture), CH9329Interaction(Mock(), enabled=True)):
+            with self.assertRaisesRegex(RuntimeError, "CH9329"):
+                submit_hdmi(executor, self.capture, interaction, Task)
+        self.capture.exit_event.set()
+        with self.assertRaisesRegex(RuntimeError, "HDMI"):
+            submit_hdmi(executor, self.capture, self.input, Task)
+        executor.submit.assert_not_called()
 
     def test_executor_uses_hdmi_and_ch9329_overrides(self):
         self.set_frames(1, 2)
 
         def run(task):
             self.assertIs(task.npc_vision, self.bot.vision)
+            self.assertIs(task.walker.capture, self.capture)
+            self.assertIs(task.walker.interaction, self.input)
             task.next_frame()
             return task.click(10, 20)
 
@@ -120,12 +133,27 @@ class TestHdmi(unittest.TestCase):
         task.npc_vision = self.bot.vision
         merchant = dict(name="商人", confidence=.93, xyxy=(100, 100, 140, 160))
         task.npc_vision.detect.return_value = [merchant]
+        task._wait = lambda check, *args, **kw: check() or check()
         for scene in ("长安城", "", "帮派主管"):
             task.npc_vision.read_scene.return_value = scene
-            self.assertIsNone(task._driver())
+            self.assertIsNone(task._target(人物.帮派车夫))
         task.npc_vision.read_scene.return_value = "帮派"
-        self.assertEqual(task._driver().center(), (120, 130))
+        self.assertEqual(task._target(人物.帮派车夫).center(), (120, 130))
         task.npc_vision.read_scene.assert_called_with(self.frame)
         for hits in ([], [merchant, merchant], [merchant, {"name": "对话窗口"}]):
             task.npc_vision.detect.return_value = hits
-            self.assertIsNone(task._driver())
+            self.assertIsNone(task._target(人物.帮派车夫))
+
+    def test_ambiguous_manager_does_not_click(self):
+        task = Task(SimpleNamespace(scene=None, frame=self.frame, method=None), None)
+        task.npc_vision = self.bot.vision
+        self.bot.vision.read_scene.return_value = "长安城"
+        self.bot.vision.detect.return_value = [
+            dict(name="帮派主管", confidence=.93, xyxy=(x, 100, x+40, 160))
+            for x in (100, 200)
+        ]
+        task.wait_until = lambda check, **kwargs: check() or check()
+        task.click_box = Mock()
+        with patch("mhxy.core.npc.save_timeout"), self.assertRaisesRegex(RuntimeError, "未稳定识别"):
+            task.interact(人物.帮派主管, Mock(), "未打开对话")
+        task.click_box.assert_not_called()

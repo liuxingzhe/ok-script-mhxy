@@ -3,7 +3,16 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from mhxy.task.paoshang import ReceiveTicket
+from mhxy.task.paoshang import Task
+from mhxy.core.world_map import WORLD
+
+
+def receive(task):
+    task.next_frame()
+    if task._has_ticket():
+        return True
+    task.goto("vault", start=task.require_map())
+    return task._receive_ticket()
 
 
 class TestReceiveFlow(unittest.TestCase):
@@ -11,7 +20,7 @@ class TestReceiveFlow(unittest.TestCase):
         self.enterContext(patch("mhxy.task.paoshang.save_trade"))
 
     def make_task(self, screens):
-        task = ReceiveTicket.__new__(ReceiveTicket)
+        task = Task.__new__(Task)
         index = 0
         current = ()
 
@@ -34,6 +43,17 @@ class TestReceiveFlow(unittest.TestCase):
                     return result
             return None
 
+        def target(pid, **kwargs):
+            point = WORLD.points[pid]
+            labels = {point["name"], *point.get("aliases", [])}
+            for _ in range(3):
+                hits = [text for text in current if text in labels]
+                if len(hits) == 1:
+                    return SimpleNamespace(name=hits[0])
+                next_frame()
+            raise RuntimeError("目标不可见")
+
+        task._target = target
         task.next_frame = next_frame
         task.ocr = ocr
         task.wait_until = wait
@@ -63,7 +83,7 @@ class TestReceiveFlow(unittest.TestCase):
             ("帮派[215,108]",), ("帮派", "帮派车夫"), ("金库",),
             ("无名城[21,14]",), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"), ("白虎任务",),
         ])
-        self.assertTrue(task.run())
+        self.assertTrue(receive(task))
         self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
                          ["帮派主管", "我要回自己帮派", "帮派车夫", "金库", "白虎堂总管", "给我些任务"])
 
@@ -73,7 +93,7 @@ class TestReceiveFlow(unittest.TestCase):
         for prefix, actions in [(guild, ["车夫", "金库"]), ([], [])]:
             with self.subTest(actions=actions):
                 task = self.make_task(prefix + vault)
-                self.assertTrue(task.run())
+                self.assertTrue(receive(task))
                 self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
                                  actions + ["白虎堂总管", "给我些任务"])
 
@@ -84,7 +104,7 @@ class TestReceiveFlow(unittest.TestCase):
         for reopen in ([], [manager]):
             with self.subTest(reopen=reopen):
                 task = self.make_task([manager, manager, pending, pending, *reopen, approved, ("白虎任务",)])
-                self.assertTrue(task.run())
+                self.assertTrue(receive(task))
                 clicks = [call.args[0].name for call in task.click_box.call_args_list]
                 self.assertEqual(clicks, ["白虎堂总管", "申请成为商人"] +
                                  ["白虎堂总管"] * len(reopen) + ["给我些任务"])
@@ -94,7 +114,7 @@ class TestReceiveFlow(unittest.TestCase):
         task = self.make_task([manager, manager, ("给我些任务", "申请成为商人"),
                                (*manager, "你为帮派作的贡献太少了，师爷我没有权限变更你的职位")])
         with self.assertRaisesRegex(RuntimeError, "帮派贡献不足"):
-            task.run()
+            receive(task)
         self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
                          ["白虎堂总管", "申请成为商人"])
 
@@ -102,19 +122,19 @@ class TestReceiveFlow(unittest.TestCase):
         manager = ("无名城", "白虎堂总管")
         task = self.make_task([manager, manager, ("给我些任务", "申请成为商人")])
         with self.assertRaisesRegex(RuntimeError, "未确认成为商人"):
-            task.run()
+            receive(task)
         self.assertEqual([call.args[0].name for call in task.click_box.call_args_list],
                          ["白虎堂总管", "申请成为商人"])
 
     def test_ticket_already_present(self):
         task = self.make_task([("白虎堂任务",)])
-        self.assertTrue(task.run())
+        self.assertTrue(receive(task))
         task.click_box.assert_not_called()
 
     def test_transfer_not_confirmed(self):
         task = self.make_task([("长安城", "帮派主管"), ("我要回自己帮派",), ("长安城",)])
         with self.assertRaisesRegex(RuntimeError, "未确认进入帮派"):
-            task.run()
+            receive(task)
         self.assertEqual(task.click_box.call_count, 2)
 
     def test_unknown_receipt_does_not_reclick(self):
@@ -123,14 +143,8 @@ class TestReceiveFlow(unittest.TestCase):
             ("金库",), ("无名城",), ("白虎堂总管",), ("给我些任务", "我暂时不想做商人了"),
         ])
         with self.assertRaisesRegex(RuntimeError, "领票结果未确认"):
-            task.run()
+            receive(task)
         self.assertEqual([call.args[0].name for call in task.click_box.call_args_list].count("给我些任务"), 1)
-
-    def test_ambiguous_manager(self):
-        task = self.make_task([("长安城", "帮派主管", "帮派主管")])
-        with self.assertRaisesRegex(RuntimeError, "识别不唯一"):
-            task.run()
-        task.click_box.assert_not_called()
 
     def test_ticket_dialog_in_full_sentence(self):
         task = self.make_task([("雄厚的资金是帮派强大的根本，给你银票，你去多为帮里赚些钱回来吧。",),
