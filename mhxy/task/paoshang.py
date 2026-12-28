@@ -3,6 +3,8 @@ import re
 from uuid import uuid4
 from time import time
 
+import numpy as np
+
 from ok.feature.Box import Box
 from ok.task.task import BaseTask
 
@@ -209,6 +211,17 @@ class Task(Navigator, BaseTask):
         super().__init__(*args, **kwargs)
         self.name = "跑商"
         self.description = "通过 HDMI 识别游戏画面，领票、比价、买卖和过图。"
+
+    def ocr(self, *args, **kwargs):
+        # 仅复用同一决策帧的全图结果，带区域或过滤条件的调用独立识别。
+        if args or kwargs or getattr(self, "npc_vision", None) is None:
+            return super().ocr(*args, **kwargs)
+        frame = self.frame
+        frame_id = self.executor.method.frame_id
+        cached = getattr(self, "_frame_ocr", None)
+        if cached is None or cached[0] is not frame or cached[1] != frame_id:
+            self._frame_ocr = frame, frame_id, super().ocr(frame=frame)
+        return self._frame_ocr[2]
 
     def bind_hdmi(self, capture):
         self.npc_vision = capture.bot.vision
@@ -535,7 +548,7 @@ class Task(Navigator, BaseTask):
         if destination:
             cash = self._purchase(scene, observed, cash, cargo, now, active, slots)
         else:
-            cash = self._sell(active, (a, b), sales, cash, quoted_at=now)
+            cash = self._sell(active, (a, b), sales, cash, quoted_at=now, cargo=cargo)
             if cash is None:
                 if retry_sale:
                     return self._market(key, destination, retry_sale=False)
@@ -549,7 +562,7 @@ class Task(Navigator, BaseTask):
             return
         return prices
 
-    def _sell(self, active, shops, sales, cash, *, quoted_at=None):
+    def _sell(self, active, shops, sales, cash, *, quoted_at=None, cargo=None):
         if not sales:
             self._close_shop()
             raise RuntimeError("未取得两家收购价")
@@ -561,7 +574,9 @@ class Task(Navigator, BaseTask):
                 self._close_shop()
                 self._open_shop(pid)
                 active = pid
-            cash, _, cargo = self._shop_state(pid, {})
+                cargo = None
+            if cargo is None:
+                cash, _, cargo = self._shop_state(pid, {})
             if item not in cargo:
                 self.log_info(f"行囊已无{item}，跳过卖出")
                 continue
@@ -574,6 +589,7 @@ class Task(Navigator, BaseTask):
             if origin is None:
                 raise RuntimeError("卖出前交易窗口未确认")
             dx, dy = origin
+            selection = self.frame
             self._click_once(shop_box(dx, dy, "sell_max", "最大数量"), "最大数量")
 
             def ready():
@@ -582,7 +598,7 @@ class Task(Navigator, BaseTask):
                         and selected_price(self.frame, boxes, slot, selling=True) == price
                         and cargo_slots(self.frame, boxes, self.npc_vision, target=item).get(item, (-1,))[0] == slot)
 
-            self.sleep(.2)
+            self._wait_max_change(selection, dx + 271, dy)
             self._wait(stable(ready), f"未确认卖出{item}", timeout=3)
             now = time()
             if quoted_at is not None and (market_cycle(now) != market_cycle(quoted_at)
@@ -620,8 +636,6 @@ class Task(Navigator, BaseTask):
                 slots = self._open_shop(pid)
                 active = pid
                 cash, _, cargo = self._shop_state(pid, slots)
-            else:
-                cash = self._balance(pid)
             if cash >= TICKET_GOAL:
                 save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "核对",
                            地图=scene, 商人ID=pid, 银票=cash)
@@ -643,13 +657,23 @@ class Task(Navigator, BaseTask):
             self._close_shop()
         return cash
 
+    def _wait_max_change(self, selection, dx, dy):
+        # 只比较数量栏的深色笔画。只能交易一件时画面不变，超时后继续核对订单。
+        def digits(frame):
+            return frame[dy+337:dy+353, dx+200:dx+248, 1] < 90
+
+        before = digits(selection)
+        self.wait_until(lambda: np.count_nonzero(digits(self.frame) != before) >= 10,
+                        time_out=.2, settle_time=0)
+
     def _buy_max(self, pid, item, slots, cash, price, quoted_at):
         origin = shop_origin(self.ocr())
         if origin is None:
             return None
         dx, dy = origin
+        selection = self.frame
         self._click_once(shop_box(dx, dy, "buy_max", "最大数量"), "最大数量")
-        self.sleep(.2)  # 避开点击前残留的默认数量 1
+        self._wait_max_change(selection, dx, dy)
 
         def order():
             boxes = self.ocr()

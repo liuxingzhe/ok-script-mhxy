@@ -603,3 +603,43 @@ def test_wait_before_first_dialog(tmp_path):
             "mhxy.task.paoshang.time", side_effect=[600, 612, 620, 640]):
         Task._market(task, "changan", "地府")
     assert task._shop.call_count == 2
+
+
+def test_full_ocr_only_reused_on_same_hdmi_frame(monkeypatch):
+    task = Task.__new__(Task)
+    task.npc_vision = Mock()
+    monkeypatch.setattr(Task, 'executor', Mock())
+    task.executor.method.frame_id = 10
+    task.executor.frame = np.zeros((480, 640, 3), np.uint8)
+    with patch("mhxy.task.paoshang.BaseTask.ocr", side_effect=[1, 2, 3, 4]) as read:
+        assert task.ocr() == task.ocr() == 1
+        assert task.ocr(x=0.2) == 2
+        task.executor.method.frame_id += 1
+        assert task.ocr() == 3
+        task.executor.frame = task.executor.frame.copy()
+        assert task.ocr() == 4
+        assert read.call_count == 4
+
+
+@pytest.mark.parametrize("offset", [0, 271])
+def test_max_wait_only_responds_to_selected_quantity(offset):
+    selection = np.full((480, 640, 3), 180, np.uint8)
+    task = Mock(frame=selection.copy())
+    def poll(check, **kwargs):
+        assert kwargs == dict(time_out=.2, settle_time=0)
+        assert not check()
+        task.frame[340:348, 205:210] = 0
+        assert bool(check()) == (offset == 0)
+        task.frame[340:348, 476:481] = 0
+        assert check()
+    task.wait_until.side_effect = poll
+    Task._wait_max_change(task, selection, offset, 0)
+    task.wait_until.assert_called_once()
+
+
+def test_max_unchanged_single_item_continues_to_order_check():
+    frame = np.zeros((480, 640, 3), np.uint8)
+    task = Mock(frame=frame)
+    task.wait_until.side_effect = lambda check, **kw: None if not check() else pytest.fail()
+    Task._wait_max_change(task, frame, 0, 0)
+    task.wait_until.assert_called_once()
