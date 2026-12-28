@@ -320,7 +320,7 @@ def test_bag_count_optional(logs, counts, expected):
     task = Mock(ticket_id="test")
     task._wait.side_effect = lambda check, *a, **kw: check() or check()
     task.current_map.return_value = "地府"
-    with patch.object(ps, "shop_numbers", return_value=(1072, {})), patch.object(
+    with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(ps, "shop_numbers", return_value=(1072, {})), patch.object(
             ps, "cargo_slots", side_effect=[{"纸钱": (16, n)} for n in counts]):
         cash, _, cargo = ps.Task._shop_state(task, None, {})
     assert cash == 1072 and cargo == {"纸钱": (16, expected)}

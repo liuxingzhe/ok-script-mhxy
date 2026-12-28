@@ -63,11 +63,11 @@ def test_quote_moves_only_if_price_covered(selling, slot, covered, unreadable):
 
 
 def test_quotes_follow_shelf_order():
-    task = Mock()
+    task = Mock(frame=shop_frame())
     stock = {"佛珠": 2, "扇子": 3, "棉布": 0}
     task._quote.side_effect = [3000, 6000, 4000]
-    task.ocr.return_value = [Box(185, 50, 4, 4, name="货商"), Box(166, 316, 4, 4, name="单价")]
     assert Task._quotes(task, stock) == {"棉布": 3000, "佛珠": 6000, "扇子": 4000}
+    task.ocr.assert_not_called()
     task._close_shop.assert_not_called()
 
 
@@ -360,7 +360,7 @@ def test_ticket_numbers(tmp_path):
 
 def test_shop_missing_stock_still_collects_prices():
     task = Mock()
-    task.frame = np.zeros((480, 640, 3), np.uint8)
+    task.frame = shop_frame()
     task._open_shop.return_value = {"佛珠": 0, "棉布": 1}
     task._shop_state.side_effect = lambda *args: Task._shop_state(task, *args)
     task._quotes.return_value = {"佛珠": 6100, "棉布": 3100}
@@ -493,7 +493,7 @@ def test_shelf_fast_path_reads_twice_without_full_ocr():
 
 @pytest.mark.parametrize("detected", ["text", "dialog", "none"])
 def test_purchase_dismisses_receipt_once_before_balance(detected):
-    task = Mock()
+    task = Mock(frame=np.zeros((480, 640, 3), np.uint8))
     popup = [Box(120, 255, 80, 18, name="你购买了纸钱")] if detected == "text" else []
     hits = [{"name": "对话窗口", "xyxy": (44, 220, 600, 370)}] if detected == "dialog" else []
     task.ocr.side_effect = [popup, popup, [], []]
@@ -643,3 +643,39 @@ def test_max_unchanged_single_item_continues_to_order_check():
     task.wait_until.side_effect = lambda check, **kw: None if not check() else pytest.fail()
     Task._wait_max_change(task, frame, 0, 0)
     task.wait_until.assert_called_once()
+
+
+def shop_frame(dx=0, dy=0, titles=("shop", "bag")):
+    from mhxy.core.templates import template
+    frame = np.zeros((480, 640, 3), np.uint8)
+    for name in titles:
+        x = (168 if name == "shop" else 427) + dx
+        y = 44 + dy
+        image = template(f"windows/{name}.png")
+        h, w = image.shape
+        frame[y:y+h, x:x+w] = image[:, :, None]
+    return frame
+
+
+@pytest.mark.parametrize("titles", [("shop",), ("bag",), ("shop", "bag")])
+def test_shop_offset_from_visible_title(titles):
+    from mhxy.task.paoshang import shop_origin
+    assert shop_origin(frame=shop_frame(-7, 13, titles)) == (-7, 13)
+    assert shop_origin(frame=shop_frame(titles=())) is None
+
+
+def test_balance_from_visible_shop_skips_ocr():
+    task = Mock(frame=shop_frame())
+    task.npc_vision.detect.return_value = []
+    task._wait.side_effect = lambda check, *a, **kw: check() or check()
+    with patch("mhxy.task.paoshang.amount", return_value=1059):
+        assert Task._balance(task, "diyu.goods_merchant", before=42000) == 1059
+    task.ocr.assert_not_called()
+
+
+def test_trade_template_requires_correct_merchant():
+    from mhxy.task.paoshang import merchant_option
+    button = Box(80, 270, 60, 17, name="我要交易")
+    title = Box(120, 210, 55, 16, name="长安货商")
+    assert merchant_option([title], "changan.goods_merchant", button) is button
+    assert merchant_option([title], "changan.merchant", button) is None

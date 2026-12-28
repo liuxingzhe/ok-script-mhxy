@@ -3,7 +3,10 @@ import re
 from uuid import uuid4
 from time import time
 
+import cv2
 import numpy as np
+
+from mhxy.core.ui_windows import shop_anchor
 
 from ok.feature.Box import Box
 from ok.task.task import BaseTask
@@ -30,13 +33,13 @@ MERCHANTS = {p["name"]: pid for pid, p in WORLD.points.items() if is_merchant(p)
 MERCHANT_TITLE = re.compile("^(?:" + "|".join(map(re.escape, MERCHANTS)) + ")$")
 
 
-def merchant_option(boxes, pid=None):
+def merchant_option(boxes, pid=None, button=None):
     """只接受唯一商人标题和对应的交易选项，恢复时也按配置核对身份。"""
     title = text_at(boxes, MERCHANT_TITLE, DIALOG["title"])
     if not title or (pid is not None and MERCHANTS[title.name] != pid):
         return None
     option = WORLD.interactions[MERCHANTS[title.name]]["option"]
-    return text_at(boxes, f"^{re.escape(option)}$", DIALOG["trade"])
+    return text_at([button] if button else boxes, f"^{re.escape(option)}$", DIALOG["trade"])
 
 
 def record_price(ticket, pid, item, price, selling=False):
@@ -77,7 +80,13 @@ def compare_prices(first, second, left="长安货商", right="长安商人"):
             for name in first if name in second}
 
 
-def shop_origin(boxes):
+def shop_origin(boxes=(), *, frame=None):
+    if frame is not None:
+        anchor = shop_anchor(cv2.cvtColor(frame[:120], cv2.COLOR_BGR2GRAY))
+        if not anchor:
+            return None
+        dx, dy = anchor[0] - 168, anchor[1] - 44
+        return (dx, dy) if -20 <= dx <= 20 and -15 <= dy <= 28 else None
     title = text_at(boxes, "^货商$", (130, 25, 250, 100))
     if not title:
         return None
@@ -90,8 +99,8 @@ def shop_origin(boxes):
     return dx, dy
 
 
-def shop_numbers(boxes, stock, frame=None, vision=None):
-    origin = shop_origin(boxes)
+def shop_numbers(boxes, stock, frame=None, vision=None, *, origin=None):
+    origin = origin or shop_origin(boxes)
     if origin is None:
         return None
     dx, dy = origin
@@ -118,9 +127,9 @@ def shop_numbers(boxes, stock, frame=None, vision=None):
     return cash, {item: n for item, n in counts.items() if n is not None and n <= 180}
 
 
-def cargo_slots(frame, boxes, vision, *, target=None):
+def cargo_slots(frame, boxes, vision, *, target=None, origin=None):
     """开窗时看全包，点最大数量后只核对目标商品所在格。"""
-    dx, dy = shop_origin(boxes)
+    dx, dy = origin or shop_origin(boxes)
     bag = frame[dy+69:dy+274, dx+327:dx+583]
     cargo = {}
     items = (target,) if target else (item for goods in REFERENCE_PRICES.values() for item in goods)
@@ -585,7 +594,7 @@ class Task(Navigator, BaseTask):
             record_price(self.ticket_id, pid, item, price, selling=True)
             if price < offer["单价"]:
                 raise RuntimeError(f"{item}收购价已降低，取消提交")
-            origin = shop_origin(self.ocr())
+            origin = shop_origin(frame=self.frame)
             if origin is None:
                 raise RuntimeError("卖出前交易窗口未确认")
             dx, dy = origin
@@ -593,10 +602,9 @@ class Task(Navigator, BaseTask):
             self._click_once(shop_box(dx, dy, "sell_max", "最大数量"), "最大数量")
 
             def ready():
-                boxes = self.ocr()
-                return (shop_origin(boxes) == (dx, dy)
-                        and selected_price(self.frame, boxes, slot, selling=True) == price
-                        and cargo_slots(self.frame, boxes, self.npc_vision, target=item).get(item, (-1,))[0] == slot)
+                return (shop_origin(frame=self.frame) == (dx, dy)
+                        and selected_price(self.frame, (), slot, selling=True, origin=origin) == price
+                        and cargo_slots(self.frame, (), self.npc_vision, target=item, origin=origin).get(item, (-1,))[0] == slot)
 
             self._wait_max_change(selection, dx + 271, dy)
             self._wait(stable(ready), f"未确认卖出{item}", timeout=3)
@@ -667,7 +675,7 @@ class Task(Navigator, BaseTask):
                         time_out=.2, settle_time=0)
 
     def _buy_max(self, pid, item, slots, cash, price, quoted_at):
-        origin = shop_origin(self.ocr())
+        origin = shop_origin(frame=self.frame)
         if origin is None:
             return None
         dx, dy = origin
@@ -676,9 +684,8 @@ class Task(Navigator, BaseTask):
         self._wait_max_change(selection, dx, dy)
 
         def order():
-            boxes = self.ocr()
-            if (shop_origin(boxes) != origin or selected_price(self.frame, boxes, slots[item]) != price
-                    or (self._stock(boxes) or {}).get(item) != slots[item]):
+            if (shop_origin(frame=self.frame) != origin or selected_price(self.frame, (), slots[item], origin=origin) != price
+                    or (self._stock(origin=origin) or {}).get(item) != slots[item]):
                 return None
             return amount(self.frame[dy+390:dy+414, dx+195:dx+307]) == cash
 
@@ -697,14 +704,17 @@ class Task(Navigator, BaseTask):
 
     def _balance(self, pid, before=None, *, selling=False):
         dismissed = False
+        attempts = 0
 
         def read():
-            nonlocal dismissed
-            boxes = self.ocr()
+            nonlocal dismissed, attempts
+            attempts += 1
+            origin = shop_origin(frame=self.frame)
             if before is not None:
+                dialogs = [h for h in self.npc_vision.detect(self.frame, windows_only=True) if h["name"] == "对话窗口"]
+                boxes = self.ocr(**dialog_roi("trade_receipt")) if dialogs or not origin or attempts >= 3 else ()
                 self._check_merchant_notice(boxes)
                 receipt = text_at(boxes, r"卖出了|出售成功|卖出成功|买入了|买到了|购买了|买下了|购得|购买成功|交易成功|你花费了", DIALOG["trade_receipt"])
-                dialogs = [h for h in self.npc_vision.detect(self.frame, windows_only=True) if h["name"] == "对话窗口"]
                 if receipt or dialogs:
                     if not dismissed and len(dialogs) <= 1:
                         if not receipt:
@@ -716,7 +726,7 @@ class Task(Navigator, BaseTask):
                         self._click_once(receipt, "关闭卖出提示" if selling else "关闭买入提示")
                         dismissed = True
                     return None
-            values = shop_numbers(boxes, {}, self.frame, self.npc_vision)
+            values = shop_numbers((), {}, self.frame, self.npc_vision, origin=origin)
             if values and (before is None or (values[0] > before if selling else values[0] < before)):
                 return (values[0],)  # 余额为零也是有效结果
 
@@ -727,16 +737,16 @@ class Task(Navigator, BaseTask):
         if panel:
             self.walker.close_map(panel)
         else:
-            boxes = self.ocr()
-            self._check_merchant_notice(boxes)
-            if shop_origin(boxes):
+            if shop_origin(frame=self.frame):
                 _, _, cargo = self._shop_state(None, {})
                 self._close_shop()
                 return cargo
-            elif trade := merchant_option(boxes):
+            boxes = self.ocr(**dialog_roi("merchant"))
+            self._check_merchant_notice(boxes)
+            if trade := merchant_option(boxes):
                 leave = text_at(boxes, "^[路跳]过啦[！!。]?$", DIALOG["leave"])
                 self._click_once(leave or Box(*CLOSE["dialog_cross"], name="关闭对话"), "关闭商人对话")
-                self._wait(lambda: not self._unique(trade.name) and self.current_map() in REFERENCE_PRICES,
+                self._wait(lambda: not self._unique(trade.name, **dialog_roi("trade")) and self.current_map() in REFERENCE_PRICES,
                            "商人对话未关闭")
             else:
                 return
@@ -744,7 +754,7 @@ class Task(Navigator, BaseTask):
 
     def _close_receipt(self):
         self.next_frame()
-        receipt = text_at(self.ocr(), re.escape(VAULT["receipt"]), DIALOG["receipt"])
+        receipt = text_at(self.ocr(**dialog_roi("receipt")), re.escape(VAULT["receipt"]), DIALOG["receipt"])
         if receipt:
             self._click_once(receipt, "关闭领票提示")
 
@@ -759,12 +769,10 @@ class Task(Navigator, BaseTask):
             save_timeout(self.frame, reason, self.npc_vision)
             raise RuntimeError(reason)
 
-    def _stock(self, boxes=None):
-        if boxes is None:
-            boxes = self.ocr()
-        self._check_merchant_notice(boxes)
-        origin = shop_origin(boxes)
+    def _stock(self, *, origin=None):
+        origin = origin or shop_origin(frame=self.frame)
         if origin is None:
+            self._check_merchant_notice(self.ocr(**dialog_roi("notice")))
             return None
         dx, dy = origin
         items = {}
@@ -783,9 +791,10 @@ class Task(Navigator, BaseTask):
         option = WORLD.interactions[pid]["option"]
 
         def trade():
-            boxes = self.ocr()
+            button = self._dialog(option)
+            boxes = self.ocr(**dialog_roi("title" if button else "merchant"))
             self._check_merchant_notice(boxes)
-            return merchant_option(boxes, pid)
+            return merchant_option(boxes, pid, button)
 
         return self.talk(pid, option, find=trade, confirm=stable(self._stock))
 
@@ -795,13 +804,13 @@ class Task(Navigator, BaseTask):
 
         def read():
             nonlocal previous
-            boxes = self.ocr()
-            values = shop_numbers(boxes, {}, self.frame, self.npc_vision)
+            origin = shop_origin(frame=self.frame)
+            values = shop_numbers((), {}, self.frame, self.npc_vision, origin=origin)
             if not values:
                 previous = None
                 return None
             cash = values[0]
-            cargo = cargo_slots(self.frame, boxes, self.npc_vision)
+            cargo = cargo_slots(self.frame, (), self.npc_vision, origin=origin)
             last, previous = previous, (cash, cargo)
             if not last or last[0] != cash or last[1].keys() != cargo.keys():
                 return None
@@ -842,7 +851,7 @@ class Task(Navigator, BaseTask):
         return prices, cash, counts, cargo, resale, stock
 
     def _quote(self, item, slot, *, selling=False, origin=None):
-        origin = origin or shop_origin(self.ocr())
+        origin = origin or shop_origin(frame=self.frame)
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
@@ -853,12 +862,14 @@ class Task(Navigator, BaseTask):
 
         def quote():
             nonlocal obscured, misses
-            # 先核对选中框并匹配单价数字。仅连续漏读时调用全窗口 OCR。
+            # 先核对选中框并匹配单价数字。连续漏读时只读对应单价栏。
             price = selected_price(self.frame, (), slot, selling=selling, origin=origin)
             if not price:
                 misses += 1
                 if misses >= 3:
-                    price = selected_price(self.frame, self.ocr(), slot, selling=selling)
+                    x = dx + 195 + (271 if selling else 0)
+                    boxes = self.ocr(x=x/640, y=(dy+306)/480, to_x=(x+111)/640, to_y=(dy+331)/480)
+                    price = selected_price(self.frame, boxes, slot, selling=selling, origin=origin)
             if obscured >= 2:
                 return price
             if price or not price_covered(self.frame, dx + (271 if selling else 0), dy):
@@ -875,7 +886,7 @@ class Task(Navigator, BaseTask):
         return self._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
 
     def _quotes(self, stock, pid=None):
-        origin = shop_origin(self.ocr())
+        origin = shop_origin(frame=self.frame)
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         known = shelf_prices(data_folder(ROOT, "prices"), pid, time()) if pid else {}
@@ -898,7 +909,7 @@ class Task(Navigator, BaseTask):
         return prices
 
     def _close_shop(self, stock=None):
-        origin = shop_origin(self.ocr())
+        origin = shop_origin(frame=self.frame)
         if origin is None:
             raise RuntimeError("无法确认货商窗口位置")
         dx, dy = origin
@@ -906,7 +917,7 @@ class Task(Navigator, BaseTask):
         areas = close_areas(dx+x, dy+y, tuple(dx+n for n in CLOSE["shop_title"]), dy+CLOSE["shop_footer"][2])
 
         def same_shop():
-            pos = shop_origin(self.ocr())
+            pos = shop_origin(frame=self.frame)
             return pos and abs(pos[0]-dx) <= 3 and abs(pos[1]-dy) <= 3
 
         def attempt(x, y, key, retry):
@@ -924,7 +935,7 @@ class Task(Navigator, BaseTask):
                 raise RuntimeError("货商窗口关闭点击未执行")
 
         close_window(areas, attempt)
-        self._wait(lambda: self.current_map() in REFERENCE_PRICES and shop_origin(self.ocr()) is None, "货商窗口未关闭")
+        self._wait(lambda: self.current_map() in REFERENCE_PRICES and shop_origin(frame=self.frame) is None, "货商窗口未关闭")
 
 
 class ReceiveTicket(Task):

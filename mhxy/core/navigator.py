@@ -2,7 +2,7 @@ import re
 from collections import deque
 
 from mhxy.core.world_map import WORLD
-from mhxy.core.click import DIALOG
+from mhxy.core.click import DIALOG, dialog_roi
 from mhxy.core.mouse import TargetChanged
 from mhxy.core.vision import diyu_entrance_visible
 from mhxy.core.npc import InteractionTimeout, NpcInteraction, trace_task
@@ -197,8 +197,8 @@ class Navigator(NpcInteraction):
 
         def option():
             if edge["option_match"] == "contains":
-                return self._dialog(label) or text_at(self.ocr(), re.escape(label), DIALOG["transfer_contains"])
-            boxes = self.ocr()
+                return self._dialog(label) or text_at(self.ocr(**dialog_roi("transfer_contains")), re.escape(label), DIALOG["transfer_contains"])
+            boxes = self.ocr(**dialog_roi("transfer"))
             if edge.get("prompt"):
                 if not text_at(boxes, edge["prompt"], DIALOG["transfer_prompt"]):
                     return None

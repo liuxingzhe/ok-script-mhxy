@@ -1,6 +1,7 @@
 {
   "_说明_dialog_regions": {
     "坐标": "以 640×480 游戏画面左上角为原点，向右、向下为正。以下识别框为 [左, 上, 右, 下] 像素，不含右、下边界。修改后重启生效。",
+    "merchant / transfer": "商人和传送对话的局部识别范围，包含标题、提示和选项。",
     "title / trade / leave": "商人名称、交易选项、离开选项。用于检查文字中心是否落在对应区域。",
     "trade_receipt / notice / receipt": "买卖结果提示、商人资格异常、领票回执或申请失败提示。",
     "menu": "对话菜单的 OCR 搜索范围，也用于确认领票结果。",
@@ -8,6 +9,8 @@
     "transfer_prompt / transfer_exact / transfer_contains": "传送提示正文、完整匹配选项、包含匹配选项。"
   },
   "dialog_regions": {
+    "merchant": [40, 185, 590, 345],
+    "transfer": [32, 185, 608, 405],
     "title": [80, 200, 215, 231],
     "trade": [60, 265, 214, 300],
     "leave": [60, 290, 214, 330],

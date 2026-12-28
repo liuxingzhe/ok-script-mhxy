@@ -287,7 +287,9 @@ class NpcInteraction:
             if not result.txts or len(result.txts) != 1 or result.scores[0] < .85 or result.txts[0].strip() != text:
                 return None
         elif yolo_class:
-            label = self._unique(text)
+            margin = y2 - y1
+            label = self._unique(text, x=max(0, x1-80)/width, to_x=min(width, x2+80)/width,
+                                 y=max(0, y1-margin)/height, to_y=min(height, y2+margin)/height)
             if label is None:
                 return None
             _, ly = label.center()
