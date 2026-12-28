@@ -1,6 +1,7 @@
 from random import getrandbits, randint
 
 from mhxy.core.click import CLOSE
+from mhxy.core.recovery import recover
 
 
 def close_areas(cross_x, title_y, title_span, footer_y=None):
@@ -24,9 +25,9 @@ def close_window(areas, attempt):
 
     if not areas:
         raise RuntimeError("没有安全的关窗位置")
-    for index, (a, b, y, key) in enumerate(areas):
-        try:
-            return attempt(randint(a, b), y, key, index > 0)
-        except TargetChanged:
-            if index == len(areas)-1:
-                raise
+
+    def close(index):
+        a, b, y, key = areas[index]
+        return attempt(randint(a, b), y, key, index > 0)
+
+    return recover("关闭窗口", close, attempts=len(areas), errors=TargetChanged)

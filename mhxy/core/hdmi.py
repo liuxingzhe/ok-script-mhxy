@@ -1,3 +1,5 @@
+from time import monotonic
+
 from ok.device.capture_methods.base import BaseCaptureMethod
 
 from mhxy.config.device import WINDOW
@@ -33,6 +35,14 @@ class HdmiCapture(BaseCaptureMethod):
 
     def connected(self):
         return not self.exit_event.is_set()
+
+    def do_get_frame_wait(self, timeout):
+        deadline = monotonic() + timeout
+        while not self.exit_event.is_set():
+            frame = self.do_get_frame()
+            if frame is not None or monotonic() + 0.016 >= deadline:
+                return frame
+            self.exit_event.wait(0.016)
 
     def do_get_frame(self):
         previous = self.frame_id

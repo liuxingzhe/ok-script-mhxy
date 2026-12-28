@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from mhxy.core.world_map import WORLD
+from mhxy.core.npc import InteractionTimeout
 from mhxy.task.paoshang import Task, compare_prices, selected_price
 from ok.feature.Box import Box
 
@@ -566,7 +567,7 @@ def test_sale_clicks_right_side_once(tmp_path):
                    {"纸钱": {"商人": "北俱商人", "单价": 5500}}, 1059)
     task._open_shop.assert_called_once_with("beiju.merchant")
     assert [c.args[0].x for c in task._click_once.call_args_list] == [345, 372]
-    task._balance.assert_called_once_with("beiju.merchant", before=1059, selling=True)
+    task._balance.assert_called_once_with("beiju.merchant", before=1059, selling=True, item="纸钱")
     assert task._shop_state.call_count == 2
     task._shop_state.assert_called_with("beiju.merchant", record=False)
     folder = tmp_path / "mhxy/data/trades"
@@ -687,3 +688,33 @@ def test_trade_template_requires_correct_merchant():
     title = Box(120, 210, 55, 16, name="长安货商")
     assert merchant_option([title], "changan.goods_merchant", button) is button
     assert merchant_option([title], "changan.merchant", button) is None
+
+
+@pytest.mark.parametrize("selling,cash,held,ok", [
+    (True, 12000, False, True), (False, 100, True, True),
+    (True, 12000, True, False), (False, 100, False, False), (True, 500, False, False),
+])
+def test_timeout_reconciles_without_resubmitting(selling, cash, held, ok):
+    task = Mock()
+    task._wait.side_effect = InteractionTimeout
+    task._shop_state.return_value = cash, {"纸钱": (16, None)} if held else {}
+    args = dict(before=500, selling=selling, item="纸钱")
+    if ok:
+        assert Task._balance(task, "beiju.merchant", **args) == cash
+    else:
+        with pytest.raises(InteractionTimeout):
+            Task._balance(task, "beiju.merchant", **args)
+    task._click_once.assert_not_called()
+
+
+def test_quote_timeout_reopens_same_shop_once():
+    task = Mock()
+    task._shop_state.return_value = 42000, {}
+    task._quotes.side_effect = [InteractionTimeout, {"佛珠": 6100}]
+    task._open_shop.return_value = {"佛珠": 1}
+    with patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch("mhxy.task.paoshang.refresh_wait", return_value=3):
+        result = Task._shop(task, "changan.merchant", slots={"佛珠": 0})
+    assert result[0] == {"佛珠": 6100}
+    task._open_shop.assert_called_once_with("changan.merchant")
+    task.sleep.assert_called_once_with(3)
+    assert task._shop_state.call_count == 2

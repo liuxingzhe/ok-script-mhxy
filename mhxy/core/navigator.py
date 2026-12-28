@@ -6,7 +6,8 @@ from mhxy.core.world_map import WORLD
 from mhxy.core.click import DIALOG, dialog_roi
 from mhxy.core.mouse import TargetChanged
 from mhxy.core.vision import diyu_entrance_visible
-from mhxy.core.npc import InteractionTimeout, NpcInteraction, trace_task
+from mhxy.core.npc import NpcInteraction, trace_task
+from mhxy.core.recovery import InteractionTimeout, recover
 from mhxy.core.checks import stable, text_at
 
 
@@ -63,19 +64,19 @@ class Navigator(NpcInteraction):
         mode = WORLD.navigation(pid)
         if mode == "visible":
             return self._target(pid)
-        try:
-            if mode == "coordinate":
+
+        def approach(attempt):
+            if attempt == 0 and mode == "coordinate":
                 located = self._walk_to(pid)
                 return located if located is not None else self._target(pid)
             self.walker.start_walk(scene, *WORLD.position(pid))
             return self._target(pid, walking=True)
-        except InteractionTimeout:
-            # 人物已停下但没有找到目标。只重走，不重发对话选项。
+
+        def safe_to_walk(attempt, error):
             self.next_frame()
-            if not self.in_map(scene) or self.npc_vision.captcha(self.frame):
-                raise
-            self.walker.start_walk(scene, *WORLD.position(pid))
-            return self._target(pid, walking=True)
+            return bool(self.in_map(scene) and not self.npc_vision.captcha(self.frame))
+
+        return recover(f"寻路 {pid}", approach, prepare=safe_to_walk)
 
     def goto(self, target, *, start=None):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
@@ -172,7 +173,8 @@ class Navigator(NpcInteraction):
                         self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
                         return
                 except (TargetChanged, InteractionTimeout) as error:
-                    if attempt or not tab:
+                    # 没有 TAB 的出口也可原地重找，但只重试明确未按下的点击。
+                    if attempt or (not tab and not isinstance(error, TargetChanged)):
                         raise
                     self.next_frame()
                     if not self.in_map(source) or self.npc_vision.captcha(self.frame):

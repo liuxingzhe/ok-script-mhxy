@@ -399,10 +399,9 @@ def test_cursor_search_preserves_hdmi_coordinates_at_window_edge():
 
 @pytest.mark.parametrize("pid", ["donghai.boatman", "changan.merchant", "vault.manager",
                                  "guild.driver", "aolai.huaguo_exit"])
-def test_world_target_moved_before_press(pid):
+def test_world_click_accepts_background_animation(pid):
     from ok.feature.Box import Box
     from mhxy.core.npc import npc_box, WORLD
-    from mhxy.core.mouse import TargetChanged
 
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (0, 0)
@@ -410,12 +409,9 @@ def test_world_target_moved_before_press(pid):
     mouse._click_button = Mock()
     box = npc_box(Box(193, 165, 38, 79), WORLD.points[pid])
     mouse.move_verified = Mock(return_value=((208, 199), np.roll(mouse.reference, 190, axis=1)))
-    with pytest.raises(TargetChanged):
-        mouse.mouse_click(*box.center(), option_box=box)
-    mouse._click_button.assert_not_called()
-    mouse.move_verified.return_value = ((208, 199), mouse.reference)
     mouse.mouse_click(*box.center(), option_box=box)
     mouse._click_button.assert_called_once_with("left")
+    mouse.vision.detect.assert_not_called()
     mouse.close()
 
 

@@ -111,7 +111,7 @@ def test_switch_to_sale_in_open_shop(logs, known):
     if known:
         ps.record_price("test", "changan.goods_merchant", "香油", 5100, True)
 
-    assert ps.Task._market(task, "changan", "北俱芦洲") is None
+    assert ps.Task._market(task, "changan", "傲来国") is None
     task._open_shop.assert_called_once_with("changan.goods_merchant")
     task._close_shop.assert_not_called()
     task._purchase.assert_not_called()
@@ -370,3 +370,12 @@ def test_bag_count_optional(logs, counts, expected):
     offer = ps.best_sale({"商人": {"纸钱": 3000}, "货商": {"纸钱": 3500}}, "纸钱", expected)
     assert offer.merchant == "货商"
     assert offer.total == (56000 if expected else None)
+
+
+@pytest.mark.parametrize("item", ["佛珠", "扇子", "武器", "棉布"])
+def test_changan_goods_resume_to_aolai(logs, item):
+    task = Mock(ticket_id="test")
+    assert ps.purchase_route("长安城")[0] == ("changan", "傲来国")
+    ps.Task._sell_goods(task, "北俱芦洲", {item: None})
+    task._market.assert_called_once_with("aolai", None)
+    assert latest_trade(logs / "trades")["下一站"] == "傲来国"

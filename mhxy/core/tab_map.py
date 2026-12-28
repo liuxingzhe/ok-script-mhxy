@@ -1,6 +1,6 @@
 """640×480 窗口内 TAB 地图的标定与投影。"""
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from random import randint
 from time import monotonic
 
@@ -23,12 +23,23 @@ class TabMap:
     origin: tuple[float, float]
     bounds: tuple[int, int, int, int]
     scale: tuple[float, float]
+    body: np.ndarray | None = field(default=None, compare=False, repr=False)
+
+    def sample(self, frame):
+        # 避开标题、路径和滚动公告。保留原像素位置，地图拖动后必须重新定位。
+        l, t, r, b = self.bounds
+        return cv2.cvtColor(frame[t+(b-t)//4:b:3, l:r:3], cv2.COLOR_BGR2GRAY)
 
     def close_areas(self):
         left, top, right, _ = self.bounds
         layout = "bottom_bar" if self.scene in ("长安城", "东海岩洞") else "side_bar"
         cross = right + CLOSE["map_cross_offset"][layout]
-        return close_areas(cross, top+CLOSE["map_title_y"], tuple(left+n for n in CLOSE["map_title"]))
+        # 窄地图上，光标尾部也要避开居中的地图名。
+        start, end = CLOSE["map_title"]
+        if self.scene in PANELS:
+            width = PANELS[self.scene][0]
+            end = min(end, (width+1)//2 - 10 - 7*len(self.scene) - 32)
+        return close_areas(cross, top+CLOSE["map_title_y"], (left+start, left+end))
 
     def can_close(self, x, y, button):
         return any(a <= x <= b and y == row and button == key
@@ -88,10 +99,12 @@ def _border_panel(frame):
                 title = bright[y:y+14, x:x+width]
                 path = bright[y+29:y+43, x-shift:x-shift+width]
                 glyph = TAB_TITLES[scene]
-                if (title ^ glyph).mean() >= .09:
+                title_error = (title ^ glyph).mean()
+                path_ok = (path ^ glyph).mean() < .09
+                # 标题被鼠标部分遮挡时，必须同时确认路径末项和同一窗口的图标。
+                if title_error >= .09 and (not path_ok or title_error >= .20):
                     continue
-                # 滚动公告遮住路径时，用同一窗口左上角的地图图标复核。
-                if (path ^ glyph).mean() < .09 or any(
+                if (title_error < .09 and path_ok) or any(
                     hit["name"] == "地图窗口" and hit["xyxy"][:2] == (left+1, top-18)
                     for hit in window_hits(frame)
                 ):
@@ -102,7 +115,18 @@ def _border_panel(frame):
     return panels[0] if len(panels) == 1 else None
 
 
-def locate_tab(frame):
+def locate_tab(frame, expected=None):
+    """首次严格核对地图。仅在本次开图期间复用同位置的地图内容。"""
+    if expected is not None and expected.body is not None:
+        current = expected.sample(frame)
+        if (current.shape == expected.body.shape and current.std() > 12
+                and (cv2.absdiff(current, expected.body) <= 15).mean() >= .85):
+            return expected
+    panel = _identify_tab(frame)
+    return replace(panel, body=panel.sample(frame)) if panel else None
+
+
+def _identify_tab(frame):
     # 长安城截图中标题与当前地图路径末项重复，两个锚点必须同时出现。
     hits = locations(frame, "maps/titles/长安城.png")
     if not hits:
@@ -168,6 +192,8 @@ class Walker:
 
     def frame(self):
         frame = self.capture.get_frame()
+        if frame is None and not self.capture.exit_event.is_set():
+            frame = self.capture.get_frame(busy_wait=1)
         if frame is None or self.capture.exit_event.is_set():
             raise RuntimeError("未取得游戏画面")
         if self.origin is None:
@@ -264,6 +290,20 @@ class Walker:
 
         return self.wait(check, 6, f"无法确认{scene} TAB 地图")
 
+    def _panel_frame(self, panel, *, allow_closed=False):
+        """暂时漏识别时只换帧，绝不补点。"""
+        for _ in range(4):
+            frame = self.frame()
+            current = locate_tab(frame, panel)
+            if current == panel:
+                return frame
+            if current is not None:
+                raise RuntimeError("地图位置或名称已变化")
+            if (allow_closed and not any(h["name"] == "地图窗口" for h in window_hits(frame))
+                    and self.vision.read_scene(frame)):
+                return None
+        raise RuntimeError("连续多帧无法确认地图窗口")
+
     def start_walk(self, scene, x, y):
         """只提交一次寻路。由调用方按坐标、过图或 NPC 身份确认到达。"""
         scene = WORLD.scene(scene)["name"]
@@ -276,34 +316,33 @@ class Walker:
             raise RuntimeError("存在遮挡窗口，停止导航")
         self.interaction.press_tab()
         panel = self._wait_for_map(scene)
-        if panel.scene != scene or locate_tab(frame := self.frame()) != panel:
+        if panel.scene != scene:
             raise RuntimeError("地图发生变化")
         from mhxy.core.mouse import TargetChanged
-        area = map_area(frame, panel, x, y, self.vision)
+        area = map_area(self._panel_frame(panel), panel, x, y, self.vision)
         left, top, right, bottom = area
         for attempt in range(2):
             try:
                 self.interaction.click(randint(left, right), randint(top, bottom),
-                                       map_target=(x, y), map_area=area)
+                                       map_target=(x, y), map_area=area, expected_panel=panel)
                 break
             except TargetChanged:
-                if attempt or locate_tab(self.frame()) != panel:
+                if attempt:
                     raise
-        if locate_tab(self.frame()) == panel:
-            self.close_map(panel)
+                self._panel_frame(panel)
+        self.close_map(panel)
 
     def close_map(self, panel):
-        frame = self.frame()
-        if locate_tab(frame) != panel:
-            return
-
         def attempt(x, y, key, retry):
-            if retry and locate_tab(self.frame()) != panel:
-                raise RuntimeError("关窗期间地图已变化")
-            self.interaction.click(x, y, key=key)
+            if self._panel_frame(panel, allow_closed=True) is None:
+                return False
+            self.interaction.click(x, y, key=key, expected_panel=panel)
+            return True
 
-        close_window(panel.close_areas(), attempt)
-        self.wait(lambda f: locate_tab(f) is None and self.vision.read_scene(f), 5, "地图未关闭")
+        if not close_window(panel.close_areas(), attempt):
+            return
+        self.wait(lambda f: locate_tab(f, panel) is None and not any(
+            h["name"] == "地图窗口" for h in window_hits(f)) and self.vision.read_scene(f), 5, "地图未关闭")
 
     @staticmethod
     def arrived(position, scene, x, y, tolerance):

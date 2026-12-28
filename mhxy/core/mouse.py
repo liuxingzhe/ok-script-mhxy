@@ -9,14 +9,14 @@ import cv2
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
-from mhxy.core.vision import locations, portal_glow_matches, template
+from mhxy.core.vision import locations, template
 from mhxy.core.tab_map import locate_tab
-from mhxy.core.checks import scene_still
 from mhxy.core.ui_windows import same_windows
 from mhxy.core.click import CLICK, box_bounds
 from mhxy.core.world_map import WORLD
 from mhxy.core.hover import read_hover
 from mhxy.core.diagnostics import save_timeout
+from mhxy.core.recovery import recover
 
 
 def cursor_tip(frame, origin=None):
@@ -68,17 +68,17 @@ class CursorLost(TargetChanged):
 def retry_cursor(func):
     @wraps(func)
     def run(mouse, *args, **kwargs):
-        for attempt in range(2):
-            try:
-                return func(mouse, *args, **kwargs)
-            except CursorLost as error:
-                _, frame = mouse._cursor_frame()
-                if mouse.reference is not None and locate_tab(frame) != locate_tab(mouse.reference):
-                    raise TargetChanged("光标丢失期间地图已变化")
-                mouse._recover_cursor(frame)
-                if attempt:
-                    # 已回到中央，交给关窗等上层操作换落点，不能把归位当作到达。
-                    raise TargetChanged("目标处光标不可见，已回到游戏中央，未点击") from error
+        def relocate(attempt, error):
+            _, frame = mouse._cursor_frame()
+            panel = locate_tab(mouse.reference, kwargs.get("expected_panel")) if mouse.reference is not None else None
+            if mouse.reference is not None and locate_tab(frame, panel) != panel:
+                raise TargetChanged("光标丢失期间地图已变化")
+            mouse._recover_cursor(frame)
+            if attempt:
+                raise TargetChanged("目标处光标不可见，已回到游戏中央，未点击") from error
+
+        return recover("光标定位", lambda _: func(mouse, *args, **kwargs),
+                       errors=CursorLost, verify=relocate)
     return run
 
 
@@ -273,11 +273,11 @@ class Mouse:
             if self.exit_event.wait(.12):
                 raise RuntimeError("已停止")
             tip, frame = self._cursor_frame()
-            if locate_tab(frame) != panel:
+            if locate_tab(frame, panel) != panel:
                 raise RuntimeError("归位期间地图发生变化")
             if tip and max(abs(tip[0]-x), abs(tip[1]-y)) <= 40:
                 current, frame = self._cursor_frame()
-                if locate_tab(frame) != panel:
+                if locate_tab(frame, panel) != panel:
                     raise RuntimeError("归位期间地图发生变化")
                 if current == tip:
                     return tip, frame
@@ -364,17 +364,18 @@ class Mouse:
         for attempt in range(4):
             # 首次投影只需接近目标，实际游戏坐标由悬停数字确认。
             tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1, preview_bounds=area or preview)
-            if locate_tab(frame) != panel:
+            if locate_tab(frame, panel) not in (None, panel):
                 raise RuntimeError("移动后地图已变化")
             # 光标可轻微抖动，连续两帧读到同一游戏坐标即可。
             anchor = tip
-            previous = None
+            previous = actual = local = None
             for _ in range(5):
                 tip, frame = self._cursor_frame(rescan=False)
                 # 悬停坐标稳定后直接使用本次落点。
-                if locate_tab(frame) != panel or self.exit_event.is_set():
-                    raise RuntimeError("地图已变化或被遮挡")
-                if tip is None:
+                current = locate_tab(frame, panel)
+                if self.exit_event.is_set() or (current is not None and current != panel):
+                    raise RuntimeError("地图已变化或已停止")
+                if current is None or tip is None:
                     previous = None
                     continue
                 if max(abs(tip[0]-anchor[0]), abs(tip[1]-anchor[1])) > 3:
@@ -409,11 +410,13 @@ class Mouse:
         raise RuntimeError("地图悬停坐标修正三次仍超差")
 
     @retry_cursor
-    def mouse_click(self, x, y, button="left", *, map_target=None, map_area=None, option_box=None):
+    def mouse_click(self, x, y, button="left", *, map_target=None, map_area=None, option_box=None, expected_panel=None):
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
         # CH9329Interaction 已在新帧检查验证码，不再对旧决策帧重复 OCR。
-        panel = locate_tab(self.reference)
+        panel = locate_tab(self.reference, expected_panel)
+        if expected_panel is not None and panel != expected_panel:
+            raise TargetChanged("点击前地图位置或内容已变化")
         if option_box is not None and panel is not None:
             raise RuntimeError("地图打开时不能点击对话选项")
         if map_target is not None:
@@ -433,14 +436,10 @@ class Mouse:
                 raise RuntimeError("地图点击缺少悬停校验目标")
             tip, frame = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
             if panel is not None:
-                if locate_tab(frame) != panel:
+                if locate_tab(frame, panel) != panel:
                     raise TargetChanged("关窗前地图已变化")
             elif not same_windows(self.reference, frame):
                 raise TargetChanged("鼠标移动期间窗口已变化，取消点击")
-            elif getattr(option_box, "check_terrain", False) and not scene_still(self.reference, frame):
-                if not getattr(option_box, "portal", False) or not portal_glow_matches(
-                        self.reference, frame, *option_box.center()):
-                    raise TargetChanged("场景目标已移动，重新定位")
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         if self.trace is not None:

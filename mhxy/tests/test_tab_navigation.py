@@ -52,6 +52,13 @@ def test_tab_projection_against_hover(name, scene, coord):
     frame = shot(name)
     panel = locate_tab(frame)
     assert panel.scene == scene
+    # 首次身份确认后，模拟公告同时遮挡标题和路径。
+    covered = frame.copy()
+    covered[:panel.bounds[1]] = 0
+    assert locate_tab(covered) is None
+    assert locate_tab(covered, panel) == panel
+    assert locate_tab(np.roll(covered, 10, axis=1), panel) is None
+    assert locate_tab(np.zeros_like(frame), panel) is None
     tip = cursor_tip(frame)
     assert read_hover(frame, tip) == coord
     assert max(abs(a-b) for a, b in zip(panel.project(*coord), tip)) <= 2
@@ -215,7 +222,7 @@ def test_walk_clicks_once_and_confirms_twice(mode):
         ("长安城", (385, 268)), ("长安城", (386, 268)),
         ("长安城", (386, 268)), ("长安城", (386, 268)),
     ]
-    panels = [None] + [changan_panel()] * (2 if mode == "auto" else 4) + [None]
+    panels = [None] + [changan_panel()] * (2 if mode == "auto" else 3) + [None]
     if mode == "left":
         from mhxy.core.mouse import TargetChanged
         interaction.click.side_effect = [None, TargetChanged(), None]
@@ -580,3 +587,54 @@ def test_portal_relocate_before_press_does_not_reopen_map():
     nav.walker.start_walk.assert_called_once()
     nav.executor.interaction.press_f9.assert_called_once()
     assert [c.args[0].x for c in nav._click_once.call_args_list] == [280, 340]
+
+
+@pytest.mark.parametrize("sent", [True, False])
+def test_no_tab_exit_retries_only_before_press(sent):
+    from mhxy.core.mouse import TargetChanged
+    from mhxy.core.npc import InteractionTimeout
+    from ok.feature.Box import Box
+
+    nav = Navigator()
+    nav.executor = Mock()
+    nav.frame = np.zeros((480, 640, 3), np.uint8)
+    nav.next_frame = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.captcha.return_value = False
+    nav.in_map = lambda key: key == "guild"
+    nav._target = Mock(side_effect=[Box(400, 344, 98, 60), Box(402, 344, 98, 60)])
+    nav._click_once = Mock()
+    nav._wait = Mock()
+    edge = next(e for e in WORLD.links["guild"] if e["from"] == "guild.changan_exit")
+    if sent:
+        nav._wait.side_effect = InteractionTimeout("未确认过图")
+        with pytest.raises(InteractionTimeout):
+            nav._transfer(edge, "长安城")
+        nav._click_once.assert_called_once()
+    else:
+        nav._click_once.side_effect = [TargetChanged("尚未发送"), None]
+        nav._transfer(edge, "长安城")
+        assert [c.args[0].x for c in nav._click_once.call_args_list] == [400, 402]
+
+
+def test_narrow_map_close_avoids_title_and_accepts_partial_occlusion():
+    frame = shot("地府跑北俱/win1_20261212_183917_973.png")
+    panel = locate_tab(frame)
+    left, top = panel.bounds[:2]
+    x, y = left-10+157-21, top-56
+    assert panel.close_areas()[0][1] + 31 < x
+    frame[y:y+14, x+17:x+22] = 255 - frame[y:y+14, x+17:x+22]
+    assert locate_tab(frame) == panel
+    frame[y+29:y+43, x+62:x+104] = 0
+    assert locate_tab(frame) is None
+
+
+def test_panel_frame_recovers_after_brief_occlusion():
+    frame = shot("地府跑北俱/win1_20261212_183917_973.png")
+    panel = locate_tab(frame)
+    capture = Mock(origin=(0, 0), exit_event=Event())
+    capture.get_frame.side_effect = [np.zeros_like(frame), frame]
+    walker = Walker(capture, Mock())
+    walker.vision.read_scene.return_value = None
+    assert walker._panel_frame(panel, allow_closed=True) is frame
+    walker.interaction.click.assert_not_called()

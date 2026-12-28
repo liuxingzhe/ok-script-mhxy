@@ -33,6 +33,18 @@ class TestHdmi(unittest.TestCase):
     def set_frames(self, *ids):
         self.bot.capture.capture_hdmi.side_effect = [(self.full, i, 0) for i in ids]
 
+    def test_wait_recovers_missing_window(self):
+        self.set_frames(10, 11)
+        self.bot.vision.extract_windows.side_effect = [[], [self.window]]
+        self.assertIs(self.capture.get_frame(busy_wait=.2), self.frame)
+        self.assertEqual(self.capture.frame_id, 11)
+
+    def test_missing_frame_stops_before_recognition(self):
+        task = Task.__new__(Task)
+        with patch.object(Task, "executor", Mock(frame=None)):
+            with self.assertRaisesRegex(RuntimeError, "HDMI 取帧超时"):
+                _ = task.frame
+
     def test_coordinate_conversion_and_no_repeat(self):
         self.set_frames(10, 11)
         self.assertIs(self.capture.get_frame(), self.frame)

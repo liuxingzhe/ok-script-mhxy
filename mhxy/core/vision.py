@@ -82,6 +82,28 @@ def portal_side(frame):
     return sides.pop() if len(sides) == 1 else None
 
 
+def tracker_portal(frame, tracker):
+    """任务栏压住光圈时，匹配上下两段蓝弧，仅返回上沿可见的点击区域。"""
+    tx, ty = tracker
+    left, top = max(0, tx-60), max(0, ty-32)
+    roi = frame[top:ty+54, left:]
+    blue = cv2.inRange(cv2.cvtColor(roi, cv2.COLOR_BGR2HSV), (95, 100, 130), (122, 255, 255))
+    parts = cv2.connectedComponentsWithStats(blue)[2][1:].tolist()
+    candidates = []
+    for x, y, w, h, area in parts:
+        if not (50 <= w <= 115 and 7 <= h <= 29 and area >= 230
+                and x+left+w > tx and y+top <= ty-9):
+            continue
+        # 低亮度下弧可能断开，只接受同一水平范围内的对应弧段。
+        if not any(32 <= v-y <= 51 and 20 <= width <= 100 and size >= 45
+                   and min(x+w, u+width) - max(x, u) >= 16
+                   for u, v, width, _, size in parts):
+            continue
+        cx = left+x+w//2
+        candidates.append((cx-12, top+y+3, 24, min(12, ty-top-y-3)))
+    return candidates[0] if len(candidates) == 1 else None
+
+
 def portal_glow_matches(before, after, x, y):
     """光标可能遮挡一侧光圈，核对落点附近及更大范围的蓝光重合。"""
     if not (18 <= x < 622 and 36 <= y < 444):

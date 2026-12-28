@@ -96,7 +96,8 @@ def test_step_aside_only_once(npc, obstacle):
     with pytest.raises(InteractionTimeout):
         npc.interact("vault.manager", lambda: None, "失败")
     assert npc.click.call_count == (0 if obstacle else 1)
-    assert npc.click_box.call_count == (1 if obstacle else 2)
+    assert npc.click_box.call_count == (1 if obstacle else 3)
+    assert npc.executor.interaction.press_f9.call_count == (0 if obstacle else 1)
 
 
 def test_ground_miss_reacquires_shifted_merchant(npc):
@@ -198,7 +199,7 @@ def test_driver_approach_relocates_partial_merchant_once(npc, monkeypatch):
     npc.click_box.assert_called_once()
 
 
-def test_merchant_without_coordinates_requires_stable_background(npc, monkeypatch):
+def test_walking_merchant_requires_stable_background(npc, monkeypatch):
     del npc._target
     npc._npc = Mock(return_value=Box(260, 130, 38, 77))
     npc.npc_vision.read_position.return_value = None
@@ -215,7 +216,7 @@ def test_merchant_without_coordinates_requires_stable_background(npc, monkeypatc
         return check()
 
     npc.wait_until.side_effect = wait
-    assert npc._target("diyu.merchant") is npc._npc.return_value
+    assert npc._target("diyu.merchant", walking=True) is npc._npc.return_value
     npc._npc.assert_called_with("商人")
 
 
@@ -329,7 +330,8 @@ def test_merchant_hidden_after_missed_click_steps_then_reacquires(npc):
     npc._target.side_effect = [InteractionTimeout("暂时被挡"), new]
     npc.wait_until.side_effect = [None, "我要交易"]
     assert npc.interact("diyu.merchant", lambda: None, "失败", located=old) == "我要交易"
-    assert npc._step_aside.call_count == 2
+    npc._step_aside.assert_called_once()
+    npc.executor.interaction.press_f9.assert_called_once()
     first, second = [c.args[0] for c in npc.click_box.call_args_list]
     assert first.center() == old.center()
     assert max(abs(a-b) for a,b in zip(second.center(), new.center())) <= 1
@@ -535,3 +537,22 @@ def test_scattered_terrain_visible_between_players():
     assert not scene_still(before, np.roll(after, 5, axis=1))
     after[:, 320:] = 0
     assert not scene_still(before, after)
+
+
+def test_portal_behind_tracker_requires_both_arcs_and_fresh_frames(npc):
+    from mhxy.core.npc import CLICK, box_bounds, npc_box, tracker_portal
+    del npc._target
+    npc.in_map.side_effect = lambda scene: scene == "aolai"
+    npc._npc = Mock(return_value=None)
+    npc.frame[96:104, 529:595] = (240, 140, 30)
+    assert tracker_portal(npc.frame, CLICK["tracker"]) is None
+    npc.frame[135:140, 523:559] = (240, 140, 30)
+    def wait(check, **kwargs):
+        assert check() is None
+        return check()
+    npc.wait_until.side_effect = wait
+    ring = npc._target("aolai.huaguo_exit", portal_destination="花果山")
+    l, t, r, b = box_bounds(npc_box(ring, WORLD.points["aolai.huaguo_exit"]))
+    assert 529 < l < r < 595 and 96 < t < b < CLICK["tracker"][1]
+    npc.frame[96:104, 529:595] = 0
+    assert tracker_portal(npc.frame, CLICK["tracker"]) is None

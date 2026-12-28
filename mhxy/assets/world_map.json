@@ -22,7 +22,7 @@
     "option": "交易商人的选项文字，需与画面一致。传送选项由 links 指定。"
   },
   "interaction_defaults": {
-    "npc": {"attempts": 2, "timeout": 8},
+    "npc": {"attempts": 3, "timeout": 8},
     "merchant": {"attempts": 3, "timeout": 2.5, "option": "我要交易"}
   },
 

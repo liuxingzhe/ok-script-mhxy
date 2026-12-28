@@ -9,7 +9,7 @@ class CH9329Interaction(BaseInteraction):
         self.enabled = enabled
         self.last_click_frame = None
 
-    def click(self, x=-1, y=-1, *, key="left", map_target=None, map_area=None, option_box=None, **_):
+    def click(self, x=-1, y=-1, *, key="left", map_target=None, map_area=None, option_box=None, expected_panel=None, **_):
         if not self.enabled or self.capture.exit_event.is_set():
             raise RuntimeError("CH9329 输入未启用或已停止")
         origin, frame_id = self.capture.origin, self.capture.frame_id
@@ -30,6 +30,8 @@ class CH9329Interaction(BaseInteraction):
         bot.hardware.reference = reference
         bot.hardware.origin = origin
         options = {"map_target": map_target} if map_target is not None else {}
+        if expected_panel is not None:
+            options["expected_panel"] = expected_panel
         if map_area is not None:
             options["map_area"] = map_area
         if option_box is not None:
@@ -78,7 +80,7 @@ class CH9329Interaction(BaseInteraction):
         if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != origin:
             raise RuntimeError("窗口发生变化")
         frame = windows[0]["frame"]
-        if bot.vision.captcha(frame) or locate_tab(frame) != expected_panel:
+        if bot.vision.captcha(frame) or locate_tab(frame, expected_panel) != expected_panel:
             raise RuntimeError("键盘操作前画面不符合预期")
         if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口")

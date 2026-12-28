@@ -7,20 +7,17 @@ from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.click import CLICK, GROUND, box_bounds
-from mhxy.core.vision import portal_glow_matches, portal_side, stalls_visible
+from mhxy.core.vision import portal_glow_matches, portal_side, stalls_visible, tracker_portal
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
 from mhxy.core.mouse import MerchantMoved, TargetChanged
+from mhxy.core.recovery import InteractionTimeout, recover
 
 
 def trace_task(task, pid, name, attempt=0, box=None):
     capture = getattr(getattr(task, "executor", None), "method", None)
     return trace_interaction(capture, pid, name, attempt, box)
-
-
-class InteractionTimeout(RuntimeError):
-    pass
 
 
 def npc_box(box, point, retry=False):
@@ -52,8 +49,6 @@ def npc_box(box, point, retry=False):
                 raise TargetChanged("任务追踪栏遮住传送点")
             box = Box(l, t, r-l+1, b-t+1, name="传送点")
             box.click_ratio = (0, 0, 1, 1)
-        box.portal = True
-    box.check_terrain = True
     return box
 
 
@@ -134,9 +129,16 @@ class NpcInteraction:
                     save_timeout(self.frame, f"让位失败 {point}，{error}", self.npc_vision)
                     raise
 
-    def _prepare_retry(self, pid, box):
+    def _prepare_retry(self, pid, box, *, hide=False):
         if not self.in_map(pid.split(".")[0]) or self.npc_vision.captcha(self.frame):
             return False
+        if hide:
+            if any(hit["name"].endswith("窗口") for hit in self.npc_vision.detect(self.frame)):
+                return False
+            if not self.f9_used:
+                self._hide_players()
+                self.sleep(.4)
+            return True
         point = WORLD.points[pid]
         if is_merchant(point):
             hits = self.npc_vision.detect(self.frame)
@@ -195,31 +197,35 @@ class NpcInteraction:
         rule = WORLD.interactions[pid]
         point = WORLD.points[pid]
         merchant = is_merchant(point)
-        attempts = rule["attempts"]
+        attempts = min(rule["attempts"], 3)
         last_box = None
-        for attempt in range(attempts):
-            box = None
-            try:
-                with trace_task(self, pid, point["name"], attempt) as trace:
-                    if merchant and attempt:
-                        box = self._target(pid, retry=True)
-                    else:
-                        box = located if not attempt and located is not None else self._target(
-                            pid, walking=bool(attempt and WORLD.navigation(pid) != "visible"))
-                    last_box = box
-                    self.click_target(pid, box, retry=attempt, trace=trace)
-                    return self._wait(option, reason, timeout=rule["timeout"])
-            except (InteractionTimeout, TargetChanged) as error:
-                if last_box is None or (box is None and not merchant):
-                    raise
-                self.next_frame()
-                confirmed = option()
-                if confirmed:
-                    return confirmed
-                if attempt + 1 == attempts:
-                    raise
-                if isinstance(error, (InteractionTimeout, MerchantMoved)) and not self._prepare_retry(pid, last_box):
-                    raise
+
+        def open_dialog(attempt):
+            nonlocal last_box
+            if not merchant:
+                last_box = None
+            with trace_task(self, pid, point["name"], attempt) as trace:
+                if attempt and (merchant or attempt > 1):
+                    box = self._target(pid, retry=True)
+                else:
+                    box = located if not attempt and located is not None else self._target(
+                        pid, walking=bool(attempt and WORLD.navigation(pid) != "visible"))
+                last_box = box
+                self.click_target(pid, box, retry=attempt, trace=trace)
+                return self._wait(option, reason, timeout=rule["timeout"])
+
+        def verify(attempt, error):
+            if last_box is None:
+                raise error
+            self.next_frame()
+            return option() or None
+
+        def prepare(attempt, error):
+            if isinstance(error, (InteractionTimeout, MerchantMoved)):
+                return bool(self._prepare_retry(pid, last_box, hide=attempt > 0))
+
+        return recover(f"对话 {pid}", open_dialog, attempts=attempts, verify=verify,
+                       prepare=prepare, errors=(InteractionTimeout, TargetChanged))
 
     def _wait(self, condition, reason, timeout=8):
         result = self.wait_until(condition, time_out=timeout, settle_time=0)
@@ -328,6 +334,11 @@ class NpcInteraction:
                 hid_stalls = True
                 self.sleep(.4)
                 return None
+            if portal_destination and box is None and not probe:
+                arc = tracker_portal(self.frame, CLICK["tracker"])
+                if arc and not any(h["name"].endswith("窗口") or h["name"] == point["yolo_class"]
+                                   for h in self.npc_vision.detect(self.frame)):
+                    box = Box(*arc, name="传送点")
             if box is not None and portal_destination:
                 # 地图边缘的出口不会居中，直接核对检测框附近的蓝光。
                 h, w = self.frame.shape[:2]
@@ -387,7 +398,7 @@ class NpcInteraction:
                 if (merchant or (walking and can_step)) and drift <= 2 and not (position and pos and position != pos):
                     if now - since < .45:
                         return None
-                    if (position and pos) or scene_still(frame, self.frame):
+                    if not walking or (position and pos) or scene_still(frame, self.frame):
                         h, w = self.frame.shape[:2]
                         if walking and can_step and point.get("walk_label") and y < h//6 and box.height < 40:
                             # 车夫旁边只露出货商头部时，沿上方空地走一步，随后重新定位。

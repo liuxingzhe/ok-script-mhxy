@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 
 from mhxy.core.ui_windows import shop_anchor
+from mhxy.core.recovery import InteractionTimeout, recover
 
 from ok.feature.Box import Box
 from ok.task.task import BaseTask
@@ -164,10 +165,12 @@ def purchase_route(scene):
         return [(地图.北俱芦洲, "长安城")]
     if scene in ("大唐国境", "地府"):
         return [(地图.地府, "北俱芦洲")]
-    return [(地图.长安城, "北俱芦洲"), (地图.地府, "北俱芦洲")]
+    return [(地图.长安城, "傲来国"), (地图.地府, "北俱芦洲")]
 
 
 def sale_market(cargo):
+    if cargo.keys() & REFERENCE_PRICES["长安城"].keys():
+        return 地图.傲来国
     return 地图.长安城 if cargo.keys() & REFERENCE_PRICES["北俱芦洲"].keys() else 地图.北俱芦洲
 
 
@@ -222,6 +225,13 @@ class Task(Navigator, BaseTask):
         super().__init__(*args, **kwargs)
         self.name = "跑商"
         self.description = "通过 HDMI 识别游戏画面，领票、比价、买卖和过图。"
+
+    @property
+    def frame(self):
+        frame = super().frame
+        if frame is None:
+            raise RuntimeError("HDMI 取帧超时，请检查采集信号，并确保画面中只有一个完整的游戏窗口")
+        return frame
 
     def ocr(self, *args, **kwargs):
         # 仅复用同一决策帧的全图结果，带区域或过滤条件的调用独立识别。
@@ -564,7 +574,7 @@ class Task(Navigator, BaseTask):
                 return None
             self._click_once(shop_box(dx, dy, "sell_confirm", "确定卖出"), "确定卖出")
             before = cash
-            cash = self._balance(pid, before=cash, selling=True)
+            cash = self._balance(pid, before=cash, selling=True, item=item)
             # 银票已增加，成交已确认。即使行囊复核超时，也要保存这笔成交。
             sold_at = time()
             remaining = None
@@ -644,14 +654,14 @@ class Task(Navigator, BaseTask):
             self.log_info(f"{item}报价或银票已变化，跳过")
             return None
         self._click_once(shop_box(dx, dy, "buy_confirm", "确定买入"), "确定买入")
-        balance = self._balance(pid, before=cash)
+        balance = self._balance(pid, before=cash, item=item)
         save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "买入",
                    地图=WORLD.scene(pid.split(".")[0])["name"], 商人ID=pid, 商品=item,
                    单价=price, 成交前银票=cash, 银票=balance, 下一站=WORLD.scene(sale_market({item: None}))["name"])
         self.log_info(f"{item}按最大数量买入，最新银票 {balance}")
         return balance
 
-    def _balance(self, pid, before=None, *, selling=False):
+    def _balance(self, pid, before=None, *, selling=False, item=None):
         dismissed = False
         attempts = 0
 
@@ -679,7 +689,19 @@ class Task(Navigator, BaseTask):
             if values and (before is None or (values[0] > before if selling else values[0] < before)):
                 return (values[0],)  # 余额为零也是有效结果
 
-        return self._wait(stable(read), f"{WORLD.points[pid]['name']}银票未确认", timeout=8)[0]
+        def balance(attempt):
+            return self._wait(stable(read), f"{WORLD.points[pid]['name']}银票未确认", timeout=8)[0]
+
+        def reconcile(attempt, error):
+            if item is None or before is None:
+                return None
+            cash, cargo = self._shop_state(pid, record=False)
+            changed = cash > before if selling else cash < before
+            if changed and (item in cargo) != selling:
+                return cash
+            raise InteractionTimeout(f"{item}银票与行囊未能确认成交，停止重复提交")
+
+        return recover(f"成交核对 {pid}", balance, attempts=1, verify=reconcile)
 
     def _check_merchant_notice(self, boxes):
         notice = text_at(boxes, r"没有业务往来|不再是商人|商人(?:资格|身份).{0,6}取消|不是本帮商人",
@@ -756,21 +778,36 @@ class Task(Navigator, BaseTask):
 
     def _shop(self, pid, cached=None, *, selling=False, slots=None):
         stock = self._open_shop(pid) if slots is None else slots
-        cash, cargo = self._shop_state(pid)
-        if cargo or selling:
-            known = cached["卖价"] if cached and selling else {}
-            resale = {item: known[item] for item in cargo if item in known}
-            if selling and sale_market(cargo) == pid.split(".")[0]:
-                for item, (slot, _) in cargo.items():
-                    if item not in resale and sale_market({item: None}) == pid.split(".")[0]:
-                        resale[item] = self._quote(item, slot, selling=True)
-                        record_price(self.ticket_id, pid, item, resale[item], selling=True)
-            return {}, cash, {}, cargo, resale, stock
-        if cached and cached["买价"].keys() == stock.keys():
-            prices = cached["买价"]
-        else:
-            prices = self._quotes(stock, pid)
-        return prices, cash, {}, cargo, {}, stock
+
+        def read(stock, cached):
+            cash, cargo = self._shop_state(pid)
+            if cargo or selling:
+                known = cached["卖价"] if cached and selling else {}
+                resale = {item: known[item] for item in cargo if item in known}
+                if selling and sale_market(cargo) == pid.split(".")[0]:
+                    for item, (slot, _) in cargo.items():
+                        if item not in resale and sale_market({item: None}) == pid.split(".")[0]:
+                            resale[item] = self._quote(item, slot, selling=True)
+                            record_price(self.ticket_id, pid, item, resale[item], selling=True)
+                return {}, cash, {}, cargo, resale, stock
+            if cached and cached["买价"].keys() == stock.keys():
+                prices = cached["买价"]
+            else:
+                prices = self._quotes(stock, pid)
+            return prices, cash, {}, cargo, {}, stock
+
+        def reopen(attempt, error):
+            self.next_frame()
+            if shop_origin(frame=self.frame) is None:
+                return False
+            self._close_shop(stock)
+            if delay := refresh_wait(time(), selling):
+                self.sleep(delay)
+
+        def quote(attempt):
+            return read(self._open_shop(pid), None) if attempt else read(stock, cached)
+
+        return recover(f"采价 {pid}", quote, prepare=reopen)
 
     def _quote(self, item, slot, *, selling=False, origin=None):
         origin = origin or shop_origin(frame=self.frame)
