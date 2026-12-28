@@ -1,9 +1,37 @@
 """每天按本地日期追加记录。价格只写本次观测，读取时合并同轮数据。"""
 import json
+from copy import deepcopy
+from functools import lru_cache
 from datetime import datetime
 
 from mhxy.config.goods import CAPACITY
 from mhxy.core.trade import market_cycle, phase
+
+
+def data_folder(root, kind):
+    return root / "mhxy/data" / kind
+
+
+def migrate_records(root, kind):
+    """只在程序启动时迁移旧记录，遇到同名文件保留原件。"""
+    folder = data_folder(root, kind)
+    old = root / "mhxy/logs" / kind
+    if old.is_dir() and not old.is_symlink():
+        for path in old.iterdir():
+            if path.is_symlink() or not path.is_file():
+                continue
+            if path.match("????-??-??.jsonl"):
+                target = folder / "history" / path.name
+            elif path.name == "latest.json":
+                target = folder / path.name
+            else:
+                continue
+            if not target.exists():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                path.rename(target)
+        if not any(old.iterdir()):
+            old.rmdir()
+    return folder
 
 
 def local_time(timestamp):
@@ -12,22 +40,58 @@ def local_time(timestamp):
 
 def append_record(folder, timestamp, **data):
     stamp = local_time(timestamp)
+    folder = folder / "history"
     folder.mkdir(parents=True, exist_ok=True)
-    with (folder / f"{stamp[:10]}.jsonl").open("a", encoding="utf8") as stream:
-        stream.write(json.dumps({"记录时间": stamp, **data}, ensure_ascii=False) + "\n")
+    path = folder / f"{stamp[:10]}.jsonl"
+    row = {"记录时间": stamp, **data}
+    cache = _history(path) if "大刷" in data else None
+    if cache is not None and "version" in cache and cache["version"] != _version(path):
+        cache.clear()
+    with path.open("a", encoding="utf8") as stream:
+        stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+    if cache:
+        cache["cycles"].setdefault(row["大刷"], []).append(deepcopy(row))
+        cache["version"] = _version(path)
+
+
+@lru_cache(maxsize=8)
+def _snapshot(path):
+    return {}
+
+
+def _version(path):
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def _read_snapshot(path):
+    """文件替换或外部编辑后重载。调用方修改返回值不会污染缓存。"""
+    cache = _snapshot(path)
+    try:
+        version = _version(path)
+        if version is None:
+            cache.clear()
+            return {}
+        if cache.get("version") != version:
+            data = json.loads(path.read_text(encoding="utf8"))
+            if not isinstance(data, dict):
+                return {}
+            cache.update(version=version, data=data)
+        return deepcopy(cache["data"])
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError):
+        cache.clear()
+        return {}
 
 
 def latest_trade(folder):
     """单账号进度。首次升级或快照损坏时，只取最近一条完整流水。"""
-    path = folder / "latest.json"
-    if path.is_file():
-        try:
-            state = json.loads(path.read_text(encoding="utf8"))
-            if isinstance(state, dict) and "记录时间" in state:
-                return state
-        except json.JSONDecodeError:
-            pass
-    for path in sorted(folder.glob("????-??-??.jsonl"), reverse=True):
+    state = _read_snapshot(folder / "latest.json")
+    if "记录时间" in state:
+        return state
+    for path in sorted((folder / "history").glob("????-??-??.jsonl"), reverse=True):
         for line in reversed(path.read_text(encoding="utf8").splitlines()):
             try:
                 row = json.loads(line)
@@ -43,7 +107,9 @@ def resume_trade(folder, now):
     state = latest_trade(folder)
     if not state:
         return {}
-    if state.get("待确认交易"):
+    if state.get("操作") == "已交票":
+        return {}
+    if state.get("待确认交易") or state.get("操作") == "交票待确认":
         return state
     try:
         stamp = datetime.fromisoformat(state.get("核实时间") or state["记录时间"])
@@ -101,49 +167,117 @@ def save_trade(folder, now, ticket, action, **fields):
         state["下一站"] = None
     if action == "卖出" and not state["持货"]:
         state["当前节点"] = "已售清"
-    folder.mkdir(parents=True, exist_ok=True)
     write_latest(folder, {"记录时间": stamp, **state})
     append_record(folder, now, **state)
 
 
-def write_latest(folder, data):
-    target = folder / "latest.json"
+def save_comparison(folder, key, report):
+    path = folder / "comparison.json"
+    reports = _read_snapshot(path)
+    reports[key] = report
+    write_latest(folder, reports, path.name)
+
+
+def write_latest(folder, data, filename="latest.json"):
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / filename
     temp = target.with_suffix(".tmp")
     temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
     temp.replace(target)
+    _snapshot(target).update(version=_version(target), data=deepcopy(data))
 
 
 def latest_prices(folder):
-    path = folder / "latest.json"
-    if path.is_file():
-        try:
-            return json.loads(path.read_text(encoding="utf8"))
-        except json.JSONDecodeError:
-            pass
-    return {}
+    return _read_snapshot(folder / "latest.json")
+
+
+def _update_item(shop, item, side, observation):
+    row = shop["商品"].setdefault(item, {
+        "单价": None, "单价时间": None, "回收价": {"二刷前": None, "二刷后": None},
+    })
+    if side == "买价":
+        row["单价"] = observation["单价"]
+        row["单价时间"] = observation.get("记录时间")
+        return
+    stage = observation.get("阶段") or "时间未知"
+    row["回收价"][stage] = {
+        "价格": observation["单价"], "记录时间": observation.get("记录时间"),
+        "二刷设置": observation.get("二刷设置"),
+    }
+
+
+def cycle_prices(folder, cycle):
+    """兼容按商人 ID 或按大刷时间存储的旧快照。"""
+    latest = latest_prices(folder)
+    maps = latest.get(cycle, {})
+    for pid, shop in latest.items():
+        if "地图" in shop and "商人" in shop:
+            maps.setdefault(shop["地图"], {})[shop["商人"]] = dict(shop, 商人ID=pid)
+    for shops in maps.values():
+        for name, shop in list(shops.items()):
+            if "商品" in shop:
+                continue
+            converted = {"商人ID": shop["商人ID"], "商品": {}}
+            for side in ("买价", "卖价"):
+                for item, row in shop.get(side, {}).items():
+                    if row.get("大刷", cycle) == cycle:
+                        _update_item(converted, item, side, row)
+            if converted["商品"]:
+                shops[name] = converted
+            else:
+                del shops[name]
+    return {scene: shops for scene, shops in maps.items() if shops}
 
 
 def shelf_prices(folder, pid, now):
-    cycle = period(now)
-    prices = latest_prices(folder).get(pid, {}).get("买价", {})
-    return {item: row["单价"] for item, row in prices.items() if row["大刷"] == cycle}
+    for shops in cycle_prices(folder, period(now)).values():
+        for shop in shops.values():
+            if shop["商人ID"] == pid:
+                return {item: row["单价"] for item, row in shop["商品"].items() if row["单价"] is not None}
+    return {}
 
 
 def save_price(folder, now, ticket, pid, scene, name, item, price, selling, refresh):
-    """单品实读独立于整店比价缓存。买卖方向以玩家为准。"""
+    """最新行情按大刷、地图、商人分组。历史逐笔追加。"""
+    cycle = period(now)
     side = "卖价" if selling else "买价"
-    observation = dict(单价=int(price), 记录时间=local_time(now), 大刷=period(now),
+    observation = dict(单价=int(price), 记录时间=local_time(now),
                        阶段=phase(now, 0, refresh), 二刷设置=refresh)
-    append_record(folder, now, 来源="实读", 票号=ticket, 商人ID=pid, 地图=scene,
+    append_record(folder, now, 来源="实读", 票号=ticket, 大刷=cycle, 商人ID=pid, 地图=scene,
                   商人=name, 商品=item, 方向=side, **observation)
-    latest = latest_prices(folder)
-    shop = latest.setdefault(pid, dict(地图=scene, 商人=name, 买价={}, 卖价={}))
-    shop[side][item] = observation
-    write_latest(folder, latest)
+    maps = cycle_prices(folder, cycle)
+    shop = maps.setdefault(scene, {}).setdefault(name, {"商人ID": pid, "商品": {}})
+    _update_item(shop, item, side, observation)
+    write_latest(folder, {cycle: maps})
 
 
 def period(timestamp):
     return local_time(market_cycle(timestamp)*600 + 10)
+
+
+@lru_cache(maxsize=2)
+def _history(path):
+    return {}
+
+
+def _daily_prices(path):
+    """按大刷索引当天流水，保留跨午夜所需的两天。"""
+    cache = _history(path)
+    version = _version(path)
+    if cache and cache["version"] == version:
+        return cache["cycles"]
+    cycles = {}
+    if version is not None:
+        with path.open(encoding="utf8") as stream:
+            for line in stream:
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(row, dict) and row.get("大刷"):
+                    cycles.setdefault(row["大刷"], []).append(row)
+    cache.update(version=version, cycles=cycles)
+    return cycles
 
 
 def price_book(folder, start, refresh, *, selling=False):
@@ -152,31 +286,22 @@ def price_book(folder, start, refresh, *, selling=False):
     book = {}
     # 午夜前一轮延续到次日 00:00:10。
     for day in dict.fromkeys((cycle[:10], local_time(start)[:10])):
-        path = folder / f"{day}.jsonl"
-        if not path.exists():
-            continue
-        with path.open(encoding="utf8") as stream:
-            for line in stream:
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if row["大刷"] != cycle:
-                    continue
-                if selling and (not refresh or row["二刷设置"] != refresh or row["阶段"] != stage):
-                    continue
-                entry = book.setdefault(row["商人ID"], {"卖价": {}, "买价": {}, "库存": {}})
-                if row.get("来源") == "实读":
-                    if selling and row["方向"] == "卖价":
-                        entry["卖价"][row["商品"]] = row["单价"]
-                        entry["记录时间"] = row["记录时间"]
-                    elif row["方向"] == "买价" and row["商品"] in entry["买价"]:
-                        entry["买价"][row["商品"]] = row["单价"]
-                    continue
-                entry["库存"] = row["库存"]
-                entry["记录时间"] = row["记录时间"]
-                if row["买价"]:
-                    entry["买价"] = row["买价"]
-                if refresh and row["二刷设置"] == refresh and row["阶段"] == stage:
-                    entry["卖价"].update(row["卖价"])
+        path = folder / "history" / f"{day}.jsonl"
+        for row in _daily_prices(path).get(cycle, ()):
+            if selling and (not refresh or row["二刷设置"] != refresh or row["阶段"] != stage):
+                continue
+            entry = book.setdefault(row["商人ID"], {"卖价": {}, "买价": {}, "库存": {}})
+            if row.get("来源") == "实读":
+                if selling and row["方向"] == "卖价":
+                    entry["卖价"][row["商品"]] = row["单价"]
+                    entry["记录时间"] = row["记录时间"]
+                elif row["方向"] == "买价" and row["商品"] in entry["买价"]:
+                    entry["买价"][row["商品"]] = row["单价"]
+                continue
+            entry["库存"] = row["库存"].copy()
+            entry["记录时间"] = row["记录时间"]
+            if row["买价"]:
+                entry["买价"] = row["买价"].copy()
+            if refresh and row["二刷设置"] == refresh and row["阶段"] == stage:
+                entry["卖价"].update(row["卖价"])
     return {pid: entry for pid, entry in book.items() if entry["卖价" if selling else "买价"]}

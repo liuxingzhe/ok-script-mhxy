@@ -3,7 +3,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from mhxy.task.paoshang import Task
+from mhxy.task.paoshang import ReceiveTicket
 
 
 class TestReceiveFlow(unittest.TestCase):
@@ -11,7 +11,7 @@ class TestReceiveFlow(unittest.TestCase):
         self.enterContext(patch("mhxy.task.paoshang.save_trade"))
 
     def make_task(self, screens):
-        task = Task.__new__(Task)
+        task = ReceiveTicket.__new__(ReceiveTicket)
         index = 0
         current = ()
 
@@ -46,7 +46,16 @@ class TestReceiveFlow(unittest.TestCase):
                             ("水洲", "chishui"), ("金库", "vault"), ("北俱", "beiju")]:
             task = self.make_task([(text,)])
             task.next_frame()
-            self.assertFalse(task._scene(scene))
+            self.assertFalse(task.in_map(scene))
+
+    def test_map_without_npc(self):
+        for label, key in [("傲来国", "aolai"), ("花果山", "huaguo"), ("北俱芦洲[188，8]", "beiju")]:
+            with self.subTest(label=label):
+                task = self.make_task([(label,)])
+                task.next_frame()
+                self.assertTrue(task.in_map(key))
+                self.assertEqual(task.current_map(), label.split("[")[0])
+                task.click_box.assert_not_called()
 
     def test_receive(self):
         task = self.make_task([
@@ -119,7 +128,7 @@ class TestReceiveFlow(unittest.TestCase):
 
     def test_ambiguous_manager(self):
         task = self.make_task([("长安城", "帮派主管", "帮派主管")])
-        with self.assertRaisesRegex(RuntimeError, "主管名称可见"):
+        with self.assertRaisesRegex(RuntimeError, "识别不唯一"):
             task.run()
         task.click_box.assert_not_called()
 

@@ -70,6 +70,7 @@ tmp_install/
 
 # Installed plugins and queued update/deletion data
 /ok_import/
+/mhxy/data/
 /mhxy/logs/prices/
 /mhxy/logs/trades/
 /mhxy/logs/timeouts/

@@ -162,7 +162,7 @@ def test_ticket_walk_exit_and_merchant(monkeypatch):
     nav.frame = shot("地府跑北俱/win1_20261212_183644_621.png")
     assert "guojing.diyu_exit.to_diyu" in nav.routes
     nav.npc_vision = Vision()
-    nav._scene = lambda scene: nav.npc_vision.read_scene(nav.frame) == WORLD.scene(scene)["name"]
+    nav.in_map = lambda scene: nav.npc_vision.read_scene(nav.frame) == WORLD.scene(scene)["name"]
     merchant = Mock()
     merchant.center.return_value = (271, 263)
     nav._npc = Mock(side_effect=lambda name, *args: None if name == "传送点" else merchant)
@@ -256,7 +256,7 @@ def test_wrong_map_replans_from_confirmed_scene():
     nav.frame = Mock()
     nav.npc_vision = Mock()
     nav.npc_vision.read_scene.return_value = "大唐国境"
-    nav._scene = Mock(return_value=False)
+    nav.in_map = Mock(return_value=False)
     nav.wait_until = lambda check, **kwargs: check() or check()
     nav._transfer = Mock(side_effect=[InteractionTimeout("过图超时"), None])
     nav.goto("地府", start="无名城")
@@ -269,7 +269,7 @@ def test_missing_merchant_rewalks_once_only_on_clear_scene():
     nav.frame = Mock()
     nav.next_frame = Mock()
     nav.walker = Mock()
-    nav._scene = Mock(return_value=True)
+    nav.in_map = Mock(return_value=True)
     nav.npc_vision = Mock()
     nav.npc_vision.blocked.return_value = False
     nav._target = Mock(side_effect=[InteractionTimeout("停错位置"), "货商"])
@@ -381,7 +381,8 @@ def test_transfer_timeout_rechecks_without_resubmitting(arrived):
 
     nav = Navigator()
     nav._transfer = Mock(side_effect=InteractionTimeout("过图超时"))
-    nav._scene = Mock(side_effect=[False, arrived, arrived])
+    end = "大唐国境" if arrived else "长安城"
+    nav.current_map = Mock(side_effect=["长安城", end, end])
     nav.wait_until = lambda check, **kwargs: check() or check() or check()
     if arrived:
         nav.goto("guojing", start="changan")
@@ -389,7 +390,7 @@ def test_transfer_timeout_rechecks_without_resubmitting(arrived):
         with pytest.raises(InteractionTimeout, match="复核未确认"):
             nav.goto("guojing", start="changan")
     nav._transfer.assert_called_once()
-    nav._scene.assert_called_with("大唐国境")
+    assert nav.current_map.call_count == 3
 
 
 @pytest.mark.parametrize("offset", [-2, 0, 2, 3])
@@ -426,7 +427,7 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
     nav.npc_vision = Mock()
     nav.npc_vision.is_battle_scene.return_value = False
     nav._click_once = Mock()
-    nav._scene = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
+    nav.in_map = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
     far = Box(10, 100, 43, 64)
     moving = Box(375, 135, 43, 64)
     near = Box(334, 133, 43, 64)
@@ -441,25 +442,30 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
     nav.wait_until = wait
     nav.next_frame = Mock()
     nav._step_aside = Mock()
+    nav.npc_vision.blocked.return_value = False
+    nav.sleep = Mock()
     nav.f9_used = True  # 前面的 NPC 已经用过 F9
     with patch("mhxy.core.npc.monotonic", side_effect=[0, 1.3, 2, 3.3, 4]), patch(
             "mhxy.core.npc.scene_still", side_effect=[False, True]):
         nav._npc.side_effect = [far, far, None, None, None, moving, near, near]
         nav.goto("diyu", start="guojing")
     nav._step_aside.assert_called_once()
-    nav.executor.interaction.press_f9.assert_not_called()
+    nav.executor.interaction.press_f9.assert_called_once()
     nav._click_once.assert_called_once_with(near, "地府入口")
     assert nav._npc.call_count == 8
 
 
-def test_diyu_entrance_steps_only_after_stop_then_f9():
+def test_diyu_entrance_hides_while_moving_but_steps_only_after_stop():
+    # 移动时可以隐藏玩家，不能点地面。
     nav = Navigator()
     nav.executor = Mock()
     nav.npc_vision = Mock()
     nav.npc_vision.is_battle_scene.return_value = False
-    nav._scene = lambda scene: scene == "guojing"
+    nav.in_map = lambda scene: scene == "guojing"
     nav._npc = Mock(return_value=None)
     nav._step_aside = nav.executor.interaction.step
+    nav.npc_vision.blocked.return_value = False
+    nav.sleep = Mock()
 
     def wait(check, **kwargs):
         nav.frame = shot("地府跑北俱/win1_20261212_183644_621.png")
@@ -467,9 +473,10 @@ def test_diyu_entrance_steps_only_after_stop_then_f9():
         nav.frame = shot("地府跑北俱/win1_20261212_183647_687.png")
         assert check() is None
         nav._step_aside.assert_not_called()
-        for _ in range(5):
+        nav.executor.interaction.press_f9.assert_called_once()
+        for _ in range(2):
             assert check() is None
-        assert [c[0] for c in nav.executor.interaction.method_calls] == ["step", "press_f9"]
+        assert [c[0] for c in nav.executor.interaction.method_calls] == ["press_f9", "step"]
         return True
 
     nav.wait_until = wait
@@ -500,7 +507,7 @@ def test_resume_at_diyu_entrance(visible):
     nav.npc_vision = Mock()
     nav.npc_vision.is_battle_scene.return_value = False
     nav._click_once = Mock()
-    nav._scene = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
+    nav.in_map = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
     near = Box(341, 137, 36, 58, name="传送点")
     nav._npc = Mock(side_effect=[near, near] if visible else [None, None, near, near])
     nav.wait_until = lambda check, **kwargs: check() or check()
@@ -565,7 +572,7 @@ def test_portal_relocate_before_press_does_not_reopen_map():
     nav.sleep = Mock()
     nav.npc_vision = Mock()
     nav.npc_vision.blocked.return_value = False
-    nav._scene = lambda key: key == "aolai"
+    nav.in_map = lambda key: key == "aolai"
     nav._target = Mock(side_effect=[Box(280, 150, 90, 50), Box(340, 160, 90, 50)])
     nav._click_once = Mock(side_effect=[TargetChanged("画面移动"), True])
     nav._wait = Mock()

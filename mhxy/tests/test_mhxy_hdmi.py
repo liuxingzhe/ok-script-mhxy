@@ -84,11 +84,16 @@ class TestHdmi(unittest.TestCase):
                 main_background.main()
             op.assert_not_called()
 
+    def test_background_requires_hdmi_and_gui_only_receives(self):
+        task = Task.__new__(Task)
+        with self.assertRaisesRegex(RuntimeError, "HDMI"):
+            task.run()
+        self.assertIn(["mhxy.task.paoshang", "ReceiveTicket"], main_background.config["onetime_tasks"])
+
     def test_executor_uses_hdmi_and_ch9329_overrides(self):
         self.set_frames(1, 2)
 
         def run(task):
-            self.assertFalse(task.receive_only)
             self.assertIs(task.npc_vision, self.bot.vision)
             task.next_frame()
             return task.click(10, 20)

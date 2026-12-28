@@ -15,7 +15,7 @@ def npc():
     task.executor = Mock()
     task.sleep = Mock()
     task.frame = np.full((480, 640, 3), 95, np.uint8)
-    task._scene = Mock(return_value=True)
+    task.in_map = Mock(return_value=True)
     task.click = Mock(return_value=True)
     task.next_frame = Mock()
     task.npc_vision = Mock()
@@ -176,7 +176,7 @@ def test_changan_still_position_accepts_two_visible_frames(npc):
 def test_stopped_without_portal_does_not_wait_full_timeout(npc, monkeypatch):
     del npc._target
     npc.f9_used = True
-    npc._scene.side_effect = lambda name: name == "diyu"
+    npc.in_map.side_effect = lambda name: name == "diyu"
     npc.npc_vision.is_battle_scene.return_value = False
     npc.frame = np.random.default_rng(8).integers(0, 255, npc.frame.shape, dtype=np.uint8)
     npc.wait_until.side_effect = lambda check, **kw: check() or check()
@@ -244,7 +244,7 @@ def test_ground_changed_stops_on_new_map(npc, monkeypatch):
     from mhxy.core.mouse import TargetChanged
     monkeypatch.setattr("mhxy.core.npc.save_timeout", Mock())
     npc.click.side_effect = TargetChanged()
-    npc._scene.return_value = False
+    npc.in_map.return_value = False
     with pytest.raises(TargetChanged):
         npc._walk_beside(Box(290, 155, 48, 80))
     npc.click.assert_called_once()
@@ -408,7 +408,7 @@ def test_missing_world_target_steps_before_f9(npc, monkeypatch, pid):
     npc._npc = Mock(return_value=None)
     npc.npc_vision.read_position.return_value = None
     npc.npc_vision.is_battle_scene.return_value = False
-    npc._scene.side_effect = lambda scene: scene == pid.split(".")[0]
+    npc.in_map.side_effect = lambda scene: scene == pid.split(".")[0]
     actions = npc.executor.interaction
     npc._step_aside = actions.step
     monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=range(0, 20, 2)))
@@ -484,7 +484,7 @@ def test_tracker_overlaps_portal_hide_once_and_click_visible_strip(npc, monkeypa
     from mhxy.core.npc import npc_box, box_bounds
 
     del npc._target
-    npc._scene.side_effect = lambda scene: scene == "aolai"
+    npc.in_map.side_effect = lambda scene: scene == "aolai"
     npc.npc_vision.is_battle_scene.return_value = False
     portal = Box(444, 86, 95, 56, name="传送点")
     npc._npc = Mock(return_value=portal)
@@ -494,3 +494,44 @@ def test_tracker_overlaps_portal_hide_once_and_click_visible_strip(npc, monkeypa
     box = npc._target("aolai.huaguo_exit", portal_destination="花果山")
     assert [c[0] for c in npc.executor.interaction.method_calls] == ["press_alt_h", "press_f9"]
     assert box_bounds(npc_box(box, WORLD.points["aolai.huaguo_exit"])) == (468, 100, 514, 107)
+
+
+@pytest.mark.parametrize("pid,destination", [
+    ("aolai.huaguo_exit", "花果山"), ("huaguo.land_god", None),
+    ("diyu.merchant", None), ("vault.manager", None), ("guild.driver", None),
+])
+@pytest.mark.parametrize("blocked", [False, True])
+def test_crowded_target_hides_once_without_ground_click(npc, monkeypatch, pid, destination, blocked):
+    npc.npc_vision.blocked.return_value = blocked
+    del npc._target
+    npc.in_map.side_effect = lambda scene: scene == pid.split(".")[0]
+    npc._npc = Mock(return_value=None)
+    npc._step_aside = Mock()
+    npc.npc_vision.is_battle_scene.return_value = False
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 3.4]))
+
+    def wait(check, **kwargs):
+        for _ in range(4):
+            assert check() is None
+        return True
+
+    npc.wait_until.side_effect = wait
+    npc._target(pid, walking=not destination, portal_destination=destination)
+    assert npc.executor.interaction.press_f9.call_count == int(not blocked)
+    npc._step_aside.assert_not_called()
+
+
+def test_scattered_terrain_visible_between_players():
+    from mhxy.core.checks import scene_still
+
+    rng = np.random.default_rng(42)
+    before = rng.integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    after = before.copy()
+    after[::3] = 0
+    for x in (56, 200, 344):
+        for y in (104, 248):
+            after[y:y+24, x:x+48] = before[y:y+24, x:x+48]
+    assert scene_still(before, after)
+    assert not scene_still(before, np.roll(after, 5, axis=1))
+    after[:, 320:] = 0
+    assert not scene_still(before, after)

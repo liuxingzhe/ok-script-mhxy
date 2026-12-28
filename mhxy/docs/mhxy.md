@@ -2,7 +2,7 @@
 
 启动脚本统一放在 `mhxy/` 下。`main_gui.py` 启动桌面界面，`main_background.py` 启动双机任务，`start_mcp.py` 启动开发服务。任务和预览页由 `config/mhxy_config.py` 注册。跑商逻辑在 `task/paoshang.py`，HDMI 预览页在 `ui/hdmi_preview.py`。
 
-用 mhxy_ok 环境直接运行 `mhxy/main_gui.py` 打开界面。左侧 HDMI 预览默认使用采集卡 0。任务卡使用本机游戏窗口。
+用 mhxy_ok 环境直接运行 `mhxy/main_gui.py` 打开界面。左侧 HDMI 预览默认使用采集卡 0。“跑商领票”任务卡仅在本机游戏窗口领票。双机跑商使用下方后台入口。
 
 后台通过文件顶部的 `RUN_TASK` 选择任务，目前仅有 `paoshang`。新增任务时在 `mhxy/task/` 下创建包含 `Task` 类的模块，将模块名加入 `config/mhxy_config.py` 的 `TASKS`，GUI 和后台共用此列表。需要双机初始化时实现 `bind_hdmi(self, capture)`。
 
@@ -36,3 +36,10 @@
 - `info.json` 记录目标、尝试序号、检测框、置信度、点击状态、预计及实测落点、帧号、耗时等。坐标相对游戏窗口，窗口原点相对 HDMI 全屏。出现对话窗口不代表选项正确。
 
 排查时提供对应时间的整个目录。图片可能含角色和聊天信息，分享前注意隐私。文件保存在本机，未设置自动删除。
+
+## 跑商记录
+
+- 查看商人最新实读价格用 `mhxy/data/prices/latest.json`，按大刷开始时间 → 地图 → 商人 → 商品分组。单价是玩家买入价，回收价是商人收购价，分别记录采集时间。回收价按二刷前、二刷后单独保存，阶段无法确定时归入时间未知，未读取的价格为 null，新一轮首次写入时替换前一轮快照。各地图最近一次比价见同目录的 `comparison.json`。
+- 查看当前银票、持货和待确认操作用 `mhxy/data/trades/latest.json`。只有新进度写入后才生成。
+- 两个目录的 `history/YYYY-MM-DD.jsonl` 每行一条记录。统计商品价格时筛选来源“实读”，统计成交时筛选操作“买入”和“卖出”。
+- GUI 和后台启动时会迁移旧日志目录中的日期流水和最新快照，重名时保留旧文件。清理调试日志时保留 `mhxy/data`。

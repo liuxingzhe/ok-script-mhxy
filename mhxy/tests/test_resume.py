@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from mhxy.core.records import latest_trade, price_book, save_trade
+from mhxy.core.records import latest_trade, migrate_records, price_book, save_trade
 from mhxy.task import paoshang as ps
 
 
@@ -11,7 +11,7 @@ from mhxy.task import paoshang as ps
 def logs(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "ROOT", tmp_path)
     monkeypatch.setattr(ps, "time", lambda: 120)
-    return tmp_path / "mhxy/logs"
+    return tmp_path / "mhxy/data"
 
 
 def test_partial_prices(logs):
@@ -22,7 +22,7 @@ def test_partial_prices(logs):
     folder = logs / "prices"
     assert not price_book(folder, 120, ps.SECOND_REFRESH)
     path = folder / "latest.json"
-    assert json.loads(path.read_text("utf8"))["diyu.merchant"]["买价"]["纸钱"]["单价"] == 2764
+    assert json.loads(path.read_text("utf8"))[ps.period(120)]["地府"]["地府商人"]["商品"]["纸钱"]["单价"] == 2764
     task._quote.reset_mock(side_effect=True)
     task._quote.return_value = 8000
     with patch.object(ps, "shop_origin", return_value=(0, 0)):
@@ -31,16 +31,19 @@ def test_partial_prices(logs):
     ps.record_price("test", "diyu.merchant", "纸钱", 2700)
     ps.record_price("test", "diyu.merchant", "纸钱", 2000, True)
     ps.record_price("test", "diyu.goods_merchant", "纸钱", 2750)
-    latest = json.loads(path.read_text("utf8"))
-    assert latest["diyu.merchant"]["买价"]["纸钱"]["单价"] == 2700
-    assert latest["diyu.merchant"]["卖价"]["纸钱"]["单价"] == 2000
-    assert latest["diyu.goods_merchant"]["买价"]["纸钱"]["单价"] == 2750
-    assert len(next(folder.glob("*.jsonl")).read_text("utf8").splitlines()) == 5
+    latest = json.loads(path.read_text("utf8"))[ps.period(120)]["地府"]
+    assert latest["地府商人"]["商品"]["纸钱"]["单价"] == 2700
+    assert latest["地府商人"]["商品"]["纸钱"]["回收价"]["二刷后"]["价格"] == 2000
+    assert latest["地府货商"]["商品"]["纸钱"]["单价"] == 2750
+    assert len(next((folder / "history").glob("*.jsonl")).read_text("utf8").splitlines()) == 5
 
 
 def restart():
     task = Mock()
-    task.npc_vision.read_scene.return_value = "大唐国境"
+    task.require_map.return_value = "大唐国境"
+    task._resume.side_effect = lambda: ps.Task._resume(task)
+    task._buy_goods.side_effect = lambda scene: ps.Task._buy_goods(task, scene)
+    task._sell_goods.side_effect = lambda *args: ps.Task._sell_goods(task, *args)
     task._has_ticket.return_value = True
     task._dismiss_open_window.return_value = None
     return task
@@ -52,19 +55,20 @@ def test_resume(logs):
     save_trade(folder, 101, "test", "准备买入", 商品="纸钱", 单价=2558)
     task = restart()
     with pytest.raises(RuntimeError, match="上次交易未确认"):
-        ps.Task.run_paoshang(task)
+        ps.Task.run(task)
     task._market.assert_not_called()
     save_trade(folder, 102, "test", "买入", 商人ID="diyu.merchant", 商品="纸钱",
                单价=2558, 成交前银票=42000, 银票=1072)
     save_trade(folder, 110, "test", "过图", 地图="大唐国境")
-    ps.Task.run_paoshang(task)
+    with pytest.raises(RuntimeError, match="均未变化"):
+        ps.Task.run(task)
     task._market.assert_called_once_with("beiju", None)
     state = latest_trade(folder)
     assert state["持货"] == {"纸钱": 16}
     assert state["银票"] == 1072 and state["下一站"] == "北俱芦洲"
     task = restart()
     task._dismiss_open_window.return_value = {}
-    ps.Task.run_paoshang(task)
+    ps.Task.run(task)
     task._market.assert_called_once_with("diyu", "北俱芦洲")
 
 
@@ -82,3 +86,247 @@ def test_direct_sale(logs):
     task._quote.assert_not_called()
     assert task._sell.call_args.args[2]["纸钱"]["单价"] == 5500
     assert not price_book(logs / "prices", 720, ps.SECOND_REFRESH, selling=True)
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_switch_to_sale_in_open_shop(logs, known):
+    task = Mock(ticket_id="test")
+    task._market.side_effect = lambda *a, **kw: ps.Task._market(task, *a, **kw)
+    task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
+    task._open_shop.return_value = {"佛珠": 0}
+    task._shop_state.return_value = 1072, {}, {"香油": (5, 3)}
+    task._quote.return_value = 5100
+    task._sell.return_value = 16372
+    ps.record_price("test", "changan.merchant", "香油", 4500, True)
+    if known:
+        ps.record_price("test", "changan.goods_merchant", "香油", 5100, True)
+
+    assert ps.Task._market(task, "changan", "北俱芦洲") is None
+    task._open_shop.assert_called_once_with("changan.goods_merchant")
+    task._close_shop.assert_not_called()
+    task._purchase.assert_not_called()
+    task._quotes.assert_not_called()
+    if known:
+        task._quote.assert_not_called()
+    else:
+        task._quote.assert_called_once_with("香油", 5, selling=True)
+    assert task._sell.call_args.args[2]["香油"]["商人"] == "长安货商"
+
+
+def test_sell_buy_return_and_reach_goal(logs):
+    task = restart()
+    folder = logs / "trades"
+    save_trade(folder, 100, "test", "核对", 银票=1072, 持货={"纸钱": 16})
+    task.require_map.side_effect = ["大唐国境", "北俱芦洲", "北俱芦洲", "长安城"]
+    events = []
+
+    def market(key, destination):
+        events.append((key, destination))
+        cash, cargo = [(80000, {}), (2000, {"香油": 18}), (150000, {})][len(events)-1]
+        save_trade(folder, 120, "test", "核对", 银票=cash, 持货=cargo)
+
+    task._market.side_effect = market
+    ps.Task.run(task)
+    assert events == [("beiju", None), ("beiju", "长安城"), ("changan", None)]
+    task._submit_ticket.assert_called_once()
+    task._receive_ticket.assert_not_called()
+
+
+def test_pending_trade_rechecks_same_merchant_without_submit(logs):
+    task = restart()
+    folder = logs / "trades"
+    pid = "diyu.merchant"
+    save_trade(folder, 100, "test", "准备买入", 商人ID=pid, 银票=42000, 商品="纸钱", 单价=2558)
+    task.in_map.return_value = True
+
+    def check(shop, slots):
+        save_trade(folder, 120, "test", "行囊核对", 银票=1072, 持货={"纸钱": 16})
+        return 1072, {}, {"纸钱": (16, 16)}
+
+    task._shop_state.side_effect = check
+    state = ps.Task._resume(task)
+    assert state["待确认交易"] is None and state["持货"] == {"纸钱": 16}
+    task._open_shop.assert_called_once_with(pid)
+    task._buy_max.assert_not_called()
+    task._close_shop.assert_called_once()
+
+
+def test_empty_beiju_does_not_sell_or_repeat(logs):
+    task = restart()
+    task.require_map.return_value = "北俱芦洲"
+    task._market.return_value = {}
+    ps.Task.run(task)
+    task._market.assert_called_once_with("beiju", "长安城")
+    task._sell_goods.assert_not_called()
+
+
+def test_submission_waits_for_manual_validation_and_never_resubmits(logs):
+    folder = logs / "trades"
+    save_trade(folder, 100, "test", "核对", 银票=150000, 持货={})
+    task = restart()
+    task.ticket_id = "test"
+    task.in_map.return_value = True
+    task._confirm_submission.side_effect = TimeoutError()
+    task.interact.side_effect = lambda pid, check, *a, **kw: check()
+    with pytest.raises(TimeoutError):
+        ps.Task._submit_ticket(task)
+    task._dialog.assert_called_once_with("给我些任务")
+    task._click_once.assert_called_once_with(task._dialog.return_value, "给我些任务")
+    assert latest_trade(folder)["操作"] == "交票待确认"
+
+    again = restart()
+    again.in_map.return_value = True
+    again._confirm_submission.side_effect = lambda: ps.Task._confirm_submission(again)
+    again.npc_vision.captcha.side_effect = [True, False, False, False, False]
+    again.ocr.side_effect = [[], ["任务追踪"], ["任务追踪"], ["任务追踪"]]
+    again._has_ticket.side_effect = [True, False, False]
+
+    def wait(check, *a, **kw):
+        for _ in range(4):
+            assert not check()
+        assert check()
+
+    again._wait.side_effect = wait
+    assert ps.Task.run(again)
+    again._dismiss_open_window.assert_not_called()
+    again._click_once.assert_not_called()
+    again._market.assert_not_called()
+    assert latest_trade(folder)["操作"] == "已交票"
+    assert ps.resume_trade(folder, 121) == {}
+
+
+def test_data_migration_and_history_fallback(tmp_path):
+    old = tmp_path / "mhxy/logs/trades"
+    old.mkdir(parents=True)
+    daily = old / "2026-12-26.jsonl"
+    daily.write_text(json.dumps({"操作": "买入", "商品": "纸钱"}) + chr(10), encoding="utf8")
+    folder = migrate_records(tmp_path, "trades")
+    assert latest_trade(folder)["持货"] == {"纸钱": None}
+    assert not old.exists()
+    old.mkdir()
+    daily.write_text("conflict", encoding="utf8")
+    migrate_records(tmp_path, "trades")
+    assert daily.read_text("utf8") == "conflict"
+    assert latest_trade(folder)["持货"] == {"纸钱": None}
+
+
+def test_comparisons_keep_other_maps(logs):
+    folder = logs / "prices"
+    for key, price in [("diyu", 3000), ("changan", 6100), ("diyu", 2800)]:
+        ps.save_comparison(folder, key, {"单价": price})
+    assert json.loads((folder / "comparison.json").read_text("utf8")) == {
+        "diyu": {"单价": 2800}, "changan": {"单价": 6100}}
+
+
+def test_price_cycle_migrates_old_snapshot_and_expires(logs):
+    from datetime import datetime
+    after = datetime(2026, 12, 28, 10, 20, 10).timestamp()
+    before = after - 1
+    folder = logs / "prices"
+    folder.mkdir(parents=True)
+    path = folder / "latest.json"
+    old = {"diyu.merchant": {"地图": "地府", "商人": "地府商人", "买价": {
+        "纸钱": {"大刷": ps.period(before), "单价": 2800},
+        "首饰": {"大刷": ps.period(before - 600), "单价": 3200}}}}
+    path.write_text(json.dumps(old), encoding="utf8")
+    assert ps.shelf_prices(folder, "diyu.merchant", before) == {"纸钱": 2800}
+    with patch.object(ps, "time", return_value=before):
+        ps.record_price("test", "changan.merchant", "佛珠", 6000)
+    maps = json.loads(path.read_text("utf8"))[ps.period(before)]
+    assert set(maps) == {"地府", "长安城"}
+    assert maps["地府"]["地府商人"]["商品"]["纸钱"]["单价"] == 2800
+    assert not ps.shelf_prices(folder, "diyu.merchant", after)
+    with patch.object(ps, "time", return_value=after):
+        ps.record_price("test", "diyu.merchant", "纸钱", 2600)
+    assert list(json.loads(path.read_text("utf8"))) == [ps.period(after)]
+    assert ps.shelf_prices(folder, "diyu.merchant", after) == {"纸钱": 2600}
+    assert price_book(folder, before, ps.SECOND_REFRESH) == {}
+    assert sum(len(p.read_text("utf8").splitlines()) for p in (folder / "history").glob("*.jsonl")) == 2
+
+
+def test_grouped_snapshot_keeps_sell_only_goods_out_of_shelf(logs):
+    folder = logs / "prices"
+    folder.mkdir(parents=True)
+    pid = "diyu.merchant"
+    old = {ps.period(120): {"地府": {"地府商人": {
+        "商人ID": pid, "买价": {"纸钱": {"单价": 2800, "记录时间": ps.local_time(100)}},
+        "卖价": {"香油": {"单价": 4300, "记录时间": ps.local_time(110)}}}}}}
+    path = folder / "latest.json"
+    path.write_text(json.dumps(old), encoding="utf8")
+    ps.record_price("test", pid, "纸钱", 2300, True)
+    items = json.loads(path.read_text("utf8"))[ps.period(120)]["地府"]["地府商人"]["商品"]
+    assert items["香油"]["单价"] is None
+    assert items["香油"]["回收价"]["时间未知"]["价格"] == 4300
+    assert items["纸钱"]["单价时间"] == ps.local_time(100)
+    assert items["纸钱"]["回收价"]["二刷后"]["记录时间"] == ps.local_time(120)
+    assert ps.shelf_prices(folder, pid, 120) == {"纸钱": 2800}
+
+
+def test_repurchase_quotes_keep_both_stages(logs):
+    folder = logs / "prices"
+    pid = "diyu.merchant"
+    for stamp, price in [(82, 2200), (83, 2300), (84, 2350)]:
+        ps.save_price(folder, stamp, "test", pid, "地府", "地府商人", "纸钱", price, True, "01:23")
+    items = json.loads((folder / "latest.json").read_text("utf8"))[ps.period(84)]["地府"]["地府商人"]["商品"]
+    assert items["纸钱"]["回收价"]["二刷前"]["价格"] == 2200
+    assert items["纸钱"]["回收价"]["二刷后"]["价格"] == 2350
+    assert price_book(folder, 84, "01:23", selling=True)[pid]["卖价"] == {"纸钱": 2350}
+
+
+def test_cache_reads_only_once_and_tracks_writes(logs):
+    from mhxy.core import records
+
+    prices, trades = logs / "prices", logs / "trades"
+    pid = "diyu.merchant"
+    ps.record_price("test", pid, "纸钱", 2800, True)
+    save_trade(trades, 120, "test", "核对", 银票=1072, 持货={"纸钱": 16})
+    records._snapshot.cache_clear()
+    records._history.cache_clear()
+    with patch.object(records.json, "loads", wraps=json.loads) as parse:
+        for _ in range(10):
+            assert latest_trade(trades)["持货"].pop("纸钱") == 16
+            assert records.latest_prices(prices).pop(ps.period(120))
+            assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"].pop("纸钱") == 2800
+        assert parse.call_count == 3
+        ps.record_price("test", pid, "纸钱", 3000, True)
+        save_trade(trades, 121, "test", "核对", 银票=2000)
+        assert latest_trade(trades)["银票"] == 2000
+        assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"]["纸钱"] == 3000
+        assert parse.call_count == 3
+
+
+def test_cache_external_edits_and_failed_write(logs):
+    from pathlib import Path
+
+    folder = logs / "trades"
+    save_trade(folder, 120, "test", "核对", 银票=42000)
+    with patch.object(Path, "replace", side_effect=OSError("failed")), pytest.raises(OSError):
+        save_trade(folder, 121, "test", "核对", 银票=1072)
+    assert latest_trade(folder)["银票"] == 42000
+    (folder / "latest.json").write_text(json.dumps({"记录时间": "external", "银票": 1}), encoding="utf8")
+    assert latest_trade(folder)["银票"] == 1
+    (folder / "latest.json").unlink()
+    assert latest_trade(folder)["银票"] == 42000
+
+    prices = logs / "prices"
+    ps.record_price("test", "diyu.merchant", "纸钱", 2800, True)
+    assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)
+    next((prices / "history").glob("*.jsonl")).write_text("", encoding="utf8")
+    assert not price_book(prices, 120, ps.SECOND_REFRESH, selling=True)
+
+
+@pytest.mark.parametrize("counts,expected", [((16, 16), 16), ((1, 16), None), ((None, None), None)])
+def test_bag_count_optional(logs, counts, expected):
+    task = Mock(ticket_id="test")
+    task._wait.side_effect = lambda check, *a, **kw: check() or check()
+    task.current_map.return_value = "地府"
+    with patch.object(ps, "shop_numbers", return_value=(1072, {})), patch.object(
+            ps, "cargo_slots", side_effect=[{"纸钱": (16, n)} for n in counts]):
+        cash, _, cargo = ps.Task._shop_state(task, None, {})
+    assert cash == 1072 and cargo == {"纸钱": (16, expected)}
+    state = latest_trade(logs / "trades")
+    assert state["持货"] == {"纸钱": expected}
+    assert ps.sale_market(state["持货"]) == "beiju"
+    offer = ps.best_sale({"商人": {"纸钱": 3000}, "货商": {"纸钱": 3500}}, "纸钱", expected)
+    assert offer.merchant == "货商"
+    assert offer.total == (56000 if expected else None)

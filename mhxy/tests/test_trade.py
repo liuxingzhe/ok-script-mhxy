@@ -85,6 +85,11 @@ def test_paper_trade_frames():
     after, boxes = shot("183733_692", 2562, 1479, 488, (394, 181, 14))
     cargo = cargo_slots(after, boxes, vision)
     assert cargo == {"纸钱": (11, 14)}
+    from unittest.mock import patch
+    with patch.object(vision, "goods_icon", wraps=vision.goods_icon) as match:
+        assert cargo_slots(after, boxes, vision, target="纸钱") == {"纸钱": (11, None)}
+        assert match.call_count == 1
+    assert cargo_slots(after, boxes[:-1], vision) == {"纸钱": (11, None)}
     assert money - cost*14 == shop_numbers(boxes, {})[0]
     assert selected_price(after, boxes, 11, selling=True) == 1479
     assert selected_price(after, boxes, 16, selling=True) is None

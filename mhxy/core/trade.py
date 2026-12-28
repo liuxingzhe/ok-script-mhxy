@@ -29,17 +29,17 @@ class Order:
     merchant: str
     item: str
     price: int
-    quantity: int
+    quantity: int | None
 
     @property
     def total(self):
-        return self.price * self.quantity
+        return self.price * self.quantity if self.quantity is not None else None
 
 
 def best_sale(quotes, item, quantity):
     """卖价必须来自实际行囊报价，不能从货架买价反推。"""
     if type(quantity) is not int or quantity <= 0:
-        return None
+        quantity = None
     offers = (Order(shop, item, prices[item], quantity) for shop, prices in quotes.items()
               if type(prices.get(item)) is int and prices[item] > 0)
     return max(offers, key=lambda order: order.price, default=None)

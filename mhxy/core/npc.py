@@ -91,14 +91,14 @@ class NpcInteraction:
             return self._target(pid, walking=True)
         self.f9_used = False
         self.next_frame()
-        if point["type"] != "npc" or not self._scene(scene):
+        if point["type"] != "npc" or not self.in_map(scene):
             return
         box = self._npc(point["yolo_class"])
         if box and not self._overlaps_player(box):
             return
         self._step_aside()
         self.next_frame()
-        if self._scene(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.blocked(self.frame):
+        if self.in_map(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.blocked(self.frame):
             self._hide_players()
 
     def _hide_players(self):
@@ -130,12 +130,12 @@ class NpcInteraction:
             except TargetChanged as error:
                 self.next_frame()
                 scene = self.npc_vision.read_scene(before)
-                if attempt or not scene or not self._scene(scene) or not scene_still(before, self.frame):
+                if attempt or not scene or not self.in_map(scene) or not scene_still(before, self.frame):
                     save_timeout(self.frame, f"让位失败 {point}，{error}", self.npc_vision)
                     raise
 
     def _prepare_retry(self, pid, box):
-        if not self._scene(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
+        if not self.in_map(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
             return False
         point = WORLD.points[pid]
         if is_merchant(point):
@@ -155,7 +155,7 @@ class NpcInteraction:
             before = self.frame
             self.sleep(.45)
             self.next_frame()
-            if not self._scene(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
+            if not self.in_map(pid.split(".")[0]) or self.npc_vision.blocked(self.frame):
                 return False
             hits = self.npc_vision.detect(self.frame)
             if any(h["name"].endswith("窗口") for h in hits):
@@ -203,7 +203,7 @@ class NpcInteraction:
                     raise RuntimeError(f"{name}识别不唯一")
             else:
                 box = self._wait(lambda: self._npc(name), f"未唯一识别{name}")
-            self._click_once(npc_box(box, WORLD.points[pid]), name)
+            self.click_target(pid, box)
             return self._wait(option, reason, timeout=rule["timeout"])
         point = WORLD.points[pid]
         merchant = is_merchant(point)
@@ -219,9 +219,7 @@ class NpcInteraction:
                         box = located if not attempt and located is not None else self._target(
                             pid, walking=bool(attempt and WORLD.navigation(pid) != "visible"))
                     last_box = box
-                    if trace:
-                        trace.target(box, self.executor.method)
-                    self._click_once(npc_box(box, point, retry=attempt), point["name"])
+                    self.click_target(pid, box, retry=attempt, trace=trace)
                     return self._wait(option, reason, timeout=rule["timeout"])
             except (InteractionTimeout, TargetChanged) as error:
                 if last_box is None or (box is None and not merchant):
@@ -244,6 +242,15 @@ class NpcInteraction:
                 save_timeout(getattr(capture, "decision_frame", None), reason, getattr(self, "npc_vision", None))
             raise InteractionTimeout(reason)
         return result
+
+    def click_target(self, pid, box=None, *, retry=0, trace=None):
+        """场景目标共用定位、遮挡恢复、落点和点击记录。已定位时复用检测框。"""
+        point = WORLD.points[pid]
+        if box is None:
+            box = self._target(pid)
+        if trace:
+            trace.target(box, self.executor.method)
+        self._click_once(npc_box(box, point, retry=retry), point["name"])
 
     def _click_once(self, box, label):
         interaction = getattr(getattr(self, "executor", None), "interaction", None)
@@ -295,7 +302,7 @@ class NpcInteraction:
         previous = None
         misses = 0
         merchant = is_merchant(point)
-        arrived = stable(lambda: self._scene(portal_destination))
+        arrived = stable(lambda: self.in_map(portal_destination))
         source_name = WORLD.scene(scene)["name"]
         other_scene = stable(lambda: self.npc_vision.read_scene(self.frame))
         if not retry and not portal_destination and (walking or WORLD.navigation(pid) != "coordinate"):
@@ -303,19 +310,17 @@ class NpcInteraction:
         can_step = not retry and not probe and not self.f9_used
         hid_stalls = False
         stopped = None
-        missing_since = None
 
         def detect():
-            nonlocal previous, misses, can_step, stopped, hid_stalls, missing_since
+            nonlocal previous, misses, can_step, stopped, hid_stalls
             now = monotonic() if merchant or (walking and can_step) else None
             if portal_destination and arrived():
                 return True
-            if not self._scene(scene):
+            if not self.in_map(scene):
                 if portal_destination and not probe:
                     actual = other_scene()
                     if actual and actual not in (portal_destination, source_name):
                         raise InteractionTimeout(f"过图后位于{actual}，预期{portal_destination}")
-                missing_since = None
                 stopped = None
                 previous = None
                 return None
@@ -330,10 +335,10 @@ class NpcInteraction:
                 x, y = WORLD.position(pid)
                 if max(abs(position[1]-x), abs(position[2]-y)) > 7:
                     box = None
-            if (not hid_stalls and not probe and (scene == "aolai" or portal_destination or (box is None and self.f9_used and misses >= 3))
+            if (not hid_stalls and not probe and (box is None or portal_destination)
                     and stalls_visible(self.frame) and not self.npc_vision.blocked(self.frame)):
                 self.executor.interaction.press_alt_h()
-                previous = stopped = missing_since = None
+                previous = stopped = None
                 hid_stalls = True
                 self.sleep(.4)
                 return None
@@ -345,7 +350,7 @@ class NpcInteraction:
                 if (not probe and not self.f9_used and
                         (hid_stalls or (box.x+box.width > tx and box.y+box.height > ty))):
                     self._hide_players()
-                    previous = stopped = missing_since = None
+                    previous = stopped = None
                     self.sleep(.4)
                     return None
                 if (abs(x-w//2) > w//5 or abs(y-h//2) > h//4) and not (
@@ -355,28 +360,35 @@ class NpcInteraction:
             if box is None:
                 previous = None
                 misses += 1
-                if (walking or portal_destination) and self.f9_used and not probe and not can_step:
-                    stamp = now if now is not None else monotonic()
-                    if missing_since is None:
-                        missing_since = stamp, self.frame
-                    elif stamp - missing_since[0] >= 5:
-                        if scene_still(missing_since[1], self.frame):
-                            raise InteractionTimeout(f"停步后未找到{point['name']}")
-                        missing_since = stamp, self.frame
-                if can_step:
-                    stamp = now if now is not None else monotonic()
-                    if stopped is None:
-                        stopped = stamp, self.frame
-                    elif stamp - stopped[0] >= 1.2:
-                        if scene_still(stopped[1], self.frame):
-                            can_step = False
-                            misses = 0
-                            self._step_aside(portal_side(self.frame) if portal_destination else None)
+                if probe:
+                    return None
+                if not can_step and not self.f9_used:
+                    if misses >= 3 and not self.npc_vision.blocked(self.frame):
+                        self._hide_players()
+                    return None
+                if not can_step and not (walking or portal_destination):
+                    return None
+
+                # 所有场景目标共用一个观察周期。移动中只隐藏玩家，停稳才让位。
+                stamp = now if now is not None else monotonic()
+                if stopped is None:
+                    stopped = stamp, self.frame
+                elif stamp - stopped[0] >= (1.2 if can_step else 2.5):
+                    if self.npc_vision.blocked(self.frame):
                         stopped = None
-                elif not probe and misses >= 3 and not self.f9_used:
-                    self._hide_players()
+                        return None
+                    if scene_still(stopped[1], self.frame):
+                        if not can_step:
+                            raise InteractionTimeout(f"停步后未找到{point['name']}")
+                        can_step = False
+                        misses = 0
+                        self._step_aside(portal_side(self.frame) if portal_destination else None)
+                    elif not self.f9_used:
+                        self._hide_players()
+                        self.sleep(.4)
+                    stopped = None
                 return None
-            stopped = missing_since = None
+            stopped = None
             misses = 0
             x, y = box.center()
             if previous:

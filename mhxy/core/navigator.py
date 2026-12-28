@@ -5,7 +5,7 @@ from mhxy.core.world_map import WORLD
 from mhxy.core.click import DIALOG
 from mhxy.core.mouse import TargetChanged
 from mhxy.core.vision import diyu_entrance_visible
-from mhxy.core.npc import InteractionTimeout, NpcInteraction, npc_box, trace_task
+from mhxy.core.npc import InteractionTimeout, NpcInteraction, trace_task
 from mhxy.core.checks import stable, text_at
 
 
@@ -30,10 +30,32 @@ def plan_route(start, target, *, carrying_ticket=False, allowed=None):
     raise RuntimeError(f"无可用路线 {start} → {target}")
 
 
+_MAP_LABEL = re.compile(
+    r"^(" + "|".join(re.escape(m["name"]) for m in WORLD.maps.values()) + r")(?:\[\d{1,3}[,，]\d{1,3}\])?$"
+)
+
+
 class Navigator(NpcInteraction):
+    npc_vision = None
     carrying_ticket = False
     # 只开放已接入寻路、对话及到达检查的路段。
     routes = {edge["id"] for links in WORLD.links.values() for edge in links if edge.get("enabled") is True}
+
+    def current_map(self):
+        """返回当前帧的正式地图名。地图栏不清楚时返回 None。"""
+        if self.npc_vision is not None:
+            return self.npc_vision.read_scene(self.frame)
+        boxes = self.ocr(x=18/640, y=25/480, to_x=137/640, to_y=43/480, match=_MAP_LABEL)
+        if len(boxes) == 1 and (match := _MAP_LABEL.fullmatch(boxes[0].name)):
+            return match[1]
+        return None
+
+    def in_map(self, scene):
+        return self.current_map() == WORLD.scene(scene)["name"]
+
+    def require_map(self):
+        return self.current_map() or self._wait(
+            stable(self.current_map), "未确认起点地图，请检查左上角地图名称", timeout=3)
 
     def _approach(self, pid):
         scene = pid.split(".")[0]
@@ -49,7 +71,7 @@ class Navigator(NpcInteraction):
         except InteractionTimeout:
             # 人物已停下但没有找到目标。只重走，不重发对话选项。
             self.next_frame()
-            if not self._scene(scene) or self.npc_vision.blocked(self.frame):
+            if not self.in_map(scene) or self.npc_vision.blocked(self.frame):
                 raise
             self.walker.start_walk(scene, *WORLD.position(pid))
             return self._target(pid, walking=True)
@@ -62,10 +84,7 @@ class Navigator(NpcInteraction):
             WORLD.position(target)
         if start is None:
             self.next_frame()
-            start = self.npc_vision.read_scene(self.frame)
-            if not start:
-                start = self._wait(stable(lambda: self.npc_vision.read_scene(self.frame)),
-                                   "未确认起点地图，请检查左上角地图名称", timeout=3)
+            start = self.require_map()
         for attempt in range(2):
             route = plan_route(start, goal, carrying_ticket=self.carrying_ticket, allowed=self.routes)
             for destination, edge in route:
@@ -76,12 +95,9 @@ class Navigator(NpcInteraction):
                     source = WORLD.scene(edge["from"].split(".")[0])["name"]
 
                     def landed():
-                        if self._scene(destination):
-                            return destination
-                        if getattr(self, "npc_vision", None) is not None:
-                            scene = self.npc_vision.read_scene(self.frame)
-                            if scene != source:
-                                return scene
+                        scene = self.current_map()
+                        if scene != source:
+                            return scene
 
                     actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
                     if actual != destination:
@@ -94,7 +110,7 @@ class Navigator(NpcInteraction):
         if point:
             if not route and WORLD.navigation(target) == "tab" and "trade" in point["uses"]:
                 self.next_frame()
-                nearby = self._npc(point["name"], point["yolo_class"]) if self._scene(goal) else None
+                nearby = self._npc(point["name"], point["yolo_class"]) if self.in_map(goal) else None
                 if nearby:
                     x, y = nearby.center()
                     h, w = self.frame.shape[:2]
@@ -118,7 +134,7 @@ class Navigator(NpcInteraction):
         source = pid.split(".")[0]
 
         def arrived():
-            if self._scene(destination):
+            if self.in_map(destination):
                 return True
             if edge.get("click_portal") and self.npc_vision.is_battle_scene(self.frame):
                 raise RuntimeError("步行过图遇到战斗")
@@ -133,7 +149,7 @@ class Navigator(NpcInteraction):
                 self.f9_used = False
                 if pid == "guojing.diyu_exit":
                     self.next_frame()
-                    probe = self._scene(source) and diyu_entrance_visible(self.frame)
+                    probe = self.in_map(source) and diyu_entrance_visible(self.frame)
             relocate = False
             for attempt in range(2):
                 try:
@@ -155,16 +171,14 @@ class Navigator(NpcInteraction):
                                 box = self._target(pid)
                             if box is True:
                                 return
-                            if trace:
-                                trace.target(box, self.executor.method)
-                            self._click_once(npc_box(box, WORLD.points[pid]), name)
+                            self.click_target(pid, box, trace=trace)
                         self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
                         return
                 except (TargetChanged, InteractionTimeout) as error:
                     if attempt or not tab:
                         raise
                     self.next_frame()
-                    if not self._scene(source) or self.npc_vision.blocked(self.frame):
+                    if not self.in_map(source) or self.npc_vision.blocked(self.frame):
                         raise
                     relocate = click and box is not None and isinstance(error, TargetChanged)
                     if relocate and not self.f9_used:

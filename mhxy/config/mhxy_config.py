@@ -18,7 +18,7 @@ config = {
     "config_folder": str(ROOT / "configs" / "mhxy"),
     "screenshots_folder": str(ROOT / "screenshots"),
     "custom_tabs": [["mhxy.ui.hdmi_preview", "HdmiPreviewTab"]],
-    "onetime_tasks": [[f"mhxy.task.{name}", "Task"] for name in TASKS],
+    "onetime_tasks": [["mhxy.task.paoshang", "ReceiveTicket"]],
     "mcp": {"enabled": False, "artifact_directory": str(ROOT / "logs" / "mcp")},
     "ocr": {"default": {"lib": "onnxocr", "params": {"use_npu": False}}},
     "windows": {

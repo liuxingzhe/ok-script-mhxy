@@ -97,7 +97,7 @@ def test_portal_records_occlusion_and_arrival(setup_trace, monkeypatch):
     nav.executor = SimpleNamespace(method=capture, interaction=interaction)
     nav.next_frame = Mock()
     nav.frame = capture.decision_frame
-    nav._scene = Mock(return_value=True)
+    nav.in_map = Mock(return_value=True)
     nav.walker = Mock()
 
     def assert_detached(*args):

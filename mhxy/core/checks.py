@@ -14,7 +14,19 @@ def scene_still(before, after):
     changed = (np.abs(a.astype(np.int16) - b) > 14).mean(axis=(2, 3))
     # 无纹理地块不能证明静止。左右两侧都要有足够的稳定地形。
     still = (changed < .12) & (a.std(axis=(2, 3)) > 10)
-    return still[:, :3].sum() >= 3 and still[:, 3:].sum() >= 3
+    if still[:, :3].sum() >= 3 and still[:, 3:].sum() >= 3:
+        return True
+
+    # 人群和坐骑会覆盖大块地面。只在左、中、右都有多处纹理保持原位时接受。
+    def patches(frame):
+        gray = cv2.cvtColor(frame[80:320, 32:464], cv2.COLOR_BGR2GRAY)
+        return gray.reshape(10, 24, 18, 24).transpose(0, 2, 1, 3)
+
+    a, b = patches(before), patches(after)
+    changed = (np.abs(a.astype(np.int16) - b) > 14).mean(axis=(2, 3))
+    fixed = (changed < .08) & (a.std(axis=(2, 3)) > 10)
+    return all(part.sum() >= 4 and part.any(axis=1).sum() >= 2
+               for part in np.split(fixed, 3, axis=1))
 
 
 def text_at(boxes, pattern, bounds):
