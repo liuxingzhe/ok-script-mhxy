@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import numpy as np
 
 from mhxy.ui.live import read_view, preview_tip
-from mhxy.core.vision import template
+from mhxy.core.mouse import Mouse
 
 
 class LiveViewTest(TestCase):
@@ -23,14 +23,15 @@ class LiveViewTest(TestCase):
         bot.vision.extract_windows.return_value = []
         self.assertIsNone(read_view(bot, 6))
 
-    def test_current_frame_required_for_cursor_overlay(self):
-        frame = np.zeros((480, 640, 3), np.uint8)
-        icon = template("cursor.png")
-        h, w = icon.shape[:2]
-        frame[80:80+h, 100:100+w] = icon[:, :, :3]
-        self.assertEqual(preview_tip(frame, (95, 84)), (101, 81))
-        frame.fill(0)
-        self.assertIsNone(preview_tip(frame, (101, 81)))
+    def test_preview_only_reuses_recent_mouse_measurements(self):
+        mouse = Mock(origin=(10, 20), trace=None)
+        Mouse._record_hover(mouse, (111, 101))
+        now = mouse.last_tip[2]
+        self.assertEqual(preview_tip(mouse.last_tip, mouse.origin, now), (101, 81))
+        self.assertIsNone(preview_tip(mouse.last_tip, (11, 20), now))
+        self.assertIsNone(preview_tip(mouse.last_tip, mouse.origin, now+.4))
+        Mouse._record_hover(mouse, None)
+        self.assertIsNone(preview_tip(mouse.last_tip, mouse.origin, now))
 
 
 def test_click_during_warmup_and_task_failure(tmp_path, monkeypatch):
@@ -48,6 +49,7 @@ def test_click_during_warmup_and_task_failure(tmp_path, monkeypatch):
     app = QApplication.instance() or QApplication([])
     capture = Mock(exit_event=Event(), decision_frame=None)
     frame = np.zeros((480, 640, 3), np.uint8)
+    capture.bot.hardware.last_tip = None
     capture.bot.capture.rate.fps = 60
     capture.bot.vision.detect.return_value = []
     clicked = Event()

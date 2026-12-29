@@ -225,8 +225,8 @@ def test_walk_clicks_once_and_confirms_twice(mode):
     panels = [None] + [changan_panel()] * (2 if mode == "auto" else 3) + [None]
     if mode == "left":
         from mhxy.core.mouse import TargetChanged
-        interaction.click.side_effect = [None, TargetChanged(), None]
-        panels.insert(-1, changan_panel())
+        interaction.click.side_effect = [None, TargetChanged(), TargetChanged(), None]
+        panels[-1:-1] = [changan_panel(), changan_panel()]
     with patch("mhxy.core.tab_map.locate_tab", side_effect=panels):
         assert Walker(capture, interaction).walk("长安城", 385, 268) == ("长安城", 386, 268)
     click = interaction.click.call_args_list[0]
@@ -235,11 +235,11 @@ def test_walk_clicks_once_and_confirms_twice(mode):
     u, v = click.args
     assert l <= u <= r and t <= v <= b and l < r and t < b
     interaction.press_tab.assert_called_once_with()
-    assert interaction.click.call_count == {"auto": 1, "right": 2, "left": 3}[mode]
+    assert interaction.click.call_count == {"auto": 1, "right": 2, "left": 4}[mode]
     if mode != "auto":
         x, y = interaction.click.call_args.args
         assert interaction.click.call_args.kwargs["key"] == mode
-        assert (123 <= x <= 203 and 55 <= y <= 66) if mode == "right" else (586 <= x <= 594 and 57 <= y <= 65)
+        assert (54 <= y <= 68 or 388 <= y <= 394) if mode == "right" else (586 <= x <= 594 and 57 <= y <= 65)
         assert changan_panel().close_box_at(x, y, mode)
         assert not changan_panel().close_box_at(x, 425, "right")
 
@@ -617,13 +617,13 @@ def test_no_tab_exit_retries_only_before_press(sent):
         assert [c.args[0].x for c in nav._click_once.call_args_list] == [400, 402]
 
 
-def test_narrow_map_close_avoids_title_and_accepts_partial_occlusion():
+def test_narrow_map_close_spans_title_and_accepts_partial_occlusion():
     frame = shot("地府跑北俱/win1_20261212_183917_973.png")
     panel = locate_tab(frame)
     left, top = panel.bounds[:2]
     x, y = left-10+157-21, top-56
     title, key = panel.close_areas()[0]
-    assert key == "right" and title.x + title.width - 1 + 31 < x
+    assert key == "right" and title.x < x < title.x + title.width < panel.close_areas()[-1][0].x
     frame[y:y+14, x+17:x+22] = 255 - frame[y:y+14, x+17:x+22]
     assert locate_tab(frame) == panel
     frame[y+29:y+43, x+62:x+104] = 0
@@ -648,7 +648,10 @@ def test_map_close_rectangles_follow_panel(left, top):
         x, y = box.x, box.y
         r, b = x+box.width-1, y+box.height-1
         assert box.width > 1 and box.height > 1
-        assert (x, y) == ((left+75, top-55) if key == "right" else (left+538, top-53))
+        if key == "right":
+            assert (x, y) in [(left+33, top-56), (max(40, left), top+278)]
+        else:
+            assert (x, y) == (left+538, top-53)
         for u, v in [(x, y), (r, b), (x, b), (r, y)]:
             assert panel.close_box_at(u, v, key)
         for u, v in [(x-1, y), (r+1, b), (x, y-1), (r, b+1)]:
@@ -697,3 +700,33 @@ def test_beiju_transfer_dialog_and_return():
         assert WORLD.points[edge["from"]]["yolo_class"] == npc
         assert edge["prompt"] == prompt
         assert edge["option_text"] == "是的，我要去"
+
+@pytest.mark.parametrize("state", ["visible", "missing", "moving", "arrived"])
+def test_walk_portal_timeout_rechecks_current_scene(state):
+    from mhxy.core.recovery import InteractionTimeout
+    from ok.feature.Box import Box
+
+    nav = Navigator()
+    nav.walker = Mock()
+    nav.executor = Mock()
+    nav.next_frame = nav.sleep = Mock()
+    nav.npc_vision = Mock()
+    nav.npc_vision.captcha.return_value = False
+    nav.in_map = lambda key: key == "yandong"
+    nav.frame = np.random.default_rng(1).integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    if state == "moving":
+        nav.sleep = Mock(side_effect=lambda _: setattr(nav, "frame", 255-nav.frame))
+    second = {"visible": Box(310, 380, 100, 50), "arrived": True}.get(state)
+    nav._target = Mock(side_effect=[Box(2, 373, 90, 65), second])
+    nav.click_target = Mock()
+    nav._wait = Mock(side_effect=[InteractionTimeout("未确认过图"), True])
+    edge = next(e for e in WORLD.links["yandong"] if e["from"] == "yandong.donghai_exit")
+    if state in ("moving", "missing"):
+        with pytest.raises(InteractionTimeout):
+            nav._transfer(edge, "东海湾")
+    else:
+        nav._transfer(edge, "东海湾")
+    nav.walker.start_walk.assert_called_once()
+    assert nav.click_target.call_count == (2 if state == "visible" else 1)
+    if state == "visible":
+        assert nav.click_target.call_args.args[1] is second

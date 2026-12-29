@@ -32,15 +32,17 @@ class TabMap:
         return cv2.cvtColor(frame[t+(b-t)//4:b:3, l:r:3], cv2.COLOR_BGR2GRAY)
 
     def close_areas(self):
-        left, top, right, _ = self.bounds
+        left, top, right, bottom = self.bounds
         layout = "bottom_bar" if self.scene in ("长安城", "东海岩洞") else "side_bar"
         cross = close_box(CLOSE["map_cross"][layout], (right, top))
-        x, y, width, height = CLOSE["map_title"]
-        if self.scene in PANELS:
-            # 窄地图上同时避开地图名和光标尾部。
-            limit = (PANELS[self.scene][0]+1)//2 - 10 - 7*len(self.scene) - 32
-            width = max(0, min(width, limit-x+1))
-        return close_areas(close_box((x, y, width, height), (left, top)), cross)
+        x, y, gap, height = CLOSE["map_title"]
+        title = close_box((left+x, top+y, cross.x-gap-left-x, height))
+        dy, h = CLOSE["map_footer"][layout]
+        lower = [close_box((left, bottom+dy, right-left, h))]
+        if layout == "side_bar":
+            dx, dy, w = CLOSE["map_sidebar"]
+            lower.append(close_box((right+dx, top+dy, w, bottom-top-dy)))
+        return close_areas(title, cross, *lower)
 
     def close_box_at(self, x, y, button):
         for box, key in self.close_areas():

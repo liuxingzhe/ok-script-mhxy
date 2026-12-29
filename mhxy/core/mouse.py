@@ -28,6 +28,11 @@ def cursor_tip(frame, origin=None):
         x, y = max(0, left-w), max(0, top-h)
         frame = frame[y:top+WINDOW[1]+h, x:left+WINDOW[0]+w]
     hits = locations(frame, "cursor.png", .97)
+    if not hits and origin is not None:
+        # 游戏会裁掉右缘的光标尾部，只在窗口内最后一枚光标宽度查找箭头前半段。
+        edge = left + WINDOW[0] - x
+        strip = frame[top-y:top-y+WINDOW[1], edge-w:edge]
+        hits = [(i+edge-w, j+top-y) for i, j in locations(strip, "cursor.png", .95, cols=13)]
     if len(hits) != 1:
         return None
     left, top, _, _ = cv2.boundingRect(template("cursor.png")[:, :, 3])
@@ -93,6 +98,7 @@ class Mouse:
         self.origin = None
         self.reference = None
         self.last_target = None
+        self.last_tip = None
         self.trace = None
         self._checks = ThreadPoolExecutor(1, thread_name_prefix="cursor-check")
 
@@ -237,8 +243,13 @@ class Mouse:
         return full[top:top+WINDOW[1], left:left+WINDOW[0]]
 
     def _record_hover(self, tip):
-        if self.trace is not None and tip is not None:
-            self.trace.data["实际落点"] = (tip[0]-self.origin[0], tip[1]-self.origin[1])
+        if tip is None:
+            self.last_tip = None
+            return
+        local = tip[0]-self.origin[0], tip[1]-self.origin[1]
+        self.last_tip = self.origin, local, monotonic()
+        if self.trace is not None:
+            self.trace.data["实际落点"] = local
 
     def _verified_frame(self, expected):
         for _ in range(4):
@@ -275,15 +286,18 @@ class Mouse:
             self._move(x, y)
             if self.exit_event.wait(.12):
                 raise RuntimeError("已停止")
-            tip, frame = self._cursor_frame()
-            if locate_tab(frame, panel) != panel:
-                raise RuntimeError("归位期间地图发生变化")
-            if tip and max(abs(tip[0]-x), abs(tip[1]-y)) <= 40:
-                current, frame = self._cursor_frame()
+            previous = None
+            for _ in range(4):
+                tip, frame = self._cursor_frame()
                 if locate_tab(frame, panel) != panel:
                     raise RuntimeError("归位期间地图发生变化")
-                if current == tip:
+                if not tip or max(abs(tip[0]-x), abs(tip[1]-y)) > 40:
+                    previous = None
+                    continue
+                if previous and max(abs(tip[0]-previous[0]), abs(tip[1]-previous[1])) <= 2:
                     return tip, frame
+                previous = tip
+        save_timeout(frame, "光标归位后仍未定位", self.vision)
         raise RuntimeError("光标归位后仍未定位，取消移动")
 
     def _click_bounds(self, x, y, tolerance, option_box):
@@ -330,15 +344,19 @@ class Mouse:
         self.last_target = (self.origin, (x-left, y-top), monotonic(), bounds)
         if self.trace is not None:
             self.trace.data.update(预计落点=self.last_target[1], 修正误差=self.errors)
-        command_x, command_y = x, y
+        # 先在右边界内测出实际偏移，避免首段滑出游戏窗口。
+        command_x, command_y = min(x, left + WINDOW[0] - 40), y
         frame = None
         for _ in range(4):
             if self.exit_event.is_set():
                 raise RuntimeError("已停止")
             if not inside(tip):
                 if frame is None:
-                    self._glide(tip, x, y)
+                    self._glide(tip, command_x, command_y)
                 else:
+                    # 旧帧或误识别会让偏差反复累加。越出游戏区前重新定位，不发送该指令。
+                    if not (left <= command_x < left + WINDOW[0] and top <= command_y < top + WINDOW[1]):
+                        raise CursorLost(f"修正超出游戏窗口，重新定位：光标 {tip}，指令 {(command_x, command_y)}")
                     self._move(command_x, command_y)
                 tip, frame = self._settled(tip)
             dx, dy = x-tip[0], y-tip[1]

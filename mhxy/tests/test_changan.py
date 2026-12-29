@@ -82,13 +82,14 @@ def test_close_shop_retries_only_unsent_move(failures, footer_first):
     task.executor.method.origin = (0, 0)
     move = task.executor.method.bot.hardware.move_verified
     move.side_effect = [TargetChanged()] * failures + [None]
-    with patch("mhxy.core.window_close.getrandbits", return_value=footer_first), patch(
+    with patch("mhxy.core.window_close.choices", side_effect=lambda items, **kw: items[:1]), patch(
+            "mhxy.core.window_close.getrandbits", return_value=footer_first), patch(
             "mhxy.core.window_close.shop_origin", return_value=(10, 5)):
         Task._close_shop(task, {"纸钱": 1})
     task._click_once.assert_called_once()
     box, label = task._click_once.call_args.args
     assert label == "关闭货商"
-    expected = [(258, 51, 400, 62), (183, 425, 427, 436)]
+    expected = [(65, 50, 581, 64), (65, 421, 596, 436)]
     if footer_first:
         expected.reverse()
     expected.append((589, 53, 596, 61))
@@ -96,6 +97,21 @@ def test_close_shop_retries_only_unsent_move(failures, footer_first):
     assert move.call_args.kwargs["option_box"] is box
     assert task._click_once.call_args.kwargs["key"] == ("left" if failures == 2 else "right")
     assert move.call_count == failures+1
+
+
+def test_shop_dark_regions_exclude_controls():
+    from mhxy.core.click import CLOSE
+
+    mask = np.zeros((480, 640), bool)
+    for x, y, w, h in [CLOSE["shop_title"], CLOSE["shop_footer"], *CLOSE["shop_dark"]]:
+        mask[y:y+h, x:x+w] = True
+    assert mask[52, 55:572].all() and mask[425, 55:591].all()
+    assert not mask[70:275].any()
+    for dx in (0, 271):
+        assert not mask[305:414, 193+dx:309+dx].any()
+        assert not mask[334:357, 67+dx:145+dx].any()
+        assert not mask[390:413, 94+dx:147+dx].any()
+        assert mask[320, 84+dx] and mask[375, 84+dx]
 
 
 def test_close_excludes_game_edges_and_does_not_repeat_unknown_result():

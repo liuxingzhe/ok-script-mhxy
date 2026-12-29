@@ -22,8 +22,8 @@ def single_window(vision, full, *, rescan=False):
     return (window["left"], window["top"]), window
 
 
-def locations(frame, name, threshold=.94, *, rows=None):
-    image = template(name)[:rows]
+def locations(frame, name, threshold=.94, *, rows=None, cols=None):
+    image = template(name)[:rows, :cols]
     h, w = image.shape[:2]
     if frame.shape[0] < h or frame.shape[1] < w:
         return []

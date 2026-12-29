@@ -63,8 +63,9 @@ def test_shop_icon_with_announcement():
 
 @pytest.mark.parametrize("tips,moves", [
     ([None, (420, 290), (420, 290)], 1),
-    ([None, (409, 290), None, (372, 258), (372, 258)], 2),
-    ([None]*4, 3),
+    ([None, None, (410, 290), (412, 289)], 1),
+    ([None, (409, 290), None, None, None, (372, 258), (372, 258)], 2),
+    ([None]*13, 3),
 ])
 def test_cursor_recovery_only_moves(tips, moves):
     mouse = Mouse(Mock(), Mock(), Event())
@@ -75,8 +76,9 @@ def test_cursor_recovery_only_moves(tips, moves):
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse._cursor_frame = Mock(side_effect=[(tip, frame) for tip in tips])
     if tips[-1] is None:
-        with pytest.raises(RuntimeError, match="归位"):
+        with patch("mhxy.core.mouse.save_timeout") as save, pytest.raises(RuntimeError, match="归位"):
             mouse.move_verified(420, 290)
+        save.assert_called_once()
     else:
         assert mouse._start_cursor()[0] == tips[-1]
     assert [c.args[0] for c in mouse._send.call_args_list] == [4]*moves
@@ -343,7 +345,8 @@ def test_battle_escape_rechecks_button_before_click(changed):
         mouse._click_button.assert_called_once_with("left")
 
 
-def test_recenter_and_resume_before_single_click():
+@pytest.mark.parametrize("stale", [None, (200, 410), (610, 150)])
+def test_recenter_and_resume_before_single_click(stale):
     from mhxy.core.mouse import CursorLost
 
     mouse = Mouse(Mock(), Mock(), Event())
@@ -358,7 +361,7 @@ def test_recenter_and_resume_before_single_click():
     mouse._click_button = Mock()
     tips = [(150, 100)]
     mouse._cursor_frame = Mock(side_effect=[(p, frame) for p in tips + [None, center, center, center, target]])
-    first = CursorLost("无法确认光标新位置")
+    first = (stale, frame) if stale else CursorLost("无法确认光标新位置")
     mouse._settled = Mock(side_effect=[first, (target, frame)])
     assert mouse.mouse_click(*target) == target
     mouse._move.assert_called_once_with(*center)
@@ -413,6 +416,13 @@ def test_cursor_search_preserves_hdmi_coordinates_at_window_edge():
     assert cursor_tip(full, (200, 100)) == (839, 579)
     full[180:180+h, 300:300+w] = icon
     assert cursor_tip(full, (200, 100)) is None
+
+
+def test_game_clips_cursor_at_tracker_arrow():
+    full = np.zeros((720, 1280, 3), np.uint8)
+    icon = template("cursor.png")[:, :, :3]
+    full[220:220+len(icon), 827:840] = icon[:, :13]
+    assert cursor_tip(full, (200, 100)) == (828, 221)
 
 
 @pytest.mark.parametrize("pid", ["donghai.boatman", "changan.merchant", "vault.manager",

@@ -193,6 +193,21 @@ def test_submission_timeout_keeps_last_real_balance(logs):
     assert latest_trade(folder)["银票"] == 150000
 
 
+def test_resume_unsold_cargo_at_market_when_tracker_misses_ticket(logs):
+    save_trade(logs / "trades", 100, "test", "行囊核对", 银票=2544, 持货={"扇子": None}, 地图="傲来国")
+    task = restart()
+    task.require_map.return_value = "傲来国"
+    task._ticket_active.return_value = False
+    task._market.side_effect = TimeoutError("商人未确认")
+    with pytest.raises(TimeoutError):
+        ps.Task.run(task)
+    task._market.assert_called_once_with("aolai", None)
+    task.goto.assert_not_called()
+    task._receive_ticket.assert_not_called()
+    task._buy_goods.assert_not_called()
+    assert latest_trade(logs / "trades")["持货"] == {"扇子": None}
+
+
 def test_restart_uses_current_ticket_status_for_legacy_record(logs):
     folder = logs / "trades"
     save_trade(folder, 100, "test", "交票待确认", 银票=150000, 持货={})
@@ -206,6 +221,7 @@ def test_restart_uses_current_ticket_status_for_legacy_record(logs):
     task._wait.assert_not_called()
     task._submit_ticket.assert_not_called()
     task._receive_ticket.assert_called_once()
+    assert [call.args[0] for call in task._set_tracker.call_args_list] == [True, True, False]
     task._click_once.assert_not_called()
     state = latest_trade(folder)
     assert state["操作"] == "已交票"
@@ -388,11 +404,13 @@ def test_changan_goods_resume_to_aolai(logs, item):
 @pytest.mark.parametrize("opened", [True, False])
 def test_tracker_toggle_only_once(opened):
     task = Mock()
+    task.executor.method.origin = (622, 261)
     task.npc_vision.captcha.return_value = False
     with patch("mhxy.core.window_close.tracker_open", side_effect=[None, not opened, opened]):
         ps.Task._set_tracker(task, opened)
         ps.Task._set_tracker(task, opened)
     task._click_once.assert_called_once()
+    assert task.executor.method.bot.hardware.move_verified.call_count == int(opened)
 
 
 def test_unknown_tracker_does_not_click():

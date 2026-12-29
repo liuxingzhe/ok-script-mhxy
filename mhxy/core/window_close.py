@@ -1,4 +1,4 @@
-from random import getrandbits
+from random import choices, getrandbits
 
 from ok.feature.Box import Box
 from mhxy.config.goods import REFERENCE_PRICES
@@ -15,13 +15,9 @@ def close_box(rect, origin=(0, 0)):
     return box
 
 
-def close_areas(title, cross, footer=None):
+def close_areas(title, cross, *lower):
     """裁剪到安全区。标题和底部右键，X 最后左键。"""
-    candidates = [(title, "right")]
-    if footer is not None:
-        candidates.append((footer, "right"))
-        if getrandbits(1):
-            candidates.reverse()
+    candidates = [(box, "right") for box in (title, *lower)]
     candidates.append((cross, "left"))
     left, top, width, height = CLOSE["safe"]
     areas = []
@@ -40,6 +36,14 @@ def close_window(areas, attempt):
 
     if not areas:
         raise RuntimeError("没有安全的关窗位置")
+    # 先选一个下方区域，与标题随机换序。保留全部区域供地图复核，不增加重试次数。
+    right = [(box, key) for box, key in areas if key == "right"]
+    if len(right) > 1:
+        lower = choices(right[1:], weights=[b.width*b.height for b, _ in right[1:]])[0]
+        right = [right[0], lower]
+        if getrandbits(1):
+            right.reverse()
+        areas = right + [area for area in areas if area[1] == "left"]
 
     def close(index):
         return attempt(*areas[index], index > 0)
@@ -63,15 +67,26 @@ class WindowActions:
 
     def _set_tracker(self, opened):
         # 同一按钮负责开关，只在确认方向后点一次，避免来回切换。
-        for _ in range(3):
+        box = close_box(CLOSE["tracker_toggle"])
+        for attempt in range(3):
             self.next_frame()
             if self.npc_vision.captcha(self.frame):
                 return
             current = tracker_open(self.frame)
             if current is opened:
                 return
-            if current is not None:
-                self._click_once(close_box(CLOSE["tracker_toggle"]), "展开任务追踪" if opened else "收起任务追踪")
+            if current is None and opened and attempt == 0:
+                # 收起后箭头会自动隐藏，先悬停，下一帧确认方向后再点击。
+                capture = self.executor.method
+                mouse = capture.bot.hardware
+                mouse.origin = capture.origin
+                mouse.reference = self.frame
+                left, top = capture.origin
+                x, y = box.center()
+                mouse.move_verified(left+x, top+y, option_box=box)
+                self.sleep(.2)
+            elif current is not None:
+                self._click_once(box, "展开任务追踪" if opened else "收起任务追踪")
                 self.wait_until(lambda: tracker_open(self.frame) is opened,
                                 time_out=.45, settle_time=0)
                 return
@@ -83,7 +98,8 @@ class WindowActions:
         dx, dy = origin
         areas = close_areas(close_box(CLOSE["shop_title"], origin),
                             close_box(CLOSE["shop_cross"], origin),
-                            close_box(CLOSE["shop_footer"], origin))
+                            close_box(CLOSE["shop_footer"], origin),
+                            *(close_box(rect, origin) for rect in CLOSE["shop_dark"]))
 
         def same_shop():
             pos = shop_origin(frame=self.frame)

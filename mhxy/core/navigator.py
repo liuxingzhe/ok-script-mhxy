@@ -9,7 +9,7 @@ from mhxy.core.vision import diyu_entrance_visible
 from mhxy.core.npc import NpcInteraction, trace_task
 from mhxy.core.diagnostics import Incident
 from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, recover
-from mhxy.core.checks import stable, text_at
+from mhxy.core.checks import scene_still, stable, text_at
 
 
 def plan_route(start, target, *, carrying_ticket=False, allowed=None):
@@ -171,7 +171,11 @@ class Navigator(NpcInteraction):
                 nonlocal box, probe, submitted
                 with trace_task(self, pid, name, attempt) as trace:
                     box = None
-                    if probe and not attempt:
+                    if submitted:
+                        box = self._target(pid, portal_destination=destination, probe=True)
+                        if not box:
+                            raise InteractionTimeout(f"复核未找到{name}，取消再次点击")
+                    elif probe and not attempt:
                         box = self._target(pid, portal_destination=destination, probe=True)
                         probe = diyu_entrance_visible(self.frame)
                     if tab and not box and not probe and not relocate:
@@ -193,11 +197,20 @@ class Navigator(NpcInteraction):
 
             def prepare(attempt, error):
                 nonlocal relocate, probe
-                if submitted or (not tab and not isinstance(error, TargetChanged)):
+                if submitted and not (tab and click):
+                    return False
+                if not tab and not isinstance(error, TargetChanged):
                     return False
                 self.next_frame()
                 if not self.in_map(source) or self.npc_vision.captcha(self.frame):
                     return False
+                if submitted:
+                    # 仅步行光圈可在确认原地停稳后重新找圈，绝不重发传送选项。
+                    before = self.frame
+                    self.sleep(.5)
+                    self.next_frame()
+                    return bool(self.in_map(source) and not self.npc_vision.captcha(self.frame)
+                                and scene_still(before, self.frame))
                 relocate = click and box is not None and isinstance(error, TargetChanged)
                 if relocate and not self.f9_used:
                     self._hide_players()

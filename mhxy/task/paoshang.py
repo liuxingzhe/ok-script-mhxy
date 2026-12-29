@@ -236,10 +236,15 @@ class Task(WindowActions, Navigator, BaseTask):
     def run(self):
         state = self._resume()
         self._set_tracker(True)
-        if not self._ticket_active():
+        active = self._ticket_active()
+        cargo = state.get("持货")
+        if not active and cargo and self.require_map() == WORLD.scene(sale_market(cargo))["name"]:
+            # 追踪栏漏字时，留在卖货地。交易窗会重新核对商人资格、银票和行囊。
+            self.log_info(f"追踪栏未读到白虎任务，仍有持货记录 {cargo}，先在本地商人处核对")
+            state = {**state, "银票": None}
+        elif not active:
             if (state.get("银票") or 0) >= TICKET_GOAL and self.in_map(地图.金库):
                 save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "已交票", 地图=WORLD.scene(地图.金库)["name"])
-            self._set_tracker(False)
             self.goto(人物.白虎堂总管)
             self._set_tracker(True)
             self._receive_ticket()
@@ -323,7 +328,6 @@ class Task(WindowActions, Navigator, BaseTask):
         self.log_info("如出现成语验证请手动完成，并保持任务追踪展开")
         self._ticket_active(after_submit=True)
         save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "已交票", 地图=WORLD.scene(地图.金库)["name"])
-        self._set_tracker(False)
         return True
 
     def _ticket_active(self, *, after_submit=False):

@@ -8,7 +8,6 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QLabel
 
 from mhxy.config.device import WINDOW
-from mhxy.core.mouse import cursor_tip
 from mhxy.core.camera import FrameRate
 from mhxy.core.vision import TerrainOverlay, single_window
 
@@ -38,14 +37,10 @@ def read_view(bot, after, earliest=0):
     return window["frame"], number, stamp, origin, target, bounds
 
 
-def preview_tip(frame, previous):
-    """只在当前帧复核上次光标附近；失配时等待后台全图定位。"""
-    if previous is None:
-        return None
-    x, y = previous
-    left, top = max(0, x-24), max(0, y-24)
-    tip = cursor_tip(frame[top:y+54, left:x+54])
-    return (left+tip[0], top+tip[1]) if tip else None
+def preview_tip(last, origin, now):
+    """仅显示操作时测得的近期落点，不从预览帧查找光标。"""
+    if last and last[0] == origin and 0 <= now-last[2] <= .35:
+        return last[1]
 
 
 def render(frame, number, hits, tip, target, stats, bounds=None, terrain=None):
@@ -88,7 +83,7 @@ def render(frame, number, hits, tip, target, stats, bounds=None, terrain=None):
             x, y = tip
             pen.drawEllipse(x-8, y-8, 16, 16)
             pen.drawPoint(x, y)
-        pen.drawText(10, h+21, f"光标 {tip or '未识别'}")
+        pen.drawText(10, h+21, f"光标 {tip or '—'}")
         if bounds:
             l, t, r, b = bounds
             pen.setPen(AREA)
@@ -133,9 +128,8 @@ def monitor(capture, task):
     stop, bot = capture.exit_event, capture.bot
     rate = FrameRate()
     job = inference = overlay = None
-    cursor_job = tip = last_origin = None
-    next_cursor = next_yolo = 0.
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    next_yolo = 0.
+    with ThreadPoolExecutor(max_workers=3) as pool:
         pending = pool.submit(read_view, bot, 0)
         # 相机连接和模型首次加载并行，主线程继续处理窗口消息。
         warmup = pool.submit(bot.vision.warmup_yolo)
@@ -153,9 +147,6 @@ def monitor(capture, task):
                 if inference and inference.done():
                     overlay = (*source, inference.result())
                     inference = None
-                if cursor_job and cursor_job.done():
-                    tip = cursor_job.result() if cursor_origin == last_origin else None
-                    cursor_job = None
                 if pending.done():
                     next_view = monotonic() + 1 / PREVIEW_FPS
                     result = pending.result()
@@ -164,20 +155,13 @@ def monitor(capture, task):
                         if view.text() != message:
                             logger.warning(message.replace("\n", "，"))
                             view.setText(message)
-                        overlay = tip = last_origin = None
+                        overlay = None
                         after = bot.capture.sequence
                     else:
                         frame, after, stamp, origin, target, bounds = result
                         now = monotonic()
                         rate.tick(now)
-                        if origin != last_origin:
-                            tip = None
-                            last_origin = origin
-                        tip = preview_tip(frame, tip)
-                        if cursor_job is None and now >= next_cursor:
-                            cursor_origin = origin
-                            cursor_job = pool.submit(cursor_tip, frame)
-                            next_cursor = now + (.25 if tip else .05)
+                        tip = preview_tip(bot.hardware.last_tip, origin, now)
                         if warmup is None and inference is None and now >= next_yolo:
                             next_yolo = now + 1 / YOLO_FPS
                             source = (origin, stamp, after)
