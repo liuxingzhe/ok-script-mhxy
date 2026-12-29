@@ -174,6 +174,21 @@ def test_calibration_only_sends_absolute_move():
     assert all(c.args[0] == 4 for c in mouse._send.call_args_list)
 
 
+def test_glide_varies_curve_and_duration_without_changing_endpoint():
+    mouse = Mouse(Mock(), Mock(), Mock())
+    mouse.origin = (0, 0)
+    mouse.exit_event.wait.return_value = False
+    for bend, interval in [(.10, .014), (.18, .018)]:
+        mouse._move = Mock()
+        with patch("mhxy.core.mouse.uniform", side_effect=[bend, interval]), patch(
+                "mhxy.core.mouse.monotonic", return_value=0):
+            mouse._glide((100, 100), 340, 100)
+        points = [call.args for call in mouse._move.call_args_list]
+        assert points[6] == (220, round(100 + 120*bend))
+        assert points[-1] == (340, 100)
+        assert mouse.exit_event.wait.call_args.args[0] == pytest.approx(13*interval)
+
+
 def test_glide_curve_bounds_and_stop():
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (20, 30)
@@ -364,12 +379,15 @@ def test_lost_twice_recenters_before_next_close_area():
     mouse._click_button = Mock()
     mouse._settled = Mock(side_effect=[CursorLost(), CursorLost(), ((420, 475), frame)])
 
-    def attempt(x, y, key, retry):
-        return mouse.mouse_click(100+x, 50+y, button=key)
+    def attempt(box, key, retry):
+        x, y = box.center()
+        return mouse.mouse_click(100+x, 50+y, button=key, option_box=box)
 
-    with patch("mhxy.core.window_close.getrandbits", return_value=0), patch(
-            "mhxy.core.window_close.randint", return_value=320):
-        close_window(close_areas(583, 52, (248, 391), 425), attempt)
+    from mhxy.core.window_close import close_box
+    from mhxy.core.click import CLOSE
+    with patch("mhxy.core.window_close.getrandbits", return_value=0):
+        close_window(close_areas(close_box(CLOSE["shop_title"]), close_box(CLOSE["shop_cross"]),
+                                 close_box(CLOSE["shop_footer"])), attempt)
     assert [call.args for call in mouse._move.call_args_list] == [(420, 290)] * 2
     mouse._click_button.assert_called_once_with("right")
 

@@ -72,15 +72,10 @@ def test_quotes_follow_shelf_order():
     task._close_shop.assert_not_called()
 
 
-@pytest.mark.parametrize("failures, key, lo, hi, row", [
-    (0, "right", 258, 401, 57),
-    (1, "right", 183, 428, 430),
-    (2, "left", 593, 593, 57),
-])
+@pytest.mark.parametrize("failures", [0, 1, 2])
 @pytest.mark.parametrize("footer_first", [False, True])
-def test_close_shop_retries_only_unsent_move(failures, key, lo, hi, row, footer_first):
-    if footer_first and failures < 2:
-        lo, hi, row = (183, 428, 430) if not failures else (258, 401, 57)
+def test_close_shop_retries_only_unsent_move(failures, footer_first):
+    from mhxy.core.click import box_bounds
     from mhxy.core.mouse import TargetChanged
 
     task = Mock()
@@ -90,21 +85,29 @@ def test_close_shop_retries_only_unsent_move(failures, key, lo, hi, row, footer_
     with patch("mhxy.core.window_close.getrandbits", return_value=footer_first), patch(
             "mhxy.core.window_close.shop_origin", return_value=(10, 5)):
         Task._close_shop(task, {"纸钱": 1})
-    task.click.assert_called_once()
-    x, y = task.click.call_args.args
-    assert lo <= x <= hi and y == row
-    assert task.click.call_args.kwargs["key"] == key
+    task._click_once.assert_called_once()
+    box, label = task._click_once.call_args.args
+    assert label == "关闭货商"
+    expected = [(258, 51, 400, 62), (183, 425, 427, 436)]
+    if footer_first:
+        expected.reverse()
+    expected.append((589, 53, 596, 61))
+    assert box_bounds(box) == expected[failures]
+    assert move.call_args.kwargs["option_box"] is box
+    assert task._click_once.call_args.kwargs["key"] == ("left" if failures == 2 else "right")
     assert move.call_count == failures+1
 
 
 def test_close_excludes_game_edges_and_does_not_repeat_unknown_result():
-    from mhxy.core.window_close import close_areas, close_window
+    from mhxy.core.click import box_bounds
+    from mhxy.core.window_close import close_areas, close_box, close_window
 
-    areas = close_areas(607, 42, (250, 390), 450)
-    assert areas == [(250, 390, 42, "right")]
+    areas = close_areas(close_box((250, 38, 141, 9)), close_box((607, 42, 9, 9)),
+                        close_box((173, 450, 245, 12)))
+    assert [(box_bounds(box), key) for box, key in areas] == [((250, 38, 390, 46), "right")]
     attempt = Mock(side_effect=RuntimeError("发送结果未知"))
     with pytest.raises(RuntimeError, match="发送结果未知"):
-        close_window(close_areas(583, 52, (248, 391), 425), attempt)
+        close_window(areas * 2, attempt)
     attempt.assert_called_once()
 
 

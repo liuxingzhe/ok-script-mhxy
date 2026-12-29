@@ -5,6 +5,7 @@
   "_说明_click_defaults": {
     "map_click_radius": "地图选点和悬停校验允许的 [横向, 纵向] 偏差，单位为游戏地图格。例：目标 [396,172]、半径 [3,3]，允许 X 393～399，Y 169～175。",
     "npc_click_ratio": "相对于 YOLO 人物框的 [左, 上, 右, 下] 比例，0～1。例：[0.3,0.3,0.7,0.7] 取中央 40% 宽高。",
+    "terrain": "每个入口单独标定。键为 templates/terrain 下的模板名，值为模板左上角到光圈中心的像素偏移。至少两处吻合才采用。",
     "portal_click_ratio": "传送点识别框内的默认点击比例，顺序同上。",
     "merchant_retry_size": "商人重试时的最大点击框 [宽, 高]，单位像素，不超过该商人的有效点击范围。"
   },
@@ -61,7 +62,8 @@
       "name": "大唐国境",
       "aliases": [],
       "points": [
-        {"id": "guojing.diyu_exit", "name": "地府入口", "type": "portal", "uses": ["transfer"], "position": [48,326], "position_status": "verified", "map_labels": ["地府", "出府"], "map_roi": [0.18,0.16,0.28,0.24], "yolo_class": "传送点"},
+        {"id": "guojing.diyu_exit", "name": "地府入口",
+         "terrain": {"diyu_0": [-63,51], "diyu_1": [-24,-107], "diyu_2": [-103,24]}, "type": "portal", "uses": ["transfer"], "position": [48,326], "position_status": "verified", "map_labels": ["地府", "出府"], "map_roi": [0.18,0.16,0.28,0.24], "yolo_class": "传送点"},
         {"id": "guojing.changan_exit", "name": "长安城入口", "type": "portal", "uses": ["transfer"], "position": [200, 40], "position_status": "verified", "yolo_class": "传送点"},
         {"id": "guojing.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [87, 250], "position_status": "verified", "yolo_class": "驿站老板"},
         {"id": "guojing.guard", "name": "接引守卫", "type": "npc", "uses": ["transfer"], "position": [196, 299], "position_status": "verified", "map_labels": ["赤水洲", "未水洲", "赤水测"], "map_point": [315,116], "map_roi": [0.41,0.18,0.63,0.29], "yolo_class": "接引守卫"}
@@ -124,7 +126,8 @@
       "points": [
         {"id": "aolai.merchant", "name": "傲来商人", "type": "npc", "uses": ["trade"], "position": [183,105], "position_status": "verified", "yolo_class": "商人"},
         {"id": "aolai.goods_merchant", "name": "傲来货商", "type": "npc", "uses": ["trade"], "position": [105,106], "position_status": "verified", "walk_label": "社区车夫", "yolo_class": "商人"},
-        {"id": "aolai.huaguo_exit", "name": "花果山入口", "type": "portal", "uses": ["transfer"], "position": [218,146] ,"position_status": "verified", "map_labels": ["花果山"], "map_point": [480,132], "map_roi": [0.63,0.31,0.75,0.38], "yolo_class": "传送点"},
+        {"id": "aolai.huaguo_exit", "name": "花果山入口",
+         "terrain": {"huaguo_0": [194,90], "huaguo_1": [391,-90], "huaguo_2": [219,-193]}, "type": "portal", "uses": ["transfer"], "position": [218,146] ,"position_status": "verified", "map_labels": ["花果山"], "map_point": [480,132], "map_roi": [0.63,0.31,0.75,0.38], "yolo_class": "传送点"},
         {"id": "aolai.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [58,98] ,"position_status": "verified", "map_labels": ["花果山"], "yolo_class": "驿站老板"}
       ]
     },

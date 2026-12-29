@@ -11,7 +11,7 @@ from mhxy.core.templates import template
 from mhxy.core.click import CLOSE
 from mhxy.core.vision import locations
 from mhxy.core.ui_windows import has_window, window_hits
-from mhxy.core.window_close import close_areas, close_window
+from mhxy.core.window_close import close_areas, close_box, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.diagnostics import save_timeout
 
@@ -33,17 +33,18 @@ class TabMap:
     def close_areas(self):
         left, top, right, _ = self.bounds
         layout = "bottom_bar" if self.scene in ("长安城", "东海岩洞") else "side_bar"
-        cross = right + CLOSE["map_cross_offset"][layout]
-        # 窄地图上，光标尾部也要避开居中的地图名。
-        start, end = CLOSE["map_title"]
+        cross = close_box(CLOSE["map_cross"][layout], (right, top))
+        x, y, width, height = CLOSE["map_title"]
         if self.scene in PANELS:
-            width = PANELS[self.scene][0]
-            end = min(end, (width+1)//2 - 10 - 7*len(self.scene) - 32)
-        return close_areas(cross, top+CLOSE["map_title_y"], (left+start, left+end))
+            # 窄地图上同时避开地图名和光标尾部。
+            limit = (PANELS[self.scene][0]+1)//2 - 10 - 7*len(self.scene) - 32
+            width = max(0, min(width, limit-x+1))
+        return close_areas(close_box((x, y, width, height), (left, top)), cross)
 
-    def can_close(self, x, y, button):
-        return any(a <= x <= b and y == row and button == key
-                   for a, b, row, key in self.close_areas())
+    def close_box_at(self, x, y, button):
+        for box, key in self.close_areas():
+            if key == button and box.x <= x < box.x+box.width and box.y <= y < box.y+box.height:
+                return box
 
     def project(self, x, y):
         u = round(self.origin[0] + self.scale[0] * x)
@@ -333,10 +334,10 @@ class Walker:
         self.close_map(panel)
 
     def close_map(self, panel):
-        def attempt(x, y, key, retry):
+        def attempt(box, key, retry):
             if self._panel_frame(panel, allow_closed=True) is None:
                 return False
-            self.interaction.click(x, y, key=key, expected_panel=panel)
+            self.interaction.click(*box.center(), key=key, expected_panel=panel)
             return True
 
         if not close_window(panel.close_areas(), attempt):

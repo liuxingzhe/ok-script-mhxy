@@ -10,12 +10,16 @@ from PySide6.QtWidgets import QApplication, QLabel
 from mhxy.config.device import WINDOW
 from mhxy.core.mouse import cursor_tip
 from mhxy.core.camera import FrameRate
-from mhxy.core.vision import single_window
+from mhxy.core.vision import TerrainOverlay, single_window
 
 
 logger = logging.getLogger("mhxy.background")
 PREVIEW_FPS = 15
 YOLO_FPS = 5
+STATUS_HEIGHT = 104
+TERRAIN = QColor('#76baff')
+PORTAL = QColor('#ef96ff')
+DETECTION, CURSOR, AREA, TARGET = (QColor(c) for c in ("#58ff75", "#00ffff", "#ffdd00", "#ff5050"))
 
 
 def read_view(bot, after, earliest=0):
@@ -44,22 +48,42 @@ def preview_tip(frame, previous):
     return (left+tip[0], top+tip[1]) if tip else None
 
 
-def render(frame, number, hits, tip, target, stats, bounds=None):
+def render(frame, number, hits, tip, target, stats, bounds=None, terrain=None):
     w, h = WINDOW
-    pixmap = QPixmap(w, h + 56)
+    pixmap = QPixmap(w, h + STATUS_HEIGHT)
     pixmap.fill(QColor("#131922"))
     with QPainter(pixmap) as pen:
         pen.drawImage(0, 0, QImage(frame.data, w, h, frame.strides[0], QImage.Format_BGR888))
-        for hit in hits:
-            x, y, r, b = hit["xyxy"]
-            label = f"{hit['name']} {hit['confidence']:.0%}"
+        def draw_box(x, y, width_px, height_px, label, color):
             width = pen.fontMetrics().horizontalAdvance(label) + 6
             lx, ly = min(x, w-width), max(0, y-21)
-            pen.setPen(QColor("#58ff75"))
-            pen.drawRect(x, y, r-x, b-y)
+            pen.setPen(color)
+            pen.drawRect(x, y, width_px, height_px)
             pen.fillRect(lx, ly, width, 21, QColor(0, 0, 0, 190))
             pen.drawText(lx+3, ly+16, label)
-        pen.setPen(QPen(QColor("#00ffff"), 2))
+        for hit in hits:
+            x, y, r, b = hit["xyxy"]
+            draw_box(x, y, r-x, b-y, f"{hit['name']} {hit['confidence']:.0%}", DETECTION)
+
+        summary = "蓝框 地形匹配"
+        if terrain:
+            scores = []
+            for i, (score, rect) in enumerate(terrain.matches, 1):
+                scores.append(f"{i}号 {score:.2f}")
+                if rect:
+                    draw_box(*rect, f"地形{i} {score:.2f}", TERRAIN)
+            summary = f"{terrain.name}  " + "  ".join(scores)
+            if terrain.center:
+                x, y = terrain.center
+                pen.setPen(QPen(PORTAL, 2))
+                pen.drawEllipse(x-18, y-12, 36, 24)
+                pen.drawText(x-23, y-16, "推算入口")
+        pen.setPen(TERRAIN)
+        pen.drawText(10, h+90, summary)
+        pen.setPen(PORTAL)
+        result = f"推算入口 {terrain.center or '未确认'}  帧 {terrain.number}" if terrain else "紫圈 推算入口"
+        pen.drawText(375, h+90, result)
+        pen.setPen(QPen(CURSOR, 2))
         if tip:
             x, y = tip
             pen.drawEllipse(x-8, y-8, 16, 16)
@@ -67,9 +91,9 @@ def render(frame, number, hits, tip, target, stats, bounds=None):
         pen.drawText(10, h+21, f"光标 {tip or '未识别'}")
         if bounds:
             l, t, r, b = bounds
-            pen.setPen(QColor("#ffdd00"))
+            pen.setPen(AREA)
             pen.drawRect(l, t, r-l, b-t)
-        pen.setPen(QPen(QColor("#ff5050"), 2))
+        pen.setPen(QPen(TARGET, 2))
         if target:
             x, y = target
             pen.drawLine(x-12, y, x+12, y)
@@ -80,6 +104,20 @@ def render(frame, number, hits, tip, target, stats, bounds=None):
             pen.drawText(315, h+21, f"偏差 ({target[0]-tip[0]}, {target[1]-tip[1]}) px")
         pen.drawText(490, h+21, f"识别 {len(hits)}   帧 {number}")
         pen.drawText(10, h+45, stats)
+
+        # 图例放在游戏画面外，颜色和形状与上面的标注一致。
+        for i, (color, label) in enumerate(((DETECTION, "识别结果"), (AREA, "可点击范围"),
+                                            (TARGET, "预计落点"), (CURSOR, "实际光标"))):
+            x, y = 16 + i * (w // 4), h + 64
+            pen.setPen(QPen(color, 2))
+            if color == CURSOR:
+                pen.drawEllipse(x-6, y-6, 12, 12)
+            elif color == TARGET:
+                pen.drawLine(x-6, y, x+6, y)
+                pen.drawLine(x, y-6, x, y+6)
+            else:
+                pen.drawRect(x-6, y-5, 12, 10)
+            pen.drawText(x+13, y+5, label)
     return pixmap
 
 
@@ -90,7 +128,7 @@ def monitor(capture, task):
     view.setWindowTitle(title + " · 正在加载 YOLO，尚未操作游戏")
     view.setText("正在连接 HDMI 并加载 YOLO…")
     view.setAlignment(Qt.AlignCenter)
-    view.setFixedSize(WINDOW[0], WINDOW[1]+56)
+    view.setFixedSize(WINDOW[0], WINDOW[1]+STATUS_HEIGHT)
     view.show()
     stop, bot = capture.exit_event, capture.bot
     rate = FrameRate()
@@ -150,7 +188,10 @@ def monitor(capture, task):
                             hits, label = overlay[3], str(overlay[2])
                         stats = (f"HDMI {bot.capture.rate.fps:.1f} FPS    预览 {rate.fps:.1f} FPS"
                                  f"    帧龄 {(now-stamp)*1000:.0f} ms    YOLO 帧 {label}")
-                        view.setPixmap(render(frame, after, hits, tip, target, stats, bounds))
+                        terrain = capture.terrain_overlay
+                        if not isinstance(terrain, TerrainOverlay) or not terrain.visible(origin, after, now):
+                            terrain = None
+                        view.setPixmap(render(frame, after, hits, tip, target, stats, bounds, terrain))
                         if overlay and overlay[0] == origin and job is None:
                             view.setWindowTitle(title)
                             if task:

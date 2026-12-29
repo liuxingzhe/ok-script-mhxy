@@ -1,6 +1,6 @@
 import struct
 from functools import wraps
-from random import randint, sample
+from random import randint, sample, uniform
 from math import hypot
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
@@ -179,12 +179,15 @@ class Mouse:
         dx, dy = x-sx, y-sy
         distance = hypot(dx, dy)
         left, top = self.origin
-        cx = min(max(sx + dx*.5 - dy*.14, left), left + WINDOW[0]-1)
-        cy = min(max(sy + dy*.5 + dx*.14, top), top + WINDOW[1]-1)
+        # 每段只采样一次，保持段内速度平滑，终点不变。
+        bend = uniform(.10, .18)
+        interval = uniform(.014, .018)
+        cx = min(max(sx + dx*.5 - dy*bend, left), left + WINDOW[0]-1)
+        cy = min(max(sy + dy*.5 + dx*bend, top), top + WINDOW[1]-1)
         steps = 1 if distance < 12 else min(24, 4 + round(distance / 24))
         begin = monotonic()
         for i in range(1, steps+1):
-            if self.exit_event.wait(max(0, begin + (i-1)*.016 - monotonic())):
+            if self.exit_event.wait(max(0, begin + (i-1)*interval - monotonic())):
                 raise RuntimeError("已停止")
             t = i / steps
             t = t*t*(3-2*t)
@@ -431,8 +434,10 @@ class Mouse:
             if self.trace is not None:
                 self.trace.data.update(地图=panel.scene, 目标坐标=map_target, 悬浮坐标=actual)
         else:
-            if panel is not None and not panel.can_close(x-self.origin[0], y-self.origin[1], button):
-                raise RuntimeError("地图点击缺少悬停校验目标")
+            if panel is not None:
+                option_box = panel.close_box_at(x-self.origin[0], y-self.origin[1], button)
+                if option_box is None:
+                    raise RuntimeError("地图点击缺少悬停校验目标")
             tip, frame = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
             if panel is not None:
                 if locate_tab(frame, panel) != panel:

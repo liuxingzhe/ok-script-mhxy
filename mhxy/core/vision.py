@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 from threading import Lock
 from functools import cached_property
 
@@ -56,6 +57,40 @@ class _FrameResult:
                 value = compute(frame)
                 self.frame, self.region, self.value = root, region, value
             return self.value
+
+
+@dataclass(frozen=True)
+class TerrainOverlay:
+    origin: tuple
+    stamp: float
+    number: int
+    name: str
+    matches: tuple
+    center: tuple | None
+
+    def visible(self, origin, number, now):
+        return self.origin == origin and self.number <= number and 0 <= now-self.stamp <= .35
+
+
+def terrain_portal(frame, anchors, matches=None):
+    """用不同地形独立反推光圈中心，单个特征或冲突结果不作为点击依据。"""
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    centers = []
+    for name, (dx, dy) in anchors.items():
+        patch = template(f"terrain/{name}.png")
+        scores = cv2.matchTemplate(gray, patch, cv2.TM_CCOEFF_NORMED)
+        _, score, _, (u, v) = cv2.minMaxLoc(scores)
+        x, y = u+dx, v+dy
+        accepted = score >= .90 and 46 <= x < 594 and 36 <= y < 426
+        if matches is not None:
+            h, w = patch.shape
+            matches.append((score, (u, v, w, h) if accepted else None))
+        if not accepted:
+            continue
+        for px, py in centers:
+            if max(abs(px-x), abs(py-y)) <= 2:
+                return (px+x)//2, (py+y)//2
+        centers.append((x, y))
 
 
 def diyu_entrance_visible(frame):

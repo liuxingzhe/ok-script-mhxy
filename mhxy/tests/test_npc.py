@@ -129,7 +129,7 @@ def test_all_click_boxes_use_same_area(npc, width, height):
     npc.executor.interaction = interaction
     box = Box(100, 100, width, height)
     npc._click_once(box, "确认")
-    interaction.click.assert_called_once_with(*box.center(), option_box=box)
+    interaction.click.assert_called_once_with(*box.center(), option_box=box, key="left")
     npc.click_box.assert_not_called()
     npc.executor.reset_scene.assert_called_once()
 
@@ -556,3 +556,69 @@ def test_portal_behind_tracker_requires_both_arcs_and_fresh_frames(npc):
     assert 529 < l < r < 595 and 96 < t < b < CLICK["tracker"][1]
     npc.frame[96:104, 529:595] = 0
     assert tracker_portal(npc.frame, CLICK["tracker"]) is None
+
+
+@pytest.fixture
+def bound_device(npc):
+    from ok.task.task import BaseTask
+    from mhxy.core.ch9329 import CH9329Interaction
+
+    npc.executor.interaction = Mock(spec=CH9329Interaction)
+    npc.click = BaseTask.click.__get__(npc)
+    npc.check_interval = Mock(return_value=True)
+    npc.logger = Mock()
+    return npc.executor.interaction
+
+
+@pytest.mark.parametrize("key", ["left", "right"])
+def test_point_click_uses_bound_device_once(npc, key, bound_device):
+    assert npc._click_once((224, 320), "测试", key=key, after_sleep=.1)
+    bound_device.click.assert_called_once()
+    assert bound_device.click.call_args.args == (224, 320)
+    assert bound_device.click.call_args.kwargs["key"] == key
+    npc.executor.reset_scene.assert_called_once()
+    npc.sleep.assert_called_once_with(.1)
+    npc.click_box.assert_not_called()
+
+
+def test_uncertain_input_never_falls_back(npc, bound_device):
+    bound_device.click.side_effect = RuntimeError("未确认点击")
+    with pytest.raises(RuntimeError, match="未确认点击"):
+        npc._click_once((224, 320), "测试")
+    bound_device.click.assert_called_once()
+    npc.click_box.assert_not_called()
+
+
+@pytest.mark.parametrize("sample,pid,expected", [
+    (546, "guojing.diyu_exit", (198, 81)),
+    (560, "guojing.diyu_exit", (365, 102)),
+    (1502, "aolai.huaguo_exit", (494, 119)),
+    (1689, "aolai.huaguo_exit", (494, 109)),
+])
+def test_terrain_uses_two_landmarks_and_only_clicks_ring(npc, sample, pid, expected):
+    from pathlib import Path
+    import cv2
+    from mhxy.core.vision import terrain_portal
+    from mhxy.core.npc import npc_box, box_bounds
+    path = Path(__file__).parents[1] / f"train/annotation/npc-v3/capture_{sample:04d}.png"
+    frame = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    point = WORLD.points[pid]
+    anchors = point["terrain"]
+    assert terrain_portal(frame, anchors) == expected
+    assert terrain_portal(frame, dict(list(anchors.items())[:1])) is None
+    other = "guojing.diyu_exit" if pid.startswith("aolai") else "aolai.huaguo_exit"
+    assert terrain_portal(frame, WORLD.points[other]["terrain"]) is None
+
+    del npc._target
+    npc.frame = frame
+    npc.in_map.side_effect = lambda scene: scene == WORLD.point_scene[pid]["id"]
+    npc.f9_used = True
+    npc.wait_until.side_effect = lambda check, **kw: check() or check()
+    npc.npc_vision.detect.return_value = [{"name": "对话窗口"}]
+    assert npc._target(pid, portal_destination="下一站", probe=True) is None
+    npc.npc_vision.detect.return_value = []
+    ring = npc._target(pid, portal_destination="下一站", probe=True)
+    assert ring.center() == expected
+    l, t, r, b = box_bounds(npc_box(ring, point, frame=frame))
+    x, y = expected
+    assert x-23 <= l < r <= x+23 and y-9 <= t < b <= y+9

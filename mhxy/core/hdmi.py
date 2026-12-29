@@ -31,6 +31,7 @@ class HdmiCapture(BaseCaptureMethod):
         self.exit_event = exit_event
         self.window_size = window_size
         self.origin = self.frame_id = None
+        self.frame_stamp = self.terrain_overlay = None
         self.decision_frame = None
 
     def connected(self):
@@ -50,10 +51,10 @@ class HdmiCapture(BaseCaptureMethod):
         snapshot = self.bot.capture.capture_hdmi(with_metadata=True)
         if snapshot is None or self.exit_event.is_set():
             return None
-        full, frame_id, _ = snapshot
+        full, frame_id, stamp = snapshot
         if previous is not None and frame_id <= previous:
             return None
-        self.frame_id = frame_id
+        self.frame_id, self.frame_stamp = frame_id, stamp
         return self.crop_window(full)
 
     def crop_window(self, full):

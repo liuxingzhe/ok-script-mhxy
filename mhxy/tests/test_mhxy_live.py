@@ -77,3 +77,31 @@ def test_click_during_warmup_and_task_failure(tmp_path, monkeypatch):
     logs = tmp_path / "mhxy/logs"
     assert "模拟点击异常" in (logs / "background.log").read_text("utf8")
     assert not list(logs.rglob("*.png"))
+
+
+def test_terrain_overlay_reuses_matches_and_expires(monkeypatch):
+    import cv2
+    from pathlib import Path
+    from PySide6.QtWidgets import QApplication
+    from mhxy.core.vision import terrain_portal, TerrainOverlay, WORLD
+    from mhxy.ui.live import render, TERRAIN, PORTAL
+
+    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    app = QApplication.instance() or QApplication([])
+    path = Path(__file__).parents[1] / "train/annotation/npc-v3/capture_1502.png"
+    frame = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+    matches = []
+    center = terrain_portal(frame, WORLD.points["aolai.huaguo_exit"]["terrain"], matches)
+    overlay = TerrainOverlay((10, 20), 1., 7, "花果山入口", tuple(matches), center)
+    assert overlay.visible((10, 20), 8, 1.2)
+    assert not overlay.visible((11, 20), 8, 1.2)
+    assert not overlay.visible((10, 20), 6, 1.2)
+    assert not overlay.visible((10, 20), 9, 1.4)
+    monkeypatch.setattr(cv2, "matchTemplate", Mock(side_effect=AssertionError))
+    image = render(frame, 8, [], None, None, "", terrain=overlay).toImage()
+    assert center == (494, 119)
+    assert image.pixelColor(512, 119) == PORTAL
+    assert sum(bool(rect) for _, rect in matches) >= 2
+    for score, rect in matches:
+        if rect:
+            assert score >= .90 and image.pixelColor(rect[0], rect[1]+10) == TERRAIN

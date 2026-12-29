@@ -239,9 +239,9 @@ def test_walk_clicks_once_and_confirms_twice(mode):
     if mode != "auto":
         x, y = interaction.click.call_args.args
         assert interaction.click.call_args.kwargs["key"] == mode
-        assert y == 61 and (123 <= x <= 203 if mode == "right" else x == 590)
-        assert changan_panel().can_close(x, y, mode)
-        assert not changan_panel().can_close(x, 425, "right")
+        assert (123 <= x <= 203 and 55 <= y <= 66) if mode == "right" else (586 <= x <= 594 and 57 <= y <= 65)
+        assert changan_panel().close_box_at(x, y, mode)
+        assert not changan_panel().close_box_at(x, 425, "right")
 
 
 def test_walk_retries_stopped_character_once():
@@ -622,7 +622,8 @@ def test_narrow_map_close_avoids_title_and_accepts_partial_occlusion():
     panel = locate_tab(frame)
     left, top = panel.bounds[:2]
     x, y = left-10+157-21, top-56
-    assert panel.close_areas()[0][1] + 31 < x
+    title, key = panel.close_areas()[0]
+    assert key == "right" and title.x + title.width - 1 + 31 < x
     frame[y:y+14, x+17:x+22] = 255 - frame[y:y+14, x+17:x+22]
     assert locate_tab(frame) == panel
     frame[y+29:y+43, x+62:x+104] = 0
@@ -638,3 +639,17 @@ def test_panel_frame_recovers_after_brief_occlusion():
     walker.vision.read_scene.return_value = None
     assert walker._panel_frame(panel, allow_closed=True) is frame
     walker.interaction.click.assert_not_called()
+
+
+@pytest.mark.parametrize("left,top", [(48, 110), (28, 135)])
+def test_map_close_rectangles_follow_panel(left, top):
+    panel = changan_panel(left, top)
+    for box, key in panel.close_areas():
+        x, y = box.x, box.y
+        r, b = x+box.width-1, y+box.height-1
+        assert box.width > 1 and box.height > 1
+        assert (x, y) == ((left+75, top-55) if key == "right" else (left+538, top-53))
+        for u, v in [(x, y), (r, b), (x, b), (r, y)]:
+            assert panel.close_box_at(u, v, key)
+        for u, v in [(x-1, y), (r+1, b), (x, y-1), (r, b+1)]:
+            assert panel.close_box_at(u, v, key) is None

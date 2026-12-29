@@ -8,7 +8,7 @@ from ok.feature.Box import Box
 from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.click import CLICK, GROUND, box_bounds
 from mhxy.core.ui_windows import has_window, tracker_open
-from mhxy.core.vision import portal_glow_matches, portal_side, stalls_visible, tracker_portal
+from mhxy.core.vision import TerrainOverlay, portal_glow_matches, portal_side, stalls_visible, terrain_portal, tracker_portal
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
@@ -122,7 +122,7 @@ class NpcInteraction:
             if not point:
                 return False
             try:
-                return bool(self.click(*point, name="走到 NPC 旁", after_sleep=1.6))
+                return self._click_once(point, "走到 NPC 旁", after_sleep=1.6)
             except TargetChanged as error:
                 self.next_frame()
                 scene = self.npc_vision.read_scene(before)
@@ -248,13 +248,23 @@ class NpcInteraction:
             trace.target(box, self.executor.method)
         self._click_once(npc_box(box, point, retry=retry, frame=self.frame if point["type"] == "portal" else None), point["name"])
 
-    def _click_once(self, box, label):
-        interaction = getattr(getattr(self, "executor", None), "interaction", None)
-        if isinstance(interaction, CH9329Interaction) and isinstance(box, Box):
-            interaction.click(*box.center(), option_box=box)
+    def _click_once(self, target, label, *, key="left", after_sleep=0):
+        """坐标走框架，HDMI 目标框额外保留可点击范围。"""
+        if isinstance(target, (tuple, list)) and len(target) == 2:
+            sent = self.click(*target, key=key, name=label, after_sleep=after_sleep)
+        elif isinstance(target, Box) and isinstance(self.executor.interaction, CH9329Interaction):
+            self.executor.interaction.click(*target.center(), option_box=target, key=key)
             self.executor.reset_scene()
-        elif not self.click_box(box, after_sleep=0):
+            if after_sleep:
+                self.sleep(after_sleep)
+            return True
+        elif key == "left":
+            sent = self.click_box(target, after_sleep=after_sleep)
+        else:
+            raise ValueError("右键操作需要明确的坐标")
+        if not sent:
             raise RuntimeError(f"{label}未执行，停止以免重复提交")
+        return True
 
     def _npc(self, text, yolo_class=None):
         """双机模式用唯一 YOLO 框定位；通用类别额外核对 NPC 名字。"""
@@ -323,8 +333,23 @@ class NpcInteraction:
                 previous = None
                 return None
             position = self.npc_vision.read_position(self.frame) if merchant else None
-            # 到点后直接用唯一的 YOLO 框，交易前由对话标题区分商人和货商。
-            box = self._npc(point["yolo_class"])
+            # 已标定入口优先用地形定位光圈，其他情况沿用 YOLO。
+            center = None
+            if portal_destination and point.get("terrain"):
+                matches = []
+                center = terrain_portal(self.frame, point["terrain"], matches)
+                capture = getattr(getattr(self, "executor", None), "method", None)
+                if getattr(capture, "frame_stamp", None) is not None:
+                    capture.terrain_overlay = TerrainOverlay(
+                        capture.origin, capture.frame_stamp, capture.frame_id, point["name"], tuple(matches), center)
+            if center:
+                if has_window(self.npc_vision.detect(self.frame, windows_only=True)):
+                    previous = None
+                    return None
+                x, y = center
+                box = Box(x-46, y-18, 92, 36, name="传送点")
+            else:
+                box = self._npc(point["yolo_class"])
             if walking and position and position[0] == source_name and not point.get("walk_label"):
                 x, y = WORLD.position(pid)
                 if max(abs(position[1]-x), abs(position[2]-y)) > 7:
@@ -352,7 +377,7 @@ class NpcInteraction:
                     previous = stopped = None
                     self.sleep(.4)
                     return None
-                if (abs(x-w//2) > w//5 or abs(y-h//2) > h//4) and not (
+                if not center and (abs(x-w//2) > w//5 or abs(y-h//2) > h//4) and not (
                     portal_glow_matches(self.frame, self.frame, x, y)
                 ):
                     box = None
