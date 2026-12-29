@@ -589,7 +589,8 @@ class Task(WindowActions, Navigator, BaseTask):
         if destination:
             cash = self._purchase(scene, observed, cash, cargo, now, active, slots)
         else:
-            cash = self._sell(active, (a, b), sales, cash, quoted_at=now, cargo=cargo)
+            cash = self._sell(active, (a, b), sales, cash, quoted_at=now, cargo=cargo,
+                              observed=observed, slots=slots)
             if cash is None:
                 if retry_sale:
                     return self._market(key, destination, retry_sale=False)
@@ -605,7 +606,7 @@ class Task(WindowActions, Navigator, BaseTask):
             return
         return prices
 
-    def _sell(self, active, shops, sales, cash, *, quoted_at=None, cargo=None):
+    def _sell(self, active, shops, sales, cash, *, quoted_at=None, cargo=None, observed=None, slots=None):
         if not sales:
             self._close_shop()
             raise RuntimeError("未取得两家收购价")
@@ -615,7 +616,7 @@ class Task(WindowActions, Navigator, BaseTask):
             pid = next(p for p in shops if WORLD.points[p]["name"] == offer["商人"])
             if active != pid:
                 self._close_shop()
-                self._open_shop(pid)
+                slots = self._open_shop(pid)
                 active = pid
                 cargo = None
             if cargo is None:
@@ -661,6 +662,13 @@ class Task(WindowActions, Navigator, BaseTask):
                            单价=price, 成交前银票=before, 银票=cash, 持货=remaining)
             if cash >= TICKET_GOAL:
                 break
+        scene = WORLD.point_scene[active]["name"]
+        if (scene in RETURN_MARKETS and not cargo and cash < TICKET_GOAL
+                and observed and all(observed[p][0] for p in shops)
+                and market_cycle(time()) == market_cycle(quoted_at)):
+            # 已售清，直接沿用当前窗口。采购自己复核实价，不能把采购中断当成卖价变化。
+            balance = self._purchase(scene, observed, cash, cargo, quoted_at, active, slots)
+            return cash if balance is None else balance
         self._close_shop()
         return cash
 
@@ -845,8 +853,14 @@ class Task(WindowActions, Navigator, BaseTask):
         result = self._wait(read, f"{name}银票或行囊未确认", timeout=12 if pid else 3)
         cash, cargo = result
         if record and isinstance(getattr(self, "ticket_id", None), str):
+            folder = data_folder(ROOT, "trades")
+            prior = latest_trade(folder)
+            if prior.get("票号") == self.ticket_id and prior.get("银票") == cash:
+                missing = (prior.get("持货") or {}).keys() - cargo.keys()
+                if missing:
+                    raise InteractionTimeout(f"银票未变，行囊漏读疑似商品：{'、'.join(sorted(missing))}，保留原记录")
             scene = WORLD.point_scene[pid]["name"] if pid else self.current_map()
-            save_trade(data_folder(ROOT, "trades"), time(), self.ticket_id, "行囊核对",
+            save_trade(folder, time(), self.ticket_id, "行囊核对",
                        地图=scene, 商人ID=pid, 银票=cash, 持货=holdings(cargo))
         return result
 
@@ -857,21 +871,24 @@ class Task(WindowActions, Navigator, BaseTask):
             cash, cargo = state if state is not None else self._shop_state(pid)
             if cash >= TICKET_GOAL and not selling:
                 return {}, cash, {}, cargo, {}, stock
+            resale = {}
             if selling or (cargo and not (supplement and set(cargo) == {"盐"})):
                 known = cached["卖价"] if cached and selling else {}
                 resale = {item: known[item] for item in cargo if item in known}
-                if selling and sale_market(cargo) == WORLD.point_scene[pid]["id"]:
+                market = WORLD.point_scene[pid]
+                if selling and sale_market(cargo) == market["id"]:
                     started = time()
                     for item, (slot, _) in cargo.items():
                         if item not in resale and sale_market({item: None}) == WORLD.point_scene[pid]["id"]:
                             resale[item] = self._quote(item, slot, selling=True)
                             record_price(self.ticket_id, pid, item, resale[item], selling=True, since=started)
-                return {}, cash, {}, cargo, resale, stock
+                if not selling or not resale or market["name"] not in RETURN_MARKETS:
+                    return {}, cash, {}, cargo, resale, stock
             if cached and cached["买价"].keys() == stock.keys():
                 prices = cached["买价"]
             else:
                 prices = self._quotes(stock, pid)
-            return prices, cash, {}, cargo, {}, stock
+            return prices, cash, {}, cargo, resale, stock
 
         def reopen(attempt, error):
             self.next_frame()

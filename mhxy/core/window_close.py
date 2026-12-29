@@ -131,8 +131,8 @@ class WindowActions:
                 left, top = capture.origin
                 x, y = box.center()
                 capture.bot.hardware.move_verified(left+x, top+y, option_box=box)
-                self._wait(lambda: self._stock() == stock and same_shop(),
-                           "商品刷新或窗口变化，丢弃本次报价", timeout=15)
+                # 标题上的光标尾部可能覆盖库存角标，关窗只复核窗口位置。
+                self._wait(same_shop, "关窗前货商窗口位置变化", timeout=2)
             self._click_once(box, "关闭货商", key=key)
 
         close_window(areas, attempt)

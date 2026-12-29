@@ -283,8 +283,9 @@ class Vision:
         if not hits and frame.shape[:2] == (55, 206):
             # 公告自屏幕第 82 行开始半透明覆盖，下方文字会破坏完整图标。
             hits = locations(frame, name, .98, rows=10)
-            if not hits and item in REFERENCE_PRICES["傲来国"]:
-                hits = locations(frame, name, .82)
+        # 傲来商品的行囊图标和货架使用同一套模板，仍须唯一命中。
+        if not hits and frame.shape[:2] in ((55, 206), (205, 256)) and item in REFERENCE_PRICES["傲来国"]:
+            hits = locations(frame, name, .82)
         if len(hits) != 1:
             return None
         h, w = template(name).shape[:2]

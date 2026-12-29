@@ -375,6 +375,18 @@ def test_cache_external_edits_and_failed_write(logs):
     assert not price_book(prices, 120, ps.SECOND_REFRESH, selling=True)
 
 
+@pytest.mark.parametrize("seen", [{}, {"盐": (17, None)}])
+def test_same_balance_preserves_missing_cargo(logs, seen):
+    folder = logs / "trades"
+    cargo = {"盐": 6, "蜡烛": 1}
+    save_trade(folder, 100, "test", "行囊核对", 银票=1194, 持货=cargo)
+    task = Mock(ticket_id="test")
+    task._wait.return_value = 1194, seen
+    with pytest.raises(ps.InteractionTimeout, match="银票未变"):
+        ps.Task._shop_state(task, "changshou.merchant")
+    assert latest_trade(folder)["持货"] == cargo
+
+
 @pytest.mark.parametrize("counts,expected", [((16, 16), 16), ((1, 16), None), ((None, None), None)])
 def test_bag_count_optional(logs, counts, expected):
     task = Mock(ticket_id="test")
@@ -601,3 +613,35 @@ def test_order_check_only_matches_target():
     assert ps.Task._stock(task, origin=(0, 0), target="纸钱") == {"纸钱": 2}
     task.npc_vision.goods_icon.assert_called_once()
     task.current_map.assert_not_called()
+
+
+def test_round_trip_reads_both_prices_in_one_visit(logs):
+    task = Mock(ticket_id="test")
+    task._shop_state.return_value = 1194, {"盐": (17, 6)}
+    task._quote.return_value = 8919
+    task._quotes.return_value = {"符": 4656}
+    pid = "changshou.merchant"
+    result = ps.Task._shop(task, pid, selling=True, slots={"符": 1})
+    assert result[0] == {"符": 4656} and result[4] == {"盐": 8919}
+    task._open_shop.assert_not_called()
+
+
+@pytest.mark.parametrize("remaining", [{}, {"蜡烛": (18, 1)}])
+def test_return_purchase_reuses_sale_window_only_after_sellout(logs, remaining):
+    task = Mock(ticket_id="test", frame=ps.np.zeros((480, 640, 3), ps.np.uint8))
+    task._shop_state.return_value = 57559, remaining
+    task._quote.return_value = 8919
+    task._balance.return_value = 57559
+    task._wait.side_effect = lambda check, *a, **kw: check() or check()
+    a, b = "changshou.merchant", "changshou.goods_merchant"
+    prices = {a: ({"符": 4656},), b: ({"符": 4416},)}
+    with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(
+            ps, "selected_price", return_value=8919), patch.object(
+            ps, "cargo_slots", return_value={"盐": (17, 6)}):
+        ps.Task._sell(task, a, (a, b), {"盐": {"商人": "长寿商人", "单价": 8919}}, 4045,
+                      quoted_at=100, cargo={"盐": (17, 6)}, observed=prices, slots={"符": 1})
+    if remaining:
+        task._purchase.assert_not_called()
+    else:
+        task._purchase.assert_called_once_with("长寿村", prices, 57559, {}, 100, a, {"符": 1})
+        task._close_shop.assert_not_called()
