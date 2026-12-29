@@ -1,4 +1,5 @@
 from ok.device.interaction_methods.base import BaseInteraction
+from mhxy.core.recovery import confirm_window
 
 
 class CH9329Interaction(BaseInteraction):
@@ -17,9 +18,12 @@ class CH9329Interaction(BaseInteraction):
         if origin is None or frame_id == self.last_click_frame or not (0 <= x < width and 0 <= y < height):
             raise RuntimeError("点击没有有效的新决策帧，或坐标越界")
         reference = self.capture.decision_frame
-        frame = self.capture.get_frame()
-        if frame is None or self.capture.origin != origin:
-            raise RuntimeError("点击前无法确认原窗口位置，已取消")
+
+        def read():
+            frame = self.capture.get_frame()
+            return self.capture.origin, frame
+
+        frame = confirm_window(origin, read, self.capture.exit_event)
         bot = self.capture.bot
         vision = bot.vision
         if vision.captcha(frame):
@@ -73,15 +77,22 @@ class CH9329Interaction(BaseInteraction):
             raise RuntimeError("未启用键盘输入")
         bot = self.capture.bot
         origin = self.capture.origin
-        sample = bot.capture.capture_hdmi()
-        if sample is None or origin is None:
+        if origin is None:
             raise RuntimeError("无法确认窗口")
-        windows = bot.vision.extract_windows(sample[0], rescan=True)
-        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != origin:
-            raise RuntimeError("窗口发生变化")
-        frame = windows[0]["frame"]
+
+        def read():
+            sample = bot.capture.capture_hdmi()
+            if sample is None:
+                return None, None
+            windows = bot.vision.extract_windows(sample[0], rescan=True)
+            if len(windows) != 1:
+                return None, None
+            window = windows[0]
+            return (window["left"], window["top"]), (sample[0], window["frame"])
+
+        full, frame = confirm_window(origin, read, self.capture.exit_event)
         if bot.vision.captcha(frame) or locate_tab(frame, expected_panel) != expected_panel:
             raise RuntimeError("键盘操作前画面不符合预期")
         if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口")
-        return sample[0]
+        return full

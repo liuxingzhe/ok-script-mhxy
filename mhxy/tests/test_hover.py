@@ -125,7 +125,7 @@ def test_click_requires_stable_hover(save, samples, success, moves):
 
 @pytest.mark.parametrize("offsets,success", [
     ([None, 1, 1], True), ([0, None, 0, 0], True),
-    ([None]*5, False), ([1, 0], True), ([4], False),
+    ([None]*5, False), ([1, 0], True), ([4, 0, 0], True), ([4]*5, False),
 ])
 def test_map_hover_reacquires_without_moving(offsets, success):
     panel = changan_panel()
@@ -157,7 +157,7 @@ def test_map_hover_reacquires_without_moving(offsets, success):
     ([0, None, 0, None, 0], False),
     ([None]*5 + [None, 0, 0], True),
     ([1, 0], True),
-    ([4], False),
+    ([4, 0, 0], True), ([4]*5, False),
     ([0, 0], True),
 ])
 @patch("mhxy.core.mouse.save_timeout")

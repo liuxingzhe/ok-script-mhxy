@@ -53,6 +53,25 @@ class TestHdmi(unittest.TestCase):
             self.input.click(10, 20)
         self.bot.hardware.mouse_click.assert_called_once_with(110, 220, button="left")
 
+    def test_single_frame_glitch_does_not_repeat_click(self):
+        self.set_frames(1, 2, 3)
+        self.bot.vision.extract_windows.side_effect = [
+            [self.window], [{**self.window, "left": 101}], [self.window],
+        ]
+        self.capture.get_frame()
+        self.input.click(10, 20)
+        self.bot.hardware.mouse_click.assert_called_once_with(110, 220, button="left")
+
+    def test_missing_window_before_key(self):
+        self.set_frames(1, 2, 3)
+        self.bot.vision.extract_windows.side_effect = [[self.window], [], [self.window]]
+        self.bot.vision.detect.return_value = []
+        self.bot.hardware.press_f9 = Mock()
+        self.bot.hardware.trace = None
+        self.capture.get_frame()
+        self.input.press_f9()
+        self.bot.hardware.press_f9.assert_called_once()
+
     def test_readonly_blocks_input(self):
         with self.assertRaisesRegex(RuntimeError, "未启用"):
             CH9329Interaction(self.capture).click(10, 20)
@@ -61,11 +80,11 @@ class TestHdmi(unittest.TestCase):
 
     def test_repeated_frame_or_moved_window_blocks_input(self):
         for frames, second_window in (
-            ((1, 1), self.window), ((2, 3), {**self.window, "left": 101}),
+            ((1, 1, 1, 1), self.window), ((2, 3, 4, 5), {**self.window, "left": 101}),
         ):
             with self.subTest(frames=frames):
                 self.set_frames(*frames)
-                self.bot.vision.extract_windows.side_effect = [[self.window], [second_window]]
+                self.bot.vision.extract_windows.side_effect = [[self.window]] + [[second_window]] * 3
                 self.assertIsNotNone(self.capture.get_frame())
                 with self.assertRaisesRegex(RuntimeError, "无法确认原窗口"):
                     self.input.click(10, 20)

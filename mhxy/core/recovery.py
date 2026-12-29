@@ -1,5 +1,6 @@
 """局部恢复。只包围可重复的操作或只读核对，禁止包围交易、领票和传送提交。"""
 import logging
+from time import monotonic
 
 log = logging.getLogger(__name__)
 
@@ -31,3 +32,17 @@ def recover(label, action, *, errors=InteractionTimeout, attempts=2, verify=None
             if index:
                 log.info("%s 第 %s 次尝试成功", label, index + 1)
             return result
+
+
+def confirm_window(origin, read, stop):
+    """只重取画面。漏检或一像素抖动时最多读三帧，必须重新匹配原窗口。"""
+    deadline = monotonic() + .25
+    for attempt in range(3):
+        if stop.is_set() or (attempt and monotonic() >= deadline):
+            break
+        actual, result = read()
+        if actual == origin and result is not None and not stop.is_set():
+            return result
+        if actual is not None and max(abs(a-b) for a, b in zip(origin, actual)) > 1:
+            break
+    raise RuntimeError("无法确认原窗口位置，已取消输入")

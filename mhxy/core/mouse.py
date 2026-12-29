@@ -16,7 +16,7 @@ from mhxy.core.click import CLICK, box_bounds
 from mhxy.core.world_map import WORLD
 from mhxy.core.hover import read_hover
 from mhxy.core.diagnostics import save_timeout
-from mhxy.core.recovery import recover
+from mhxy.core.recovery import confirm_window, recover
 
 
 def cursor_tip(frame, origin=None):
@@ -203,7 +203,7 @@ class Mouse:
             frame = sample[0]
             tip = cursor_tip(frame, self.origin)
             # 微调可能被游戏取整。消化尾帧后允许原位读数，由外层累加修正，不能直接点击。
-            if tip is not None and tip == last and (tip != previous or monotonic() - start >= .2):
+            if tip is not None and last is not None and max(abs(tip[0]-last[0]), abs(tip[1]-last[1])) <= 1 and (tip != previous or monotonic() - start >= .2):
                 self._record_hover(tip)
                 return tip, frame
             last = tip
@@ -213,21 +213,24 @@ class Mouse:
 
     def _cursor_frame(self, *, rescan=True):
         """并行检查同一张全屏新帧，保留唯一窗口和唯一光标约束。"""
-        sample = self.camera.capture_hdmi()
-        if sample is None or self.exit_event.is_set():
-            raise RuntimeError("没有定位帧或已停止")
-        full = sample[0]
-        if not rescan:
-            tip = cursor_tip(full, self.origin)
-            self._record_hover(tip)
-            return tip, self._game_frame(full)
-        pending = self._checks.submit(cursor_tip, full, self.origin)
-        windows = self.vision.extract_windows(full, rescan=True)
-        tip = pending.result()
-        if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != self.origin:
-            raise RuntimeError("未确认唯一游戏窗口或窗口已移动")
+        def read():
+            sample = self.camera.capture_hdmi()
+            if sample is None:
+                return None, None
+            full = sample[0]
+            if not rescan:
+                return self.origin, (cursor_tip(full, self.origin), self._game_frame(full))
+            pending = self._checks.submit(cursor_tip, full, self.origin)
+            windows = self.vision.extract_windows(full, rescan=True)
+            tip = pending.result()
+            if len(windows) != 1:
+                return None, None
+            window = windows[0]
+            return (window["left"], window["top"]), (tip, window["frame"])
+
+        tip, frame = confirm_window(self.origin, read, self.exit_event)
         self._record_hover(tip)
-        return tip, windows[0]["frame"]
+        return tip, frame
 
     def _game_frame(self, full):
         left, top = self.origin
@@ -379,9 +382,8 @@ class Mouse:
                     previous = None
                     continue
                 if max(abs(tip[0]-anchor[0]), abs(tip[1]-anchor[1])) > 3:
-                    reason = f"地图悬停时光标偏移过大：{anchor} → {tip}，目标 {target}"
-                    save_timeout(frame, reason, self.vision)
-                    raise TargetChanged(reason)
+                    previous = None
+                    continue
                 local = tip[0]-left, tip[1]-top
                 actual = read_hover(frame, local)
                 if actual is not None and previous == actual:
