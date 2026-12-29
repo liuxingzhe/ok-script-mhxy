@@ -74,4 +74,6 @@ tmp_install/
 /mhxy/logs/prices/
 /mhxy/logs/trades/
 /mhxy/logs/timeouts/
+/mhxy/logs/recovery/
+/mhxy/logs/screenshots/*_首错/
 /logs/

@@ -228,7 +228,8 @@ def test_submission_requires_visible_tracker_and_stable_absence(logs):
         return check()
 
     task._wait.side_effect = wait
-    task._ticket_active.side_effect = lambda **kw: ps.Task._ticket_active(task, **kw)
+    task._read_ticket = ps.Task._read_ticket.__get__(task)
+    task._ticket_active = ps.Task._ticket_active.__get__(task)
     assert ps.Task._submit_ticket(task)
     task._click_once.assert_called_once()
     assert latest_trade(logs / "trades")["操作"] == "已交票"
@@ -327,12 +328,12 @@ def test_cache_reads_only_once_and_tracks_writes(logs):
             assert latest_trade(trades)["持货"].pop("纸钱") == 16
             assert records.cycle_prices(prices, ps.period(120)).pop("地府")
             assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"].pop("纸钱") == 2800
-        assert parse.call_count == 3
+        assert parse.call_count == 2
         ps.record_price("test", pid, "纸钱", 3000, True)
         save_trade(trades, 121, "test", "核对", 银票=2000)
         assert latest_trade(trades)["银票"] == 2000
         assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"]["纸钱"] == 3000
-        assert parse.call_count == 3
+        assert parse.call_count == 2
 
 
 def test_cache_external_edits_and_failed_write(logs):
@@ -352,6 +353,8 @@ def test_cache_external_edits_and_failed_write(logs):
     ps.record_price("test", "diyu.merchant", "纸钱", 2800, True)
     assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)
     next((prices / "history").glob("*.jsonl")).write_text("", encoding="utf8")
+    assert price_book(prices, 120, ps.SECOND_REFRESH, selling=True)
+    (prices / "latest.json").unlink()
     assert not price_book(prices, 120, ps.SECOND_REFRESH, selling=True)
 
 
@@ -397,3 +400,57 @@ def test_unknown_tracker_does_not_click():
     with patch("mhxy.core.window_close.tracker_open", return_value=None):
         ps.Task._set_tracker(task, False)
     task._click_once.assert_not_called()
+
+
+def test_old_cargo_survives_transfer_without_old_cash(logs):
+    folder = logs / "trades"
+    save_trade(folder, 100, "test", "核对", 银票=150000, 持货={"纸钱": None})
+    with patch.object(ps, "time", return_value=4000):
+        state = ps.Task._resume(restart())
+    assert state["银票"] is None
+    assert ps.sale_market(state["持货"]) == "beiju"
+    save_trade(folder, 4001, "test", "过图", 地图="大唐国境")
+    assert latest_trade(folder)["银票"] is None
+    assert latest_trade(folder)["持货"] == {"纸钱": None}
+
+
+def test_complete_shelf_after_restart(logs):
+    from mhxy.core import records
+
+    folder = logs / "prices"
+    records.save_shop(folder, 120, 票号="test", 大刷=ps.period(120), 二刷设置=ps.SECOND_REFRESH,
+                      阶段="二刷后", 地图="地府", 商人ID="diyu.merchant", 商人="地府商人",
+                      库存={"纸钱": 40}, 买价={"纸钱": 2800}, 卖价={"布": 4000})
+    records._snapshot.cache_clear()
+    with patch.object(records, "_daily_prices", side_effect=AssertionError):
+        shop = price_book(folder, 120, ps.SECOND_REFRESH)["diyu.merchant"]
+        assert shop["买价"] == {"纸钱": 2800}
+        assert shop["库存"] == {"纸钱": 40}
+        assert shop["卖价"] == {"布": 4000}
+        assert not price_book(folder, 120, "05:00", selling=True)
+
+
+@pytest.mark.parametrize("scene,target", [("傲来国", "长寿村"), ("长寿村", "长安城")])
+def test_local_purchase_and_sale_route(scene, target):
+    item = next(iter(ps.REFERENCE_PRICES[scene]))
+    assert ps.WORLD.scene(ps.sale_market({item: None}))["name"] == target
+    (market, destination), = ps.purchase_route(scene)
+    assert destination == target
+    assert ps.WORLD.market_pair(market)
+
+
+def test_replan_only_before_trade(logs):
+    save_trade(logs / "trades", 100, "test", "核对", 持货={"纸钱": 2}, 银票=1059)
+    task = restart()
+    task.npc_vision.detect.return_value = []
+    task._sell_goods.side_effect = [ps.NavigationBlocked("未到"), ps.NavigationBlocked("仍未到")]
+    with patch.object(ps, "locate_tab", return_value=None), pytest.raises(ps.NavigationBlocked, match="仍未到"):
+        ps.Task.run(task)
+    assert task._sell_goods.call_count == 2
+    task._buy_goods.assert_not_called()
+
+    task._sell_goods.reset_mock()
+    task._sell_goods.side_effect = ps.InteractionTimeout("成交未确认")
+    with pytest.raises(ps.InteractionTimeout, match="成交未确认"):
+        ps.Task.run(task)
+    task._sell_goods.assert_called_once()

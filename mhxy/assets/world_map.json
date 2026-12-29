@@ -127,7 +127,7 @@
         {"id": "aolai.merchant", "name": "傲来商人", "type": "npc", "uses": ["trade"], "position": [183,105], "position_status": "verified", "yolo_class": "商人"},
         {"id": "aolai.goods_merchant", "name": "傲来货商", "type": "npc", "uses": ["trade"], "position": [105,106], "position_status": "verified", "walk_label": "社区车夫", "yolo_class": "商人"},
         {"id": "aolai.huaguo_exit", "name": "花果山入口",
-         "terrain": {"huaguo_0": [194,90], "huaguo_1": [391,-90], "huaguo_2": [219,-193]}, "type": "portal", "uses": ["transfer"], "position": [218,146] ,"position_status": "verified", "map_labels": ["花果山"], "map_point": [480,132], "map_roi": [0.63,0.31,0.75,0.38], "yolo_class": "传送点"},
+         "terrain": {"huaguo_0": [194,90], "huaguo_1": [391,-90], "huaguo_2": [219,-193], "huaguo_3": [244,104], "huaguo_4": [302,104]}, "type": "portal", "uses": ["transfer"], "position": [218,146] ,"position_status": "verified", "map_labels": ["花果山"], "map_point": [480,132], "map_roi": [0.63,0.31,0.75,0.38], "yolo_class": "传送点"},
         {"id": "aolai.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [58,98] ,"position_status": "verified", "map_labels": ["花果山"], "yolo_class": "驿站老板"}
       ]
     },
@@ -152,7 +152,7 @@
         {"id": "beiju.goods_merchant", "name": "北俱货商", "type": "npc", "uses": ["trade"], "position": [160,117], "position_status": "verified", "map_point": [360,205], "yolo_class": "商人"},
         {"id": "beiju.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [48, 122], "position_status": "verified", "yolo_class": "驿站老板"},
         {"id": "beiju.huaguo_exit", "name": "北俱芦洲土地", "type": "npc", "uses": ["transfer"], "position": [195, 105], "position_status": "verified", "yolo_class": "土地"},
-        {"id": "beiju.jiaowai_exit", "name": "长寿郊外入口", "type": "portal", "uses": ["transfer"], "position": [199, 10], "position_status": "verified", "yolo_class": "传送点"}
+        {"id": "beiju.jiaowai_exit", "name": "地遁鬼", "map_labels": ["长寿郊外"], "type": "npc", "uses": ["transfer"], "position": [199, 10], "position_status": "verified", "yolo_class": "地遁鬼"}
       ]
     },
     {
@@ -161,12 +161,13 @@
       "name": "长寿郊外",
       "aliases": [],
       "points": [
-        {"id": "jiaowai.beiju_exit", "name": "北俱芦洲入口", "type": "portal", "uses": ["transfer"], "position": [58, 70], "position_status": "verified", "yolo_class": "传送点"},
+        {"id": "jiaowai.beiju_exit", "name": "驿站老板", "map_labels": ["北俱芦洲"], "type": "npc", "uses": ["transfer"], "position": [58, 70], "position_status": "verified", "yolo_class": "驿站老板"},
         {"id": "jiaowai.changshou_exit", "name": "长寿村入口", "type": "portal", "uses": ["transfer"], "position": [160, 166], "position_status": "verified", "yolo_class": "传送点"}
       ]
     },
     {
       "id": "changshou",
+      "market_order": ["merchant", "goods_merchant"],
       "supports_tab_map": true,
       "name": "长寿村",
       "aliases": [],
@@ -232,10 +233,10 @@
     {"id": "huaguo.land_god.to_beiju", "enabled": true, "from": "huaguo.land_god", "to_map": "beiju", "action": "talk_transfer", "option_text": "是的，我要", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "beiju.huaguo_exit.to_huaguo", "enabled": true, "from": "beiju.huaguo_exit", "to_map": "huaguo", "action": "talk_transfer", "option_text": "是的，我要", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "huaguo.aolai_exit.to_aolai", "enabled": true, "click_portal": true, "from": "huaguo.aolai_exit", "to_map": "aolai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "beiju.jiaowai_exit.to_jiaowai", "from": "beiju.jiaowai_exit", "to_map": "jiaowai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "jiaowai.beiju_exit.to_beiju", "from": "jiaowai.beiju_exit", "to_map": "beiju", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "jiaowai.changshou_exit.to_changshou", "from": "jiaowai.changshou_exit", "to_map": "changshou", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
-    {"id": "changshou.jiaowai_exit.to_jiaowai", "from": "changshou.jiaowai_exit", "to_map": "jiaowai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "beiju.jiaowai_exit.to_jiaowai", "from": "beiju.jiaowai_exit", "to_map": "jiaowai", "enabled": true, "action": "talk_transfer", "prompt": "西牛贺洲", "option_match": "exact", "option_text": "是的，我要去", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "jiaowai.beiju_exit.to_beiju", "from": "jiaowai.beiju_exit", "to_map": "beiju", "enabled": true, "action": "talk_transfer", "prompt": "北俱芦洲", "option_match": "exact", "option_text": "是的，我要去", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "jiaowai.changshou_exit.to_changshou", "enabled": true, "from": "jiaowai.changshou_exit", "to_map": "changshou", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
+    {"id": "changshou.jiaowai_exit.to_jiaowai", "enabled": true, "from": "changshou.jiaowai_exit", "to_map": "jiaowai", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "beiju.station.to_changan", "enabled": true, "from": "beiju.station", "to_map": "changan", "action": "talk_transfer", "option_text": "是的，我要", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "observed"},
     {"id": "guild.vault_entrance.to_vault", "from": "guild.vault_entrance", "to_map": "vault", "action": "walk_exit", "transfer_seconds": null, "trading_allowed": true, "status": "pending"}
   ]

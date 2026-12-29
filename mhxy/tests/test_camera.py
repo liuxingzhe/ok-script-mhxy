@@ -33,12 +33,13 @@ def test_empty_frame_recovers_without_reusing_old_frame():
 def test_capture_failure_reason(sample, reason):
     camera = Camera()
     with patch("mhxy.core.camera.cv2.VideoCapture") as device, patch(
-            "mhxy.core.camera.monotonic", side_effect=[0., 1.]):
+            "mhxy.core.camera.monotonic", side_effect=[0., 1.]*3):
         device.return_value.read.return_value = sample
-        camera._read()
+        with patch.object(camera.stop, "wait"):
+            camera._read()
     with pytest.raises(RuntimeError, match=reason):
         camera.latest_frame()
-    device.return_value.release.assert_called_once()
+    assert device.return_value.release.call_count == (3 if not sample[0] else 1)
 
 
 def test_measured_frame_rate():
@@ -101,3 +102,21 @@ def test_roi_and_window_cache():
     vision.extract_windows(frame, rescan=True)
     assert vision._find_windows.call_count == 2
 
+
+
+def test_disconnect_releases_device_before_retry():
+    camera = Camera()
+    camera.latest = (object(), 12, 1.)
+    with patch("mhxy.core.camera.cv2.VideoCapture") as device, patch.object(camera.stop, "wait"):
+        device.return_value.isOpened.side_effect = [False, True]
+
+        def fresh():
+            assert camera.latest is None
+            device.return_value.release.assert_called_once()
+            camera.stop.set()
+            return True, np.zeros((1080, 1920, 3), np.uint8)
+
+        device.return_value.read.side_effect = fresh
+        camera._read()
+    assert camera.error is None and camera.latest[1] == 1
+    assert device.call_count == 2

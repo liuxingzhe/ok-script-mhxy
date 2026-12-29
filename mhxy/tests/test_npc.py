@@ -622,3 +622,17 @@ def test_terrain_uses_two_landmarks_and_only_clicks_ring(npc, sample, pid, expec
     l, t, r, b = box_bounds(npc_box(ring, point, frame=frame))
     x, y = expected
     assert x-23 <= l < r <= x+23 and y-9 <= t < b <= y+9
+
+
+def test_hidden_ghost_f9_then_relocate(npc, monkeypatch):
+    del npc._target
+    npc.in_map.side_effect = lambda scene: scene == "beiju"
+    npc._step_aside = Mock()
+    ghost = Box(230, 242, 32, 79, name="地遁鬼")
+    npc._npc = Mock(side_effect=[None, None, None, ghost, ghost])
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .1, .2, .5, 1.1]))
+    monkeypatch.setattr("mhxy.core.npc.scene_still", lambda *args: True)
+    npc.wait_until.side_effect = lambda check, **kw: next(filter(None, (check() for _ in range(5))))
+    assert npc._target("beiju.jiaowai_exit", walking=True) is ghost
+    npc.executor.interaction.press_f9.assert_called_once()
+    npc._step_aside.assert_not_called()

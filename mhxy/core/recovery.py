@@ -2,7 +2,13 @@
 import logging
 from time import monotonic
 
+from mhxy.core.diagnostics import Incident
+
 log = logging.getLogger(__name__)
+
+
+class NavigationBlocked(RuntimeError):
+    """尚未与目标互动，允许从当前地图重新规划一次。"""
 
 
 class InteractionTimeout(RuntimeError):
@@ -15,23 +21,29 @@ def recover(label, action, *, errors=InteractionTimeout, attempts=2, verify=None
     """
     if attempts < 1:
         raise ValueError("至少需要一次尝试")
-    for index in range(attempts):
-        try:
-            result = action(index)
-        except errors as error:
-            if verify is not None:
-                confirmed = verify(index, error)
-                if confirmed is not None:
-                    log.info("%s 复核成功，无需重试", label)
-                    return confirmed
-            if index + 1 == attempts or (prepare and prepare(index, error) is False):
-                log.warning("%s 停止恢复，第 %s 次失败：%s", label, index + 1, error)
-                raise
-            log.info("%s 第 %s 次失败，局部恢复：%s", label, index + 1, error)
-        else:
-            if index:
-                log.info("%s 第 %s 次尝试成功", label, index + 1)
-            return result
+    incident = Incident(label)
+    try:
+        for index in range(attempts):
+            try:
+                result = action(index)
+            except errors as error:
+                incident.failure(error)
+                if verify is not None:
+                    confirmed = verify(index, error)
+                    if confirmed is not None:
+                        incident.finish("复核成功")
+                        return confirmed
+                if index + 1 == attempts or (prepare and prepare(index, error) is False):
+                    raise
+                log.info("%s 第 %s 次失败，局部恢复：%s", label, index + 1, error)
+            else:
+                incident.finish("重试成功")
+                return result
+    except Exception as error:
+        if incident.uid and not getattr(error, "incident_id", None):
+            incident.failure(error)
+        incident.finish("局部未恢复", error)
+        raise
 
 
 def confirm_window(origin, read, stop):

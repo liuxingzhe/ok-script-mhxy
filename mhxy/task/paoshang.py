@@ -1,24 +1,26 @@
 """HDMI 跑商主流程。"""
 import re
+from functools import partial
 from uuid import uuid4
 from time import time
 
 import numpy as np
 
 from mhxy.core.ui_windows import shop_origin
-from mhxy.core.recovery import InteractionTimeout, recover
+from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, recover
 
 from ok.feature.Box import Box
 from ok.task.task import BaseTask
 
 from mhxy.config.goods import CAPACITY, REFERENCE_PRICES, SECOND_REFRESH, TICKET_GOAL, can_buy
 from mhxy.core.records import (
-    append_record, data_folder, latest_trade, local_time, period, price_book,
+    cycle_prices, save_shop, data_folder, latest_trade, local_time, period, price_book,
     resume_trade, save_comparison, save_price, save_trade, shelf_prices,
 )
 from mhxy.core.trade import best_sale, market_cycle, phase
 from mhxy.config.mhxy_config import ROOT
-from mhxy.core.tab_map import Walker
+from mhxy.core.mouse import TargetChanged
+from mhxy.core.tab_map import Walker, locate_tab
 from mhxy.core.click import DIALOG, SHOP, dialog_roi, shop_box
 from mhxy.core.window_close import WindowActions, close_receipt
 from mhxy.config.ids import 地图, 人物
@@ -26,7 +28,7 @@ from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.navigator import Navigator
 from mhxy.core.checks import stable, text_at
 from mhxy.core.shop_digits import amount, stock_count
-from mhxy.core.diagnostics import save_timeout
+from mhxy.core.diagnostics import Incident, monitor_run, save_timeout
 
 
 TICKET_TEXT = re.compile(r"白虎(?:堂)?任务|为帮派赚够")
@@ -157,6 +159,10 @@ def holdings(cargo):
 
 def purchase_route(scene):
     """空仓时按当前区域采购，长安无合适商品再去地府。"""
+    if scene == "傲来国":
+        return [(地图.傲来国, "长寿村")]
+    if scene in ("长寿村", "长寿郊外"):
+        return [(地图.长寿村, "长安城")]
     if scene in ("北俱芦洲", "花果山"):
         return [(地图.北俱芦洲, "长安城")]
     if scene in ("大唐国境", "地府"):
@@ -167,7 +173,11 @@ def purchase_route(scene):
 def sale_market(cargo):
     if cargo.keys() & REFERENCE_PRICES["长安城"].keys():
         return 地图.傲来国
-    return 地图.长安城 if cargo.keys() & REFERENCE_PRICES["北俱芦洲"].keys() else 地图.北俱芦洲
+    if cargo.keys() & REFERENCE_PRICES["傲来国"].keys():
+        return 地图.长寿村
+    if cargo.keys() & (REFERENCE_PRICES["北俱芦洲"].keys() | REFERENCE_PRICES["长寿村"].keys()):
+        return 地图.长安城
+    return 地图.北俱芦洲
 
 
 def price_covered(frame, dx, dy):
@@ -226,7 +236,13 @@ class Task(WindowActions, Navigator, BaseTask):
     def frame(self):
         frame = super().frame
         if frame is None:
-            raise RuntimeError("HDMI 取帧超时，请检查采集信号，并确保画面中只有一个完整的游戏窗口")
+            error = RuntimeError("HDMI 取帧超时，请检查采集信号，并确保画面中只有一个完整的游戏窗口")
+            incident = Incident("HDMI 取帧")
+            incident.failure(error)
+            frame = self.executor.next_frame(time_out=2)
+            if not isinstance(frame, np.ndarray):
+                raise error
+            incident.finish("重试成功")
         return frame
 
     def ocr(self, *args, **kwargs):
@@ -244,6 +260,7 @@ class Task(WindowActions, Navigator, BaseTask):
         self.walker = Walker(capture, interaction)
         self.npc_vision = capture.bot.vision
 
+    @monitor_run
     def run(self):
         state = self._resume()
         self._set_tracker(True)
@@ -257,29 +274,55 @@ class Task(WindowActions, Navigator, BaseTask):
             state = {}
         self._set_tracker(False)
 
+        folder = data_folder(ROOT, "trades")
+        replanned = False
         while True:
             self.next_frame()
             scene = self.require_map()
             cargo = state.get("持货") or {}
             if (state.get("银票") or 0) >= TICKET_GOAL:
                 return self._submit_ticket()
-            if cargo:
-                self._sell_goods(scene, cargo)
-            elif not self._buy_goods(scene):
-                self.log_info(f"{scene}本轮没有合适商品，停止采购")
-                return
+            try:
+                if cargo:
+                    self._sell_goods(scene, cargo)
+                elif not self._buy_goods(scene):
+                    self.log_info(f"{scene}本轮没有合适商品，停止采购")
+                    return
+            except NavigationBlocked as error:
+                # 只有到达目标前的寻路失败可回到决策点。已提交的买卖、过图和交票不重放。
+                if replanned:
+                    raise
+                incident = Incident("重新规划")
+                incident.failure(error)
+                self.next_frame()
+                if self.npc_vision.captcha(self.frame):
+                    raise
+                panel = locate_tab(self.frame)
+                if panel:
+                    self.walker.close_map(panel)
+                    self.next_frame()
+                if self.npc_vision.detect(self.frame, windows_only=True):
+                    raise
+                saved = resume_trade(folder, time())
+                if saved.get("票号") != self.ticket_id:
+                    raise
+                state, replanned = saved, True
+                incident.finish("重新规划")
+                continue
 
-            updated = latest_trade(data_folder(ROOT, "trades"))
+            updated = latest_trade(folder)
             if updated.get("票号") != self.ticket_id:
                 raise RuntimeError("未确认本票交易结果，停止重复提交")
             if (updated.get("持货") or {}).keys() == cargo.keys() and updated.get("银票") == state.get("银票"):
                 raise RuntimeError("交易后行囊和银票均未变化，停止重复交易")
-            state = updated
+            state, replanned = updated, False
 
     def _resume(self):
         if self.npc_vision is None:
             raise RuntimeError("跑商需要绑定 HDMI，请从 HDMI 页或后台启动")
-        state = resume_trade(data_folder(ROOT, "trades"), time())
+        now = time()
+        state = resume_trade(data_folder(ROOT, "trades"), now)
+        cycle_prices(data_folder(ROOT, "prices"), period(now))
         self.ticket_id = state.get("票号") or uuid4().hex
         return state
 
@@ -313,23 +356,34 @@ class Task(WindowActions, Navigator, BaseTask):
 
     def _ticket_active(self, *, after_submit=False):
         """只有任务追踪可读，才判断白虎任务是否消失。"""
-        def read():
-            if self.npc_vision.captcha(self.frame):
-                self.sleep(.4)
-                return None
-            if after_submit and not self.in_map(地图.金库):
-                return None
-            boxes = self.ocr(x=.75, y=.10, to_x=.999, to_y=.50)
-            text = "".join(box.name for box in boxes)
-            if TICKET_TEXT.search(text):
-                return None if after_submit else "有票"
-            if "任务追踪" in text and any(box.y >= 135 and box.name.strip() for box in boxes):
-                return "无票"
-            return None
+        read = partial(self._read_ticket, after_submit=after_submit)
+        def check(attempt):
+            if attempt:
+                self.next_frame()
+                if self.npc_vision.captcha(self.frame):
+                    self.log_info("请手动完成验证，等待验证窗口关闭")
+                    self._wait(stable(lambda: not self.npc_vision.captcha(self.frame)),
+                               "验证仍未完成，未发送操作", timeout=120)
+                self._set_tracker(True)
+            return self._wait(stable(read), "请展开任务追踪，核对白虎任务和验证窗口",
+                              timeout=120 if after_submit else 4)
 
-        status = self._wait(stable(read), "请展开任务追踪，核对白虎任务和验证窗口",
-                            timeout=120 if after_submit else 8)
+        status = recover("核对白虎任务", check, attempts=1 if after_submit else 2)
         return status == "有票"
+
+    def _read_ticket(self, *, after_submit):
+        if self.npc_vision.captcha(self.frame):
+            self.sleep(.4)
+            return None
+        if after_submit and not self.in_map(地图.金库):
+            return None
+        boxes = self.ocr(x=.75, y=.10, to_x=.999, to_y=.50)
+        text = "".join(box.name for box in boxes)
+        if TICKET_TEXT.search(text):
+            return None if after_submit else "有票"
+        if "任务追踪" in text and any(box.y >= 135 and box.name.strip() for box in boxes):
+            return "无票"
+        return None
 
     def reset_to_start(self):
         """不盲目关窗或走位；起点由用户准备，再由画面验证。"""
@@ -435,6 +489,8 @@ class Task(WindowActions, Navigator, BaseTask):
         book = price_book(history, start, SECOND_REFRESH, selling=not destination)
 
         state = resume_trade(trades, start)
+        if state.get("票号") != self.ticket_id:
+            state = {}
         pid = opened[0] if opened else first_shop(scene, a, b, book, not destination, state)
         for attempt in range(2):
             observed = {}
@@ -485,7 +541,7 @@ class Task(WindowActions, Navigator, BaseTask):
                     book = price_book(history, start, SECOND_REFRESH, selling=not destination)
                     break
                 previous = previous or {}
-                append_record(history, now, 来源="整店", 票号=self.ticket_id,
+                save_shop(history, now, 票号=self.ticket_id,
                               大刷=period(now), 二刷设置=SECOND_REFRESH,
                               阶段=phase(now, 0, SECOND_REFRESH), 地图=scene, 商人ID=shop,
                               商人=WORLD.points[shop]["name"], 库存=stock,
@@ -779,21 +835,23 @@ class Task(WindowActions, Navigator, BaseTask):
 
         def reopen(attempt, error):
             self.next_frame()
-            if shop_origin(frame=self.frame) is None:
+            if shop_origin(frame=self.frame) is not None:
+                self._close_shop(stock)
+            elif (not self.in_map(WORLD.point_scene[pid]["id"]) or self.npc_vision.captcha(self.frame)
+                  or self.npc_vision.detect(self.frame, windows_only=True)):
                 return False
-            self._close_shop(stock)
             if delay := refresh_wait(time(), selling):
                 self.sleep(delay)
 
         def quote(attempt):
             return read(self._open_shop(pid), None) if attempt else read(stock, cached)
 
-        return recover(f"采价 {pid}", quote, prepare=reopen)
+        return recover(f"采价 {pid}", quote, prepare=reopen, errors=(InteractionTimeout, TargetChanged))
 
     def _quote(self, item, slot, *, selling=False, origin=None):
         origin = origin or shop_origin(frame=self.frame)
         if origin is None:
-            raise RuntimeError("无法确认货商窗口位置")
+            raise InteractionTimeout("无法确认货商窗口位置")
         dx, dy = origin
         grid = "sell_grid" if selling else "buy_grid"
         cell = shop_box(dx, dy, grid, item, slot)
@@ -828,7 +886,7 @@ class Task(WindowActions, Navigator, BaseTask):
     def _quotes(self, stock, pid=None):
         origin = shop_origin(frame=self.frame)
         if origin is None:
-            raise RuntimeError("无法确认货商窗口位置")
+            raise InteractionTimeout("无法确认货商窗口位置")
         known = shelf_prices(data_folder(ROOT, "prices"), pid, time()) if pid else {}
         prices = {}
         for item, slot in sorted(stock.items(), key=lambda pair: pair[1]):

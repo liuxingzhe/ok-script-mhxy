@@ -110,18 +110,25 @@ def resume_trade(folder, now):
     if state.get("操作") == "已交票":
         return {}
     try:
-        stamp = datetime.fromisoformat(state.get("核实时间") or state["记录时间"])
+        stamp = datetime.fromisoformat(state.get("核实时间") or state.get("记录时间"))
     except (ValueError, TypeError):
         return {}
     # 画面没有票号，过图不能无限延长旧票的有效期。
     age = (datetime.fromtimestamp(now) - stamp).total_seconds()
-    return state if 0 <= age <= 3600 else {}
+    if age < 0:
+        return {}
+    if age <= 3600:
+        return state
+    # 久停后只保留持货线索，不用过时的金额交票。任务是否还在由追踪栏确认。
+    if not state.get("持货"):
+        return {}
+    return {**state, "银票": None, "商人资格": "未核实", "资格确认时间": None}
 
 
 def save_trade(folder, now, ticket, action, **fields):
     """历史每次追加，最新进度原子替换。金额以交易窗实读为准。"""
     stamp = local_time(now)
-    old = latest_trade(folder)
+    old = resume_trade(folder, now) if action in ("过图", "前往卖货") else latest_trade(folder)
     if action == "领票" or old.get("票号") != ticket:
         old = {}
     state = {k: old.get(k) for k in ("银票", "持货", "商人资格", "资格确认时间", "核实时间",
@@ -247,6 +254,23 @@ def save_price(folder, now, ticket, pid, scene, name, item, price, selling, refr
     write_latest(folder, {cycle: maps})
 
 
+def save_shop(folder, now, **row):
+    """整店采价完成后才标记货架，零散报价只能用来补采。"""
+    append_record(folder, now, 来源="整店", **row)
+    maps = cycle_prices(folder, row["大刷"])
+    shop = maps.setdefault(row["地图"], {}).setdefault(
+        row["商人"], {"商人ID": row["商人ID"], "商品": {}})
+    stamp = local_time(now)
+    for side in ("买价", "卖价"):
+        for item, price in row[side].items():
+            _update_item(shop, item, side, dict(单价=price, 记录时间=stamp,
+                         阶段=row["阶段"], 二刷设置=row["二刷设置"]))
+    if row["买价"]:
+        shop["货架"] = list(row["买价"])
+    shop.update(库存=row["库存"], 记录时间=stamp)
+    write_latest(folder, {row["大刷"]: maps})
+
+
 def period(timestamp):
     return local_time(market_cycle(timestamp)*600 + 10)
 
@@ -280,7 +304,23 @@ def price_book(folder, start, refresh, *, selling=False):
     cycle = period(start)
     stage = phase(start, 0, refresh)
     book = {}
-    # 午夜前一轮延续到次日 00:00:10。
+    maps = cycle_prices(folder, cycle)
+    if maps:
+        for shops in maps.values():
+            for shop in shops.values():
+                items = shop["商品"]
+                buy = {k: items[k]["单价"] for k in shop.get("货架", ()) if items.get(k, {}).get("单价")}
+                sell = {}
+                stamp = shop.get("记录时间") or ""
+                for item, data in items.items():
+                    quote = data["回收价"].get(stage)
+                    if refresh and quote and quote["二刷设置"] == refresh:
+                        sell[item] = quote["价格"]
+                        stamp = max(stamp, quote["记录时间"] or "")
+                if (selling and sell) or (not selling and buy):
+                    book[shop["商人ID"]] = dict(买价=buy, 卖价=sell, 库存=shop.get("库存", {}), 记录时间=stamp)
+        return book
+    # 旧版本只有流水时兜底。午夜前一轮延续到次日 00:00:10。
     for day in dict.fromkeys((cycle[:10], local_time(start)[:10])):
         path = folder / "history" / f"{day}.jsonl"
         for row in _daily_prices(path).get(cycle, ()):

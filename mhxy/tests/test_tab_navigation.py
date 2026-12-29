@@ -653,3 +653,47 @@ def test_map_close_rectangles_follow_panel(left, top):
             assert panel.close_box_at(u, v, key)
         for u, v in [(x-1, y), (r+1, b), (x, y-1), (r, b+1)]:
             assert panel.close_box_at(u, v, key) is None
+
+
+def test_chat_notice_blocks_only_covered_region():
+    from ok.feature.Box import Box
+    from mhxy.core.npc import npc_box, box_bounds, TargetChanged
+    from mhxy.core.vision import chat_top
+
+    frame = shot("win1_20261221_202729_161.png")
+    assert chat_top(frame) == 337
+    point = WORLD.points["yandong.donghai_exit"]
+    with pytest.raises(TargetChanged, match="聊天"):
+        npc_box(Box(4, 376, 69, 58), point, frame=frame)
+    visible = npc_box(Box(240, 376, 100, 58), point, frame=frame)
+    assert box_bounds(visible)[0] >= 274
+    assert chat_top(shot("win1_20261221_203918_079.png")) is None
+
+
+def test_clipped_portal_waits_for_full_ring(monkeypatch):
+    from ok.feature.Box import Box
+    nav = Navigator()
+    nav.frame = np.zeros((480, 640, 3), np.uint8)
+    nav.in_map = lambda scene: scene == "yandong"
+    nav.npc_vision = Mock()
+    nav.npc_vision.captcha.return_value = False
+    partial = Box(4, 376, 69, 58)
+    full = Box(244, 380, 106, 50)
+    nav._npc = Mock(side_effect=[partial, partial, full, full])
+    nav.wait_until = lambda check, **kw: check() or check() or check() or check()
+    monkeypatch.setattr("mhxy.core.npc.portal_glow_matches", lambda *a: True)
+    assert nav._target("yandong.donghai_exit", portal_destination="东海湾") is full
+
+
+def test_beiju_transfer_dialog_and_return():
+    from mhxy.core.navigator import plan_route
+    for start, end, npc, prompt in [
+        ("北俱芦洲", "长寿村", "地遁鬼", "西牛贺洲"),
+        ("长寿村", "北俱芦洲", "驿站老板", "北俱芦洲"),
+    ]:
+        route = plan_route(start, end, carrying_ticket=True, allowed=Navigator.routes)
+        assert [scene for scene, _ in route] == ["长寿郊外", end]
+        edge, = [e for _, e in route if e["action"] == "talk_transfer"]
+        assert WORLD.points[edge["from"]]["yolo_class"] == npc
+        assert edge["prompt"] == prompt
+        assert edge["option_text"] == "是的，我要去"

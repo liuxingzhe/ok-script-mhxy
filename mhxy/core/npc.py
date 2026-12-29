@@ -8,9 +8,9 @@ from ok.feature.Box import Box
 from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.click import CLICK, GROUND, box_bounds
 from mhxy.core.ui_windows import has_window, tracker_open
-from mhxy.core.vision import TerrainOverlay, portal_glow_matches, portal_side, stalls_visible, terrain_portal, tracker_portal
+from mhxy.core.vision import TerrainOverlay, chat_top, portal_glow_matches, portal_side, stalls_visible, terrain_portal, tracker_portal
 from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
+from mhxy.core.diagnostics import Incident, InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
 from mhxy.core.mouse import MerchantMoved, TargetChanged
 from mhxy.core.recovery import InteractionTimeout, recover
@@ -50,6 +50,22 @@ def npc_box(box, point, retry=False, *, frame=None):
                 raise TargetChanged("任务追踪栏遮住传送点")
             box = Box(l, t, r-l+1, b-t+1, name="传送点")
             box.click_ratio = (0, 0, 1, 1)
+    if frame is not None and box.x < 274 and box.y + box.height > 270:
+        # 优先保留聊天框右边或上边的可点击部分，不在频道按钮上按下。
+        l, t, r, b = box_bounds(box)
+        top = chat_top(frame)
+        if top is not None and l < 274 and b >= top:
+            if (r-273)*(b-t+1) > (top-t)*(r-l+1):
+                l = 274
+            else:
+                b = top-1
+        if l < 54:
+            b = min(b, 419)
+        if r-l < 3 or b-t < 3:
+            raise TargetChanged("左下聊天区域遮住目标")
+        box = Box(l, t, r-l+1, b-t+1, name=box.name)
+        box.click_ratio = (0, 0, 1, 1)
+    box.scene_target = True
     return box
 
 
@@ -234,9 +250,11 @@ class NpcInteraction:
         if not result:
             capture = getattr(getattr(self, "executor", None), "method", None)
             hardware = getattr(getattr(capture, "bot", None), "hardware", None)
+            error = InteractionTimeout(reason)
             if not isinstance(getattr(hardware, "trace", None), InteractionTrace):
-                save_timeout(getattr(capture, "decision_frame", None), reason, getattr(self, "npc_vision", None))
-            raise InteractionTimeout(reason)
+                error.evidence = save_timeout(getattr(capture, "decision_frame", None), reason,
+                                              getattr(self, "npc_vision", None))
+            raise error
         return result
 
     def click_target(self, pid, box=None, *, retry=0, trace=None):
@@ -246,7 +264,9 @@ class NpcInteraction:
             box = self._target(pid)
         if trace:
             trace.target(box, self.executor.method)
-        self._click_once(npc_box(box, point, retry=retry, frame=self.frame if point["type"] == "portal" else None), point["name"])
+        frame = getattr(self, "frame", None) if isinstance(box, Box) else None
+        target = npc_box(box, point, retry=retry, frame=frame)
+        self._click_once(target, point["name"])
 
     def _click_once(self, target, label, *, key="left", after_sleep=0):
         """坐标走框架，HDMI 目标框额外保留可点击范围。"""
@@ -316,11 +336,12 @@ class NpcInteraction:
         if not retry and not portal_destination and (walking or WORLD.navigation(pid) != "coordinate"):
             self.f9_used = False
         can_step = not retry and not probe and not self.f9_used
-        hid_stalls = False
+        hid_stalls = tracker_checked = False
+        obstruction = Incident(f"遮挡 {pid}")
         stopped = None
 
         def detect():
-            nonlocal previous, misses, can_step, stopped, hid_stalls
+            nonlocal previous, misses, can_step, stopped, hid_stalls, tracker_checked
             now = monotonic() if merchant or (walking and can_step) else None
             if portal_destination and arrived():
                 return True
@@ -354,6 +375,21 @@ class NpcInteraction:
                 x, y = WORLD.position(pid)
                 if max(abs(position[1]-x), abs(position[2]-y)) > 7:
                     box = None
+            if isinstance(box, Box) and not probe:
+                tx, ty = CLICK["tracker"]
+                if (not tracker_checked and box.x+box.width > tx and box.y+box.height > ty
+                        and tracker_open(self.frame) is True and hasattr(self, "_set_tracker")):
+                    tracker_checked = True
+                    self._set_tracker(False)
+                    previous = stopped = None
+                    return None
+                # 刚进入视野的半圈仍随地图滚动。让寻路继续，等光圈进入可点区域。
+                if portal_destination and box.x < 10 and box.y > 300 and box.width < 90:
+                    box = None
+                elif box.x+box.width <= 274 and box.y > 270:
+                    top = chat_top(self.frame)
+                    if top is not None and box.y >= top:
+                        box = None
             if (not hid_stalls and not probe and (box is None or portal_destination)
                     and stalls_visible(self.frame) and not self.npc_vision.captcha(self.frame)):
                 self.executor.interaction.press_alt_h()
@@ -386,9 +422,12 @@ class NpcInteraction:
                 misses += 1
                 if probe:
                     return None
-                if not can_step and not self.f9_used:
+                # 传送 NPC 被坐骑挡住时先隐藏玩家，保持已有寻路；停稳后再错位。
+                if not self.f9_used and (not can_step or (walking and not merchant and misses >= 3)):
                     if misses >= 3 and not self.npc_vision.captcha(self.frame):
                         self._hide_players()
+                        stopped = None
+                        self.sleep(.25)
                     return None
                 if not can_step and not (walking or portal_destination):
                     return None
@@ -406,6 +445,7 @@ class NpcInteraction:
                             raise InteractionTimeout(f"停步后未找到{point['name']}")
                         can_step = False
                         misses = 0
+                        obstruction.failure(InteractionTimeout(f"停稳后未识别{point['name']}，准备错位"))
                         self._step_aside(portal_side(self.frame) if portal_destination else None)
                     elif not self.f9_used:
                         self._hide_players()
@@ -454,4 +494,12 @@ class NpcInteraction:
             timeout = 2 if retry else 4
         else:
             timeout = 3 if retry else (90 if portal_destination or walking else 16)
-        return self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)
+        try:
+            result = self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)
+        except Exception as error:
+            if obstruction.uid:
+                obstruction.failure(error)
+                obstruction.finish("局部未恢复", error)
+            raise
+        obstruction.finish("重试成功")
+        return result

@@ -7,7 +7,8 @@ from mhxy.core.click import DIALOG, dialog_roi
 from mhxy.core.mouse import TargetChanged
 from mhxy.core.vision import diyu_entrance_visible
 from mhxy.core.npc import NpcInteraction, trace_task
-from mhxy.core.recovery import InteractionTimeout, recover
+from mhxy.core.diagnostics import Incident
+from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, recover
 from mhxy.core.checks import stable, text_at
 
 
@@ -76,7 +77,14 @@ class Navigator(NpcInteraction):
             self.next_frame()
             return bool(self.in_map(scene) and not self.npc_vision.captcha(self.frame))
 
-        return recover(f"寻路 {pid}", approach, prepare=safe_to_walk)
+        try:
+            return recover(f"寻路 {pid}", approach, prepare=safe_to_walk)
+        except InteractionTimeout as error:
+            if self.npc_vision.captcha(self.frame):
+                raise
+            blocked = NavigationBlocked(f"未到达 {pid}：{error}")
+            blocked.incident_id = getattr(error, "incident_id", None)
+            raise blocked from error
 
     def goto(self, target, *, start=None):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
@@ -101,7 +109,15 @@ class Navigator(NpcInteraction):
                         if scene != source:
                             return scene
 
-                    actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
+                    incident = Incident(f"过图 {source}→{destination}")
+                    incident.failure(error)
+                    try:
+                        actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
+                    except InteractionTimeout as timeout:
+                        timeout.incident_id = incident.uid
+                        incident.finish("局部未恢复", timeout)
+                        raise
+                    incident.finish("复核成功" if actual == destination else "重新规划")
                     if actual != destination:
                         if attempt:
                             raise
@@ -148,42 +164,47 @@ class Navigator(NpcInteraction):
                 if pid == 传送点.地府入口:
                     self.next_frame()
                     probe = self.in_map(source) and diyu_entrance_visible(self.frame)
-            relocate = False
-            for attempt in range(2):
-                try:
-                    with trace_task(self, pid, name, attempt) as trace:
-                        box = None
-                        if probe and not attempt:
-                            box = self._target(pid, portal_destination=destination, probe=True)
-                            probe = diyu_entrance_visible(self.frame)
-                        if tab and not box and not probe and not relocate:
-                            if trace:
-                                self.executor.method.bot.hardware.trace = None
-                            self.walker.start_walk(source, *WORLD.position(pid))
-                            if trace:
-                                self.executor.method.bot.hardware.trace = trace
-                        if click or not tab:
-                            if tab and not box:
-                                box = self._target(pid, portal_destination=destination)
-                            elif not tab:
-                                box = self._target(pid)
-                            if box is True:
-                                return
-                            self.click_target(pid, box, trace=trace)
-                        self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
-                        return
-                except (TargetChanged, InteractionTimeout) as error:
-                    # 没有 TAB 的出口也可原地重找，但只重试明确未按下的点击。
-                    if attempt or (not tab and not isinstance(error, TargetChanged)):
-                        raise
-                    self.next_frame()
-                    if not self.in_map(source) or self.npc_vision.captcha(self.frame):
-                        raise
-                    relocate = click and box is not None and isinstance(error, TargetChanged)
-                    if relocate and not self.f9_used:
-                        self._hide_players()
-                        self.sleep(.4)
-                    probe = False
+            relocate = submitted = False
+            box = None
+
+            def walk(attempt):
+                nonlocal box, probe, submitted
+                with trace_task(self, pid, name, attempt) as trace:
+                    box = None
+                    if probe and not attempt:
+                        box = self._target(pid, portal_destination=destination, probe=True)
+                        probe = diyu_entrance_visible(self.frame)
+                    if tab and not box and not probe and not relocate:
+                        if trace:
+                            self.executor.method.bot.hardware.trace = None
+                        self.walker.start_walk(source, *WORLD.position(pid))
+                        if trace:
+                            self.executor.method.bot.hardware.trace = trace
+                    if click or not tab:
+                        if tab and not box:
+                            box = self._target(pid, portal_destination=destination)
+                        elif not tab:
+                            box = self._target(pid)
+                        if box is True:
+                            return
+                        self.click_target(pid, box, trace=trace)
+                    submitted = True
+                    self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
+
+            def prepare(attempt, error):
+                nonlocal relocate, probe
+                if submitted or (not tab and not isinstance(error, TargetChanged)):
+                    return False
+                self.next_frame()
+                if not self.in_map(source) or self.npc_vision.captcha(self.frame):
+                    return False
+                relocate = click and box is not None and isinstance(error, TargetChanged)
+                if relocate and not self.f9_used:
+                    self._hide_players()
+                    self.sleep(.4)
+                probe = False
+
+            return recover(f"入口 {name}", walk, prepare=prepare, errors=(TargetChanged, InteractionTimeout))
 
         located = None
         if WORLD.scene(source)["supports_tab_map"] and getattr(self, "walker", None) is not None:

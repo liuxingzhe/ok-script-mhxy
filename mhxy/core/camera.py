@@ -1,3 +1,4 @@
+import logging
 from threading import Condition, Event, Thread
 from time import monotonic
 
@@ -37,10 +38,28 @@ class Camera:
         self.rate = FrameRate()
 
     def _read(self):
+        """同一采集线程释放后再重连，等待期间绝不沿用旧帧。"""
+        for attempt in range(3):
+            if self.stop.is_set():
+                return
+            try:
+                self._stream()
+                return
+            except Exception as exc:
+                with self.ready:
+                    self.latest = None
+                    if not isinstance(exc, ConnectionError) or attempt == 2:
+                        self.error = RuntimeError(str(exc)) if isinstance(exc, ConnectionError) else exc
+                        self.ready.notify_all()
+                        return
+                logging.warning("%s，准备第 %s 次重连", exc, attempt+1)
+                self.stop.wait(.4)
+
+    def _stream(self):
         device = cv2.VideoCapture(CAMERA, cv2.CAP_DSHOW)
         try:
             if not device.isOpened():
-                raise RuntimeError(f"无法打开 HDMI 设备 {CAMERA}，检查 MHXY_CAMERA")
+                raise ConnectionError(f"无法打开 HDMI 设备 {CAMERA}，检查 MHXY_CAMERA")
             device.set(cv2.CAP_PROP_FRAME_WIDTH, SCREEN[0])
             device.set(cv2.CAP_PROP_FRAME_HEIGHT, SCREEN[1])
             device.set(cv2.CAP_PROP_FPS, 60)  # 请求值，实际速度由读帧统计
@@ -54,7 +73,7 @@ class Camera:
                         with self.ready:
                             self.latest = None
                     if stamp - failed_since >= 1:
-                        raise RuntimeError(f"HDMI 设备 {CAMERA} 连续 1 秒未读到帧，请检查设备占用和信号")
+                        raise ConnectionError(f"HDMI 设备 {CAMERA} 连续 1 秒未读到帧，请检查设备占用和信号")
                     self.stop.wait(.02)
                     continue
                 if frame.shape[1::-1] != SCREEN:
@@ -66,10 +85,6 @@ class Camera:
                     self.sequence += 1
                     self.latest = (frame, self.sequence, stamp)
                     self.ready.notify_all()
-        except Exception as exc:
-            with self.ready:
-                self.error = exc
-                self.ready.notify_all()
         finally:
             device.release()
 

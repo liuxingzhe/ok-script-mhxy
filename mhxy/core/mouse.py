@@ -9,7 +9,7 @@ import cv2
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
-from mhxy.core.vision import locations, single_window, template
+from mhxy.core.vision import chat_top, locations, single_window, template
 from mhxy.core.tab_map import locate_tab
 from mhxy.core.ui_windows import same_windows
 from mhxy.core.click import CLICK, box_bounds
@@ -439,6 +439,10 @@ class Mouse:
                 if option_box is None:
                     raise RuntimeError("地图点击缺少悬停校验目标")
             tip, frame = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
+            if getattr(option_box, "scene_target", False) is True:
+                px, py = tip[0]-self.origin[0], tip[1]-self.origin[1]
+                if px < 274 and py >= 270 and py >= (chat_top(frame) or 480):
+                    raise TargetChanged("移动后聊天消息挡住目标，重新定位")
             if panel is not None:
                 if locate_tab(frame, panel) != panel:
                     raise TargetChanged("关窗前地图已变化")

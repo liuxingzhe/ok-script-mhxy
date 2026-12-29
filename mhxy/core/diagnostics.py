@@ -2,14 +2,19 @@
 import json
 import logging
 from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import wraps
 from datetime import datetime
+from pathlib import Path
 from time import monotonic
+from uuid import uuid4
 
 import cv2
 import numpy as np
 
 from mhxy.config.device import WINDOW
 from mhxy.config.mhxy_config import ROOT, SAVE_INTERACTIONS
+from mhxy.core.records import data_folder, latest_trade
 from mhxy.core.shop_digits import amount, stock_count
 
 
@@ -25,6 +30,8 @@ def save_timeout(frame, reason, vision):
         return
     try:
         path = _screenshot_folder("超时") / "timeout"
+        if SAVE_INTERACTIONS != "off":
+            path.with_suffix(".png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
         data = {"原因": reason}
         try:
             result = vision.reader(frame, use_det=True, use_cls=False, use_rec=True)
@@ -46,9 +53,8 @@ def save_timeout(frame, reason, vision):
         except Exception as error:
             data["识别异常"] = str(error)
         path.with_suffix(".json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
-        if SAVE_INTERACTIONS != "off":
-            path.with_suffix(".png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
         logging.warning("识别超时现场已保存 %s", path.parent)
+        return path.parent
     except Exception:
         logging.exception("超时诊断失败")
 
@@ -102,6 +108,8 @@ class InteractionTrace:
                 logging.exception("现场窗口检测失败")
         (folder / "info.json").write_text(json.dumps(self.data, ensure_ascii=False, indent=2,
                                                       default=lambda n: n.item() if isinstance(n, np.generic) else str(n)), encoding="utf8")
+        if error is not None:
+            error.evidence = folder
         logging.info("交互现场已保存 %s", folder)
 
 
@@ -127,3 +135,94 @@ def trace_interaction(capture, pid, name, attempt=0, box=None):
                 trace.save(capture, failure)
             except Exception:
                 logging.exception("交互留图失败")
+
+
+# 仅在正式任务所在的线程记录，不从日志回调取新帧或操作游戏。
+_running = ContextVar("mhxy_task", default=None)
+
+
+def monitor_run(run):
+    @wraps(run)
+    def monitored(task, *args, **kwargs):
+        token = _running.set(task if getattr(task, "npc_vision", None) is not None else None)
+        try:
+            return run(task, *args, **kwargs)
+        except Exception as error:
+            incident = Incident("任务")
+            incident.failure(error)
+            incident.finish("任务停止", error)
+            raise
+        finally:
+            _running.reset(token)
+    return monitored
+
+
+class Incident:
+    """第一次出错就追加现场，后续只追加文字。即使中途退出也能查到首错。"""
+
+    def __init__(self, label):
+        self.label = label
+        self.count = 0
+        self.uid = None
+        self.path = None
+
+    def _write(self, status, **fields):
+        now = datetime.now()
+        row = dict(时间=now.isoformat(" ", timespec="milliseconds"), 编号=self.uid,
+                   操作=self.label, 结果=status, 失败次数=self.count, **fields)
+        with self.path.open("a", encoding="utf8") as out:
+            out.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
+
+    def failure(self, error):
+        task = _running.get()
+        if task is None:
+            return
+        try:
+            capture = getattr(getattr(task, "executor", None), "method", None)
+            if capture is None or not isinstance(getattr(capture, "frame_id", None), (int, type(None))):
+                return
+            self.count += 1
+            if not self.uid:
+                self.start = monotonic()
+                self.uid = getattr(error, "incident_id", None) or uuid4().hex
+                self.path = ROOT / "mhxy/logs/recovery" / f"{datetime.now():%Y-%m-%d}.jsonl"
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+            if getattr(error, "incident_id", None):
+                return
+            error.incident_id = self.uid
+            frame = getattr(capture, "decision_frame", None)
+            folder = getattr(error, "evidence", None)
+            save = (not folder and self.count == 1 and SAVE_INTERACTIONS != "off"
+                    and isinstance(frame, np.ndarray) and frame.shape[:2] == WINDOW[::-1])
+            if save:
+                folder = _screenshot_folder("首错")
+            location = error.__traceback__
+            while location and location.tb_next:
+                location = location.tb_next
+            code = location.tb_frame.f_code if location else None
+            ticket = getattr(task, "ticket_id", None)
+            state = {}
+            if isinstance(ticket, str):
+                try:
+                    saved = latest_trade(data_folder(ROOT, "trades"))
+                    if saved.get("票号") == ticket:
+                        state = {k: saved[k] for k in ("地图", "当前节点", "下一站", "持货", "银票") if k in saved}
+                except Exception:
+                    logging.exception("读取异常前进度失败")
+            self._write("首次失败" if self.count == 1 else "再次失败",
+                        异常=type(error).__name__, 原因=str(error),
+                        位置=f"{Path(code.co_filename).name}:{location.tb_lineno} {code.co_name}" if code else None,
+                        票号=ticket, 最近进度=state, 帧号=getattr(capture, "frame_id", None),
+                        现场=folder.relative_to(ROOT / "mhxy/logs").as_posix() if folder else None)
+            if save:
+                (folder / "first.png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())
+        except Exception:
+            logging.exception("记录异常现场失败")
+
+    def finish(self, status, error=None):
+        if self.path:
+            try:
+                self._write(status, 耗时ms=round((monotonic()-self.start)*1000),
+                            最后原因=str(error) if error else None)
+            except Exception:
+                logging.exception("记录恢复结果失败")

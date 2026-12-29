@@ -14,6 +14,7 @@ from mhxy.core.ui_windows import has_window, window_hits
 from mhxy.core.window_close import close_areas, close_box, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.diagnostics import save_timeout
+from mhxy.core.recovery import InteractionTimeout
 
 
 @dataclass(frozen=True)
@@ -211,8 +212,9 @@ class Walker:
             result = check(frame)
             if result:
                 return result
-        save_timeout(frame, reason, self.vision)
-        raise RuntimeError(reason)
+        error = InteractionTimeout(reason)
+        error.evidence = save_timeout(frame, reason, self.vision)
+        raise error
 
     def walk(self, scene, x, y, tolerance=3):
         """有坐标时确认到达。返回 None 表示已提交，调用方还必须确认画面目标。"""

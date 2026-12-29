@@ -115,6 +115,14 @@ def stalls_visible(frame):
     return False
 
 
+def chat_top(frame):
+    """左下频道消息会随行数改变高度，按边框内的小图标定位。"""
+    roi = cv2.cvtColor(frame[280:421, :34], cv2.COLOR_BGR2GRAY)
+    _, score, _, (_, y) = cv2.minMaxLoc(cv2.matchTemplate(
+        roi, template("chat_notice.png"), cv2.TM_CCOEFF_NORMED))
+    return 280 + y - 14 if score >= .89 else None
+
+
 def portal_side(frame):
     """边缘残留的蓝光只引导让位方向，不作为传送点击依据。"""
     mask = cv2.inRange(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV), (95, 100, 170), (122, 255, 255))
