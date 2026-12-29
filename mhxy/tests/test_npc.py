@@ -308,13 +308,11 @@ def test_diyu_step_then_f9_only_if_still_hidden(npc, monkeypatch):
         assert check() is None
         assert check() is None
         npc._step_aside.assert_called_once()
-        for _ in range(2):
-            assert check() is None
         npc.executor.interaction.press_f9.assert_not_called()
         assert check() is None
         npc.executor.interaction.press_f9.assert_called_once()
-        assert check() is None
-        assert check() is None
+        for _ in range(4):
+            assert check() is None
         return check()
 
     npc.wait_until.side_effect = wait
@@ -416,8 +414,9 @@ def test_missing_world_target_steps_before_f9(npc, monkeypatch, pid):
     monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=range(0, 20, 2)))
 
     def wait(check, **kwargs):
-        for _ in range(5):
+        for _ in range(3):
             assert check() is None
+        actions.press_f9.assert_called_once()
         return True
 
     npc.wait_until.side_effect = wait

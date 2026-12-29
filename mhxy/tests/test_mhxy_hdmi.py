@@ -69,7 +69,9 @@ class TestHdmi(unittest.TestCase):
         self.bot.hardware.press_f9 = Mock()
         self.bot.hardware.trace = None
         self.capture.get_frame()
-        self.input.press_f9()
+        with self.assertLogs("mhxy.background", level="INFO") as logs:
+            self.input.press_f9()
+        self.assertIn("已发送 F9", logs.output[0])
         self.bot.hardware.press_f9.assert_called_once()
 
     def test_readonly_blocks_input(self):

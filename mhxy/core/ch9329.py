@@ -1,3 +1,5 @@
+import logging
+
 from ok.device.interaction_methods.base import BaseInteraction
 from mhxy.core.recovery import confirm_window
 from mhxy.core.vision import single_window
@@ -61,6 +63,7 @@ class CH9329Interaction(BaseInteraction):
     def _hide(self, name, send):
         self._check_keyboard(None)
         send()
+        logging.getLogger("mhxy.background").info("遮挡处理已发送 %s", name)
         trace = self.capture.bot.hardware.trace
         if trace is not None:
             trace.data.setdefault("已发送按键", []).append(name)

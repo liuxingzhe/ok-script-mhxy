@@ -129,12 +129,15 @@ def holdings(cargo):
     return {item: quantity for item, (_, quantity) in cargo.items()}
 
 
+RETURN_MARKETS = {"傲来国": 地图.长寿村, "长寿村": 地图.傲来国}
+
+
 def purchase_route(scene):
     """空仓时按当前区域采购，长安无合适商品再去地府。"""
-    if scene == "傲来国":
-        return [(地图.傲来国, "长寿村")]
-    if scene in ("长寿村", "长寿郊外"):
-        return [(地图.长寿村, "长安城")]
+    if scene == "长寿郊外":
+        scene = "长寿村"
+    if scene in RETURN_MARKETS:
+        return [(WORLD.scene(scene)["id"], WORLD.scene(RETURN_MARKETS[scene])["name"])]
     if scene in ("北俱芦洲", "花果山"):
         return [(地图.北俱芦洲, "长安城")]
     if scene in ("大唐国境", "地府"):
@@ -145,9 +148,10 @@ def purchase_route(scene):
 def sale_market(cargo):
     if cargo.keys() & REFERENCE_PRICES["长安城"].keys():
         return 地图.傲来国
-    if cargo.keys() & REFERENCE_PRICES["傲来国"].keys():
-        return 地图.长寿村
-    if cargo.keys() & (REFERENCE_PRICES["北俱芦洲"].keys() | REFERENCE_PRICES["长寿村"].keys()):
+    for source, destination in RETURN_MARKETS.items():
+        if cargo.keys() & REFERENCE_PRICES[source].keys():
+            return destination
+    if cargo.keys() & REFERENCE_PRICES["北俱芦洲"].keys():
         return 地图.长安城
     return 地图.北俱芦洲
 

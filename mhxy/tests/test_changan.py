@@ -709,6 +709,8 @@ def test_trade_template_requires_correct_merchant():
     title = Box(120, 210, 55, 16, name="长安货商")
     assert merchant_option([title], "changan.goods_merchant", button) is button
     assert merchant_option([title], "changan.merchant", button) is None
+    lowered = Box(80, 313, 60, 17, name="我要交易")
+    assert merchant_option([title], "changan.goods_merchant", lowered) is lowered
 
 
 @pytest.mark.parametrize("selling,cash,held,ok", [

@@ -422,9 +422,9 @@ class NpcInteraction:
                 misses += 1
                 if probe:
                     return None
-                # 传送 NPC 被坐骑挡住时先隐藏玩家，保持已有寻路；停稳后再错位。
+                # 侧移后首次漏检就隐藏玩家，途中找传送 NPC 则等连续三次漏检。
                 if not self.f9_used and (not can_step or (walking and not merchant and misses >= 3)):
-                    if misses >= 3 and not self.npc_vision.captcha(self.frame):
+                    if not self.npc_vision.captcha(self.frame):
                         self._hide_players()
                         stopped = None
                         self.sleep(.25)

@@ -449,13 +449,36 @@ def test_complete_shelf_after_restart(logs):
         assert not price_book(folder, 120, "05:00", selling=True)
 
 
-@pytest.mark.parametrize("scene,target", [("傲来国", "长寿村"), ("长寿村", "长安城")])
+@pytest.mark.parametrize("scene,target", [("傲来国", "长寿村"), ("长寿村", "傲来国")])
 def test_local_purchase_and_sale_route(scene, target):
-    item = next(iter(ps.REFERENCE_PRICES[scene]))
-    assert ps.WORLD.scene(ps.sale_market({item: None}))["name"] == target
+    from mhxy.core.navigator import plan_route
+    for item in ps.REFERENCE_PRICES[scene]:
+        assert ps.WORLD.scene(ps.sale_market({item: None}))["name"] == target
     (market, destination), = ps.purchase_route(scene)
     assert destination == target
     assert ps.WORLD.market_pair(market)
+    assert plan_route(scene, target, carrying_ticket=True, allowed=ps.Task.routes)[-1][0] == target
+
+
+def test_sell_then_restock_locally_until_ticket_goal(logs):
+    folder = logs / "trades"
+    save_trade(folder, 100, "test", "行囊核对", 银票=2544, 持货={"扇子": 12})
+    task = restart()
+    task.require_map.side_effect = ["傲来国", "傲来国", "傲来国", "长寿村", "长寿村", "傲来国"]
+    visits = []
+    states = iter([(50000, {}), (2000, {"盐": 8}), (90000, {}),
+                   (3000, {"鹿茸": 12}), (ps.TICKET_GOAL, {})])
+
+    def visit(market, destination):
+        visits.append((market, destination))
+        cash, cargo = next(states)
+        save_trade(folder, 120, "test", "行囊核对", 银票=cash, 持货=cargo)
+
+    task._market.side_effect = visit
+    ps.Task.run(task)
+    assert visits == [("aolai", None), ("aolai", "长寿村"), ("changshou", None),
+                      ("changshou", "傲来国"), ("aolai", None)]
+    task._submit_ticket.assert_called_once()
 
 
 def test_replan_only_before_trade(logs):
