@@ -1,7 +1,7 @@
 """交易决策只依赖报价和时间，不操作游戏。金额单位为两。"""
 from dataclasses import dataclass
 
-from mhxy.config.goods import BONUS_PERCENT, CAPACITY, REFERENCE_PRICES, TRAVEL_SECONDS
+from mhxy.config.goods import BONUS_PERCENT, CAPACITY, REFERENCE_PRICES, TRAVEL_SECONDS, can_buy
 
 
 def market_cycle(timestamp):
@@ -24,6 +24,12 @@ def phase(timestamp, seconds, second_refresh):
     return "跨二刷" if elapsed + seconds >= refresh else "二刷前"
 
 
+def quote_valid(start, now, second_refresh, *, selling=False):
+    """买价只看大刷，回收价还要处在同一二刷阶段。"""
+    return (market_cycle(start) == market_cycle(now)
+            and (not selling or phase(start, now-start, second_refresh) != "跨二刷"))
+
+
 @dataclass(frozen=True)
 class Order:
     merchant: str
@@ -43,6 +49,63 @@ def best_sale(quotes, item, quantity):
     offers = (Order(shop, item, prices[item], quantity) for shop, prices in quotes.items()
               if type(prices.get(item)) is int and prices[item] > 0)
     return max(offers, key=lambda order: order.price, default=None)
+
+
+def buy_offers(scene, quotes, active=None, cargo=()):
+    fallback = scene == "地府" and not set(cargo).intersection(REFERENCE_PRICES["长安城"])
+    base = REFERENCE_PRICES[scene]
+    offers = [(price, pid, item) for pid, prices in quotes.items()
+              for item, price in prices.items()
+              if can_buy(scene, item, price, fallback=fallback)
+              and not (item == "盐" and item in cargo)
+              and (scene != "傲来国" or item == "盐" or len(quotes) == 2)]
+    return sorted(offers, key=lambda row: (scene == "傲来国" and row[2] != "盐",
+                                           row[0] / base[row[2]], row[0], row[1] != active))
+
+
+def first_shop(scene, a, b, book, selling, state):
+    """先补缺价。两家都有报价时直接去成交方，现场仍核对余额和持货。"""
+    cargo = state.get("持货") or {}
+    cash = state.get("银票")
+    if scene == "傲来国" and not selling:
+        # 任一家已知盐价合适，优先到店核价，剩余商品仍须两家比价。
+        salt = [(price, pid) for pid in (a, b)
+                if can_buy(scene, "盐", price := book.get(pid, {}).get("买价", {}).get("盐"))
+                and (cash is None or price <= cash)]
+        if salt:
+            return min(salt, key=lambda row: row[0])[1]
+    for pid in (a, b):
+        if pid not in book or (selling and not cargo.keys() <= book[pid]["卖价"].keys()):
+            return pid
+    if selling:
+        if cargo:
+            item = next(iter(cargo))
+            return max((a, b), key=lambda pid: book[pid]["卖价"][item])
+        return a
+    offers = buy_offers(scene, {pid: book[pid]["买价"] for pid in (a, b)})
+    return next((pid for price, pid, _ in offers if cash is None or price <= cash), a)
+
+
+def compare_prices(first, second, left="长安货商", right="长安商人"):
+    return {name: {left: first[name], right: second[name],
+                   "低价方": "同价" if first[name] == second[name] else
+                   (left if first[name] < second[name] else right)}
+            for name in first if name in second}
+
+
+def compare_sales(resale, cargo, active):
+    """只比较持有商品的两家回收价。平价优先当前商人，数量未知也能决策。"""
+    if len(resale) != 2:
+        return {}
+    preferred = {active: resale[active], **resale}
+    sales = {}
+    for item, (_, quantity) in cargo.items():
+        if not all(type(prices.get(item)) is int and prices[item] > 0 for prices in resale.values()):
+            continue
+        offer = best_sale(preferred, item, quantity)
+        sales[item] = {"商人": offer.merchant, "单价": offer.price,
+                       "数量": offer.quantity, "金额": offer.total}
+    return sales
 
 
 def plan_buy(scene, destination, quotes, cash, *, timestamp, second_refresh=None,

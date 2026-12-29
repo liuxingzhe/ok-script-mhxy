@@ -113,6 +113,7 @@ def test_switch_to_sale_in_open_shop(logs, known):
 
     assert ps.Task._market(task, "changan", "傲来国") is None
     task._open_shop.assert_called_once_with("changan.goods_merchant")
+    task._shop_state.assert_called_once_with("changan.goods_merchant")
     task._close_shop.assert_not_called()
     task._purchase.assert_not_called()
     task._quotes.assert_not_called()
@@ -454,3 +455,86 @@ def test_replan_only_before_trade(logs):
     with pytest.raises(ps.InteractionTimeout, match="成交未确认"):
         ps.Task.run(task)
     task._sell_goods.assert_called_once()
+
+
+def test_priority_salt_one_shop(logs):
+    task = Mock(ticket_id="test")
+    task._shop.return_value = ({"盐": 6000}, 6000, {}, {}, {}, {"盐": 0})
+    task._quote.return_value = 6000
+    task._buy_max.return_value = 0
+    ps.Task._market(task, "aolai", "长寿村")
+    task._shop.assert_called_once()
+    task._buy_max.assert_called_once()
+    task._purchase.assert_not_called()
+
+
+def test_compare_after_salt(logs):
+    task = Mock(ticket_id="test")
+    task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
+    task._purchase.side_effect = lambda *a, **kw: ps.Task._purchase(task, *a, **kw)
+    task._open_shop.return_value = {"盐": 0, "蜡烛": 1}
+    bag = {"盐": (6, None)}
+    task._shop_state.side_effect = [(8000, {}), (2000, bag)]
+    task._quotes.side_effect = [{"盐": 6000, "蜡烛": 1900}, {"盐": 5900, "蜡烛": 1800}]
+    task._quote.side_effect = [6000, 1800]
+    task._buy_max.side_effect = [2000, 200]
+    ps.Task._market(task, "aolai", "长寿村")
+    assert task._open_shop.call_count == task._shop_state.call_count == 2
+    assert [(c.args[0], c.args[1], c.args[4]) for c in task._buy_max.call_args_list] == [
+        ("aolai.merchant", "盐", 6000), ("aolai.goods_merchant", "蜡烛", 1800)]
+
+
+def test_sale_price_drop_requotes_before_submit(logs):
+    task = Mock(ticket_id="test")
+    task._quote.return_value = 3100
+    sales = {"纸钱": {"商人": "北俱商人", "单价": 3500}}
+    shops = ps.WORLD.market_pair("beiju")
+    pid = next(p for p in shops if ps.WORLD.points[p]["name"] == "北俱商人")
+    assert ps.Task._sell(task, pid, shops, sales, 1059, quoted_at=110, cargo={"纸钱": (2, None)}) is None
+    task._click_once.assert_not_called()
+    assert price_book(logs / "prices", 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"]["纸钱"] == 3100
+
+
+@pytest.mark.parametrize("start,end,selling", [(609, 611, False), (82, 84, True)])
+def test_stale_window_does_not_seed_new_prices(logs, start, end, selling):
+    with patch.object(ps, "time", return_value=end):
+        ps.record_price("test", "diyu.merchant", "纸钱", 2800, selling, since=start)
+    assert not (logs / "prices/latest.json").exists()
+
+
+def test_reuse_selected_item(logs):
+    task = Mock(frame=ps.np.zeros((480, 640, 3), dtype="uint8"))
+    task._wait.side_effect = lambda check, *a, **kw: (check(), check())[-1]
+    with patch.object(ps, "selected_price", return_value=2764):
+        assert ps.Task._quote(task, "纸钱", 1, origin=(0, 0)) == 2764
+    task._click_once.assert_not_called()
+    task.ocr.assert_not_called()
+
+
+def test_salt_limit_and_same_price_prefer_open_shop():
+    quotes = {"a": {"盐": 6001, "蜡烛": 1800}, "b": {"蜡烛": 1800}}
+    assert ps.buy_offers("傲来国", quotes, "b") == [(1800, "b", "蜡烛"), (1800, "a", "蜡烛")]
+    assert ps.buy_offers("傲来国", {"a": quotes["a"]}) == []
+    sales = ps.compare_sales({"a": {"纸钱": 3200}, "b": {"纸钱": 3200}}, {"纸钱": (3, None)}, "b")
+    assert sales["纸钱"]["商人"] == "b"
+    assert not ps.compare_sales({"a": {"纸钱": 3200}, "b": {}}, {"纸钱": (3, 16)}, "b")
+
+
+def test_purchase_changed_cycle_during_walk(logs):
+    task = Mock(ticket_id="test")
+    task._open_shop.return_value = {"纸钱": 0}
+    task._shop_state.return_value = (40000, {})
+    task._quote.return_value = 2800
+    with patch.object(ps, "time", side_effect=[590, 611]):
+        ps.Task._purchase(task, "地府", {"diyu.merchant": ({"纸钱": 2800},)}, 40000, {}, 590)
+    task._buy_max.assert_not_called()
+    task._close_shop.assert_called_once()
+    assert not (logs / "prices/latest.json").exists()
+
+
+def test_order_check_only_matches_target():
+    task = Mock(frame=ps.np.zeros((480, 640, 3), dtype="uint8"))
+    task.npc_vision.goods_icon.return_value = (123, 24)
+    assert ps.Task._stock(task, origin=(0, 0), target="纸钱") == {"纸钱": 2}
+    task.npc_vision.goods_icon.assert_called_once()
+    task.current_map.assert_not_called()
