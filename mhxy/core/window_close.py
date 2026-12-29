@@ -66,6 +66,10 @@ class WindowActions:
     """任务窗口操作。地图由 Walker 复核地图位置，共用 close_window。"""
 
     def _set_tracker(self, opened):
+        from mhxy.core.mouse import TargetChanged
+        from mhxy.core.vision import stalls_visible
+        from mhxy.core.ui_windows import has_window
+
         # 同一按钮负责开关，只在确认方向后点一次，避免来回切换。
         box = close_box(CLOSE["tracker_toggle"])
         for attempt in range(3):
@@ -75,7 +79,12 @@ class WindowActions:
             current = tracker_open(self.frame)
             if current is opened:
                 return
-            if current is None and opened and attempt == 0:
+            if current is None and opened and attempt < 2:
+                if attempt == 0 and stalls_visible(self.frame) and not has_window(
+                        self.npc_vision.detect(self.frame, windows_only=True)):
+                    self.executor.interaction.press_alt_h()
+                    self.sleep(.4)
+                    continue
                 # 收起后箭头会自动隐藏，先悬停，下一帧确认方向后再点击。
                 capture = self.executor.method
                 mouse = capture.bot.hardware
@@ -83,10 +92,17 @@ class WindowActions:
                 mouse.reference = self.frame
                 left, top = capture.origin
                 x, y = box.center()
-                mouse.move_verified(left+x, top+y, option_box=box)
+                try:
+                    mouse.move_verified(left+x, top+y, option_box=box)
+                except TargetChanged:
+                    # 悬停可能已唤出箭头，先重新读方向，不能盲点。
+                    continue
                 self.sleep(.2)
             elif current is not None:
-                self._click_once(box, "展开任务追踪" if opened else "收起任务追踪")
+                try:
+                    self._click_once(box, "展开任务追踪" if opened else "收起任务追踪")
+                except TargetChanged:
+                    continue  # 按键尚未发出，重新核对箭头方向。
                 self.wait_until(lambda: tracker_open(self.frame) is opened,
                                 time_out=.45, settle_time=0)
                 return

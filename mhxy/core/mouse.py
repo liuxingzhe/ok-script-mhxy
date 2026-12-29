@@ -408,6 +408,12 @@ class Mouse:
                     break
                 previous = actual
             else:
+                # 地图边缘可能不弹坐标框。移回有效区域后仍需连续两帧确认坐标。
+                if attempt == 0 and area and local and actual is None and tip is not None:
+                    x1, y1, x2, y2 = area
+                    if not (x1 <= local[0] <= x2 and y1 <= local[1] <= y2):
+                        u, v = start
+                        continue
                 reason = (f"地图悬停未识别到唯一光标，目标 {target}" if tip is None else
                           f"地图悬停未稳定，最后光标 {local}，读数 {actual}，目标 {target}")
                 save_timeout(frame, reason, self.vision)

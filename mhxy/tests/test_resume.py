@@ -404,6 +404,7 @@ def test_changan_goods_resume_to_aolai(logs, item):
 @pytest.mark.parametrize("opened", [True, False])
 def test_tracker_toggle_only_once(opened):
     task = Mock()
+    task.frame = ps.np.zeros((480, 640, 3), ps.np.uint8)
     task.executor.method.origin = (622, 261)
     task.npc_vision.captcha.return_value = False
     with patch("mhxy.core.window_close.tracker_open", side_effect=[None, not opened, opened]):
@@ -411,6 +412,27 @@ def test_tracker_toggle_only_once(opened):
         ps.Task._set_tracker(task, opened)
     task._click_once.assert_called_once()
     assert task.executor.method.bot.hardware.move_verified.call_count == int(opened)
+
+
+@pytest.mark.parametrize("direction", [False, True, None])
+def test_tracker_rechecks_after_crowded_stalls_and_lost_cursor(direction):
+    from mhxy.core.vision import stalls_visible
+
+    task = Mock()
+    task.executor.method.origin = (622, 261)
+    task.npc_vision.captcha.return_value = False
+    task.npc_vision.detect.return_value = []
+    task.frame = ps.np.zeros((480, 640, 3), ps.np.uint8)
+    task.frame[120:220, 320:500] = (190, 200, 240)
+    assert not stalls_visible(task.frame)
+    for y in (125, 147, 169):
+        task.frame[y:y+12, 330:410:2] = (230, 100, 30)
+    assert stalls_visible(task.frame)
+    task.executor.method.bot.hardware.move_verified.side_effect = ps.TargetChanged("未点击")
+    with patch("mhxy.core.window_close.tracker_open", side_effect=[None, None, direction]):
+        ps.Task._set_tracker(task, True)
+    task.executor.interaction.press_alt_h.assert_called_once()
+    assert task._click_once.call_count == int(direction is False)
 
 
 def test_unknown_tracker_does_not_click():

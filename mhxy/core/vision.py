@@ -107,11 +107,21 @@ def stalls_visible(frame):
     """摊位牌是浅底蓝字的扁长矩形，只检查场景区。"""
     roi = frame[80:430, :540]
     pale = cv2.inRange(roi, (130, 170, 190), (225, 245, 255))
+    blue = cv2.inRange(roi, (145, 45, 0), (255, 160, 95))
     mask = cv2.morphologyEx(pale, cv2.MORPH_CLOSE, np.ones((3, 5), np.uint8))
     for x, y, w, h, area in cv2.connectedComponentsWithStats(mask)[2][1:]:
         if 46 <= w <= 130 and 17 <= h <= 24 and area > w*h*.65:
-            if cv2.countNonZero(cv2.inRange(roi[y:y+h, x:x+w], (145, 45, 0), (255, 160, 95))) >= 20:
+            if cv2.countNonZero(blue[y:y+h, x:x+w]) >= 20:
                 return True
+    # 密集摊位的浅底会连成一片，改看是否有多行浅底蓝字。
+    lines = cv2.morphologyEx(blue, cv2.MORPH_CLOSE, np.ones((2, 6), np.uint8))
+    rows = set()
+    for x, y, w, h, area in cv2.connectedComponentsWithStats(lines)[2][1:]:
+        if 45 <= w <= 105 and 10 <= h <= 16 and area >= w*h*.35:
+            if cv2.countNonZero(pale[y:y+h, x:x+w]) >= w*h*.25:
+                rows.add(y//18)
+                if len(rows) >= 3:
+                    return True
     return False
 
 

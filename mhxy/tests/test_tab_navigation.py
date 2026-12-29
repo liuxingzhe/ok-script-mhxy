@@ -730,3 +730,19 @@ def test_walk_portal_timeout_rechecks_current_scene(state):
     assert nav.click_target.call_count == (2 if state == "visible" else 1)
     if state == "visible":
         assert nav.click_target.call_args.args[1] is second
+
+
+def test_retry_existing_tab_without_toggling():
+    capture = Mock(origin=(0, 0), exit_event=Event())
+    vision = capture.bot.vision
+    vision.captcha.return_value = False
+    vision.detect.return_value = [{"name": "地图窗口"}]
+    vision.read_scene.return_value = "大唐国境"
+    vision.reader.return_value.boxes = None
+    capture.get_frame.return_value = shot("跑商/win1_20261212_182727_279.png")
+    walker = Walker(capture, Mock())
+    walker.close_map = Mock()
+    walker.start_walk("guojing", 48, 326)
+    walker.interaction.press_tab.assert_not_called()
+    walker.interaction.click.assert_called_once()
+    walker.close_map.assert_called_once()
