@@ -9,7 +9,7 @@ import cv2
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
-from mhxy.core.vision import locations, template
+from mhxy.core.vision import locations, single_window, template
 from mhxy.core.tab_map import locate_tab
 from mhxy.core.ui_windows import same_windows
 from mhxy.core.click import CLICK, box_bounds
@@ -136,8 +136,8 @@ class Mouse:
             sample = self.camera.capture_hdmi()
             if sample is None:
                 raise RuntimeError("无法复核标题栏")
-            windows = self.vision.extract_windows(sample[0], rescan=True)
-            if len(windows) != 1 or (windows[0]["left"], windows[0]["top"]) != origin:
+            actual, _ = single_window(self.vision, sample[0], rescan=True)
+            if actual != origin:
                 raise RuntimeError("激活前窗口位置改变")
             # 标题栏使用系统箭头，按移动前后的局部差异复核箭头尖端。
             diff = cv2.absdiff(full[area], sample[0][area]).max(axis=2)
@@ -221,12 +221,9 @@ class Mouse:
             if not rescan:
                 return self.origin, (cursor_tip(full, self.origin), self._game_frame(full))
             pending = self._checks.submit(cursor_tip, full, self.origin)
-            windows = self.vision.extract_windows(full, rescan=True)
+            actual, window = single_window(self.vision, full, rescan=True)
             tip = pending.result()
-            if len(windows) != 1:
-                return None, None
-            window = windows[0]
-            return (window["left"], window["top"]), (tip, window["frame"])
+            return actual, (tip, window["frame"]) if window is not None else None
 
         tip, frame = confirm_window(self.origin, read, self.exit_event)
         self._record_hover(tip)

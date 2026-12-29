@@ -12,6 +12,15 @@ from mhxy.core.ui_windows import window_hits
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
 
 
+def single_window(vision, full, *, rescan=False):
+    """预览与输入共用唯一窗口判定，输入前可强制全屏复核。"""
+    windows = vision.extract_windows(full, rescan=True) if rescan else vision.extract_windows(full)
+    if len(windows) != 1:
+        return None, None
+    window = windows[0]
+    return (window["left"], window["top"]), window
+
+
 def locations(frame, name, threshold=.94, *, rows=None):
     image = template(name)[:rows]
     h, w = image.shape[:2]

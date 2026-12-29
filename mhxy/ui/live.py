@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QLabel
 from mhxy.config.device import WINDOW
 from mhxy.core.mouse import cursor_tip
 from mhxy.core.camera import FrameRate
+from mhxy.core.vision import single_window
 
 
 logger = logging.getLogger("mhxy.background")
@@ -24,16 +25,13 @@ def read_view(bot, after, earliest=0):
     if sample is None:
         return "HDMI 未收到新帧，请检查采集卡、设备编号和占用"
     full, number, stamp = sample
-    windows = bot.vision.extract_windows(full)
-    if len(windows) != 1:
+    origin, window = single_window(bot.vision, full)
+    if window is None:
         return None
-    window = windows[0]
-    frame = window["frame"]
-    origin = window["left"], window["top"]
     last = bot.hardware.last_target
     target = last[1] if last and last[0] == origin and 0 <= stamp-last[2] <= 3 else None
     bounds = last[3] if target and len(last) > 3 else None
-    return frame, number, stamp, origin, target, bounds
+    return window["frame"], number, stamp, origin, target, bounds
 
 
 def preview_tip(frame, previous):

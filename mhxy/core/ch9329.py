@@ -1,5 +1,7 @@
 from ok.device.interaction_methods.base import BaseInteraction
 from mhxy.core.recovery import confirm_window
+from mhxy.core.vision import single_window
+from mhxy.core.ui_windows import has_window
 
 
 class CH9329Interaction(BaseInteraction):
@@ -84,15 +86,12 @@ class CH9329Interaction(BaseInteraction):
             sample = bot.capture.capture_hdmi()
             if sample is None:
                 return None, None
-            windows = bot.vision.extract_windows(sample[0], rescan=True)
-            if len(windows) != 1:
-                return None, None
-            window = windows[0]
-            return (window["left"], window["top"]), (sample[0], window["frame"])
+            actual, window = single_window(bot.vision, sample[0], rescan=True)
+            return actual, (sample[0], window["frame"]) if window is not None else None
 
         full, frame = confirm_window(origin, read, self.capture.exit_event)
         if bot.vision.captcha(frame) or locate_tab(frame, expected_panel) != expected_panel:
             raise RuntimeError("键盘操作前画面不符合预期")
-        if expected_panel is None and any(h["name"].endswith("窗口") for h in bot.vision.detect(frame, windows_only=True)):
+        if expected_panel is None and has_window(bot.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口")
         return full

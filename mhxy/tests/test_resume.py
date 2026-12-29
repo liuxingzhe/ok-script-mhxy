@@ -379,3 +379,21 @@ def test_changan_goods_resume_to_aolai(logs, item):
     ps.Task._sell_goods(task, "北俱芦洲", {item: None})
     task._market.assert_called_once_with("aolai", None)
     assert latest_trade(logs / "trades")["下一站"] == "傲来国"
+
+
+@pytest.mark.parametrize("opened", [True, False])
+def test_tracker_toggle_only_once(opened):
+    task = Mock()
+    task.npc_vision.captcha.return_value = False
+    with patch("mhxy.core.window_close.tracker_open", side_effect=[None, not opened, opened]):
+        ps.Task._set_tracker(task, opened)
+        ps.Task._set_tracker(task, opened)
+    task.click.assert_called_once()
+
+
+def test_unknown_tracker_does_not_click():
+    task = Mock()
+    task.npc_vision.captcha.return_value = False
+    with patch("mhxy.core.window_close.tracker_open", return_value=None):
+        ps.Task._set_tracker(task, False)
+    task.click.assert_not_called()

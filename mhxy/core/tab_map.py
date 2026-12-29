@@ -10,7 +10,7 @@ import numpy as np
 from mhxy.core.templates import template
 from mhxy.core.click import CLOSE
 from mhxy.core.vision import locations
-from mhxy.core.ui_windows import window_hits
+from mhxy.core.ui_windows import has_window, window_hits
 from mhxy.core.window_close import close_areas, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.diagnostics import save_timeout
@@ -278,7 +278,7 @@ class Walker:
             panel = locate_tab(frame)
             if panel or retry_at is None or monotonic() < retry_at:
                 return panel
-            if any(h["name"].endswith("窗口") for h in self.vision.detect(frame, windows_only=True)):
+            if has_window(self.vision.detect(frame, windows_only=True)):
                 retry_at = None
             elif self.vision.read_scene(frame) == scene and not self.vision.captcha(frame):
                 clear += 1
@@ -312,7 +312,7 @@ class Walker:
         frame = self.frame()
         if self.vision.read_scene(frame) != scene or locate_tab(frame):
             raise RuntimeError(f"请从已关闭地图的{scene}画面开始")
-        if any(hit["name"].endswith("窗口") for hit in self.vision.detect(frame, windows_only=True)):
+        if has_window(self.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口，停止导航")
         self.interaction.press_tab()
         panel = self._wait_for_map(scene)

@@ -22,6 +22,7 @@ class WorldMap:
         self.maps = {}
         self.names = {}
         self.points = {}
+        self.point_scene = {}
         self.links = defaultdict(list)
         for scene in data["maps"]:
             key = scene["id"]
@@ -57,6 +58,7 @@ class WorldMap:
                         raise ValueError(f"无效交互文字 {pid}.{field}")
                 self.interactions[pid] = rule
                 self.points[pid] = point
+                self.point_scene[pid] = scene
 
         ids = set()
         for link in data["links"]:
@@ -71,7 +73,7 @@ class WorldMap:
                     raise ValueError(f"传送对话缺少匹配规则 {lid}")
             elif link["action"] != "walk_exit":
                 raise ValueError(f"未知传送方式 {lid}")
-            self.links[link["from"].split(".")[0]].append(link)
+            self.links[self.point_scene[link["from"]]["id"]].append(link)
 
     def scene(self, name):
         if name not in self.names:
@@ -90,7 +92,7 @@ class WorldMap:
         return tuple(f"{scene['id']}.{role}" for role in scene["market_order"])
 
     def navigation(self, pid):
-        scene = self.scene(pid.split(".")[0])
+        scene = self.point_scene[pid]
         if not scene["supports_tab_map"]:
             return "visible"
         mode = scene.get("navigation", "tab")

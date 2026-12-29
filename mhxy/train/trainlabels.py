@@ -37,6 +37,30 @@ def is_template_label(label):
     return label == "光标" or label.endswith("窗口")
 
 
+def split_samples(samples):
+    """先覆盖尽可能多的类别，再补足验证集。每个类别至少保留一张训练图。"""
+    pool = list(samples)
+    random.Random(SEED).shuffle(pool)
+    remaining = Counter(label for _, boxes in pool for label in {box[0] for box in boxes})
+    limit = max(1, int(len(pool) * VAL_RATIO))
+    covered, val = set(), []
+    for require_new in (True, False):
+        train = []
+        for sample in pool:
+            labels = {box[0] for box in sample[1]}
+            if (len(val) >= limit or (require_new and labels <= covered)
+                    or any(remaining[label] <= 1 for label in labels)):
+                train.append(sample)
+                continue
+            val.append(sample)
+            covered.update(labels)
+            remaining.subtract(labels)
+        pool = train
+    if not train or not val:
+        raise RuntimeError("无法划分训练集和验证集，请补充样本")
+    return train, val
+
+
 def main():
     samples = []
     class_counts = Counter()
@@ -145,61 +169,7 @@ def main():
     # 3. 划分训练集和验证集
     # ========================================
 
-    random.Random(SEED).shuffle(samples)
-
-    remaining = Counter(
-        label
-        for _, boxes in samples
-        for label in {box[0] for box in boxes}
-    )
-
-    train = []
-    val = []
-
-    val_count = max(1, int(len(samples) * VAL_RATIO))
-
-    # 优先让每个有足够样本的类别进入验证集
-    val_classes = set()
-
-    for sample in samples:
-        image, boxes = sample
-        labels = {box[0] for box in boxes}
-
-        if (
-            len(val) < val_count
-            and labels - val_classes
-            and all(remaining[label] > 1 for label in labels)
-        ):
-            val.append(sample)
-            val_classes.update(labels)
-
-            for label in labels:
-                remaining[label] -= 1
-        else:
-            train.append(sample)
-
-    # 补足剩余验证集数量
-    rest = []
-
-    for sample in train:
-        image, boxes = sample
-        labels = {box[0] for box in boxes}
-
-        if (
-            len(val) < val_count
-            and all(remaining[label] > 1 for label in labels)
-        ):
-            val.append(sample)
-
-            for label in labels:
-                remaining[label] -= 1
-        else:
-            rest.append(sample)
-
-    train = rest
-
-    if not train or not val:
-        raise RuntimeError("无法划分训练集和验证集，请补充样本")
+    train, val = split_samples(samples)
 
     # ========================================
     # 4. 清理旧数据集

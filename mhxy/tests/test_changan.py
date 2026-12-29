@@ -7,7 +7,7 @@ import pytest
 
 from mhxy.core.world_map import WORLD
 from mhxy.core.npc import InteractionTimeout
-from mhxy.task.paoshang import Task, compare_prices, selected_price
+from mhxy.task.paoshang import Task, compare_prices, selected_price, select_max
 from ok.feature.Box import Box
 
 
@@ -88,7 +88,7 @@ def test_close_shop_retries_only_unsent_move(failures, key, lo, hi, row, footer_
     move = task.executor.method.bot.hardware.move_verified
     move.side_effect = [TargetChanged()] * failures + [None]
     with patch("mhxy.core.window_close.getrandbits", return_value=footer_first), patch(
-            "mhxy.task.paoshang.shop_origin", return_value=(10, 5)):
+            "mhxy.core.window_close.shop_origin", return_value=(10, 5)):
         Task._close_shop(task, {"纸钱": 1})
     task.click.assert_called_once()
     x, y = task.click.call_args.args
@@ -557,7 +557,7 @@ def test_sale_compares_only_cargo_and_uses_higher_bid(tmp_path, bids, winner):
 
 
 def test_sale_clicks_right_side_once(tmp_path):
-    task = Mock(ticket_id=None)
+    task = Mock(ticket_id=None, frame=np.zeros((480, 640, 3), np.uint8))
     task._shop_state.side_effect = [(1059, {"纸钱": (16, None)}), (89059, {})]
     task._quote.return_value = 5500
     task._balance.return_value = 89059
@@ -642,7 +642,8 @@ def test_max_wait_only_responds_to_selected_quantity(offset):
         task.frame[340:348, 476:481] = 0
         assert check()
     task.wait_until.side_effect = poll
-    Task._wait_max_change(task, selection, offset, 0)
+    select_max(task, (0, 0), selling=bool(offset))
+    task._click_once.assert_called_once()
     task.wait_until.assert_called_once()
 
 
@@ -650,7 +651,8 @@ def test_max_unchanged_single_item_continues_to_order_check():
     frame = np.zeros((480, 640, 3), np.uint8)
     task = Mock(frame=frame)
     task.wait_until.side_effect = lambda check, **kw: None if not check() else pytest.fail()
-    Task._wait_max_change(task, frame, 0, 0)
+    select_max(task, (0, 0))
+    task._click_once.assert_called_once()
     task.wait_until.assert_called_once()
 
 
@@ -718,3 +720,11 @@ def test_quote_timeout_reopens_same_shop_once():
     task._open_shop.assert_called_once_with("changan.merchant")
     task.sleep.assert_called_once_with(3)
     assert task._shop_state.call_count == 2
+
+
+def test_ambiguous_receipt_does_not_click():
+    from mhxy.core.window_close import close_receipt
+    task = Mock()
+    assert not close_receipt(task, Box(120, 255, 80, 18), "买入", [{}, {}])
+    assert not close_receipt(task, None, "领票")
+    task._click_once.assert_not_called()

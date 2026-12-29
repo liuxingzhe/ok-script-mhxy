@@ -7,6 +7,7 @@ from ok.feature.Box import Box
 
 from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.click import CLICK, GROUND, box_bounds
+from mhxy.core.ui_windows import has_window, tracker_open
 from mhxy.core.vision import portal_glow_matches, portal_side, stalls_visible, tracker_portal
 from mhxy.core.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import InteractionTrace, save_timeout, trace_interaction
@@ -20,7 +21,7 @@ def trace_task(task, pid, name, attempt=0, box=None):
     return trace_interaction(capture, pid, name, attempt, box)
 
 
-def npc_box(box, point, retry=False):
+def npc_box(box, point, retry=False, *, frame=None):
     if not isinstance(box, Box):
         return box
     key = "portal_click_ratio" if point["type"] == "portal" or box.name == "传送点" else "npc_click_ratio"
@@ -36,7 +37,7 @@ def npc_box(box, point, retry=False):
         x, y = (l+r+1)//2, (t+b+1)//2
         box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
         box.click_ratio = (0, 0, 1, 1)
-    if key == "portal_click_ratio":
+    if key == "portal_click_ratio" and tracker_open(frame) is not False:
         # 任务追踪栏不随 F9 消失，保留较大的可点击矩形。
         l, t, r, b = box_bounds(box)
         x, y = CLICK["tracker"]
@@ -78,7 +79,7 @@ class NpcInteraction:
     f9_used = False
 
     def _walk_to(self, pid):
-        scene = pid.split(".")[0]
+        scene = WORLD.point_scene[pid]["id"]
         x, y = WORLD.position(pid)
         point = WORLD.points[pid]
         position = self.walker.walk(scene, x, y, tolerance=7 if "trade" in point["uses"] else 3)
@@ -115,7 +116,7 @@ class NpcInteraction:
         point = None
         for attempt in range(2):
             hits = self.npc_vision.detect(self.frame)
-            if any(h["name"].endswith("窗口") for h in hits) or self.npc_vision.captcha(self.frame):
+            if has_window(hits) or self.npc_vision.captcha(self.frame):
                 return False
             point = nearby_ground(self.frame, box, hits, point, side)
             if not point:
@@ -130,20 +131,21 @@ class NpcInteraction:
                     raise
 
     def _prepare_retry(self, pid, box, *, hide=False):
-        if not self.in_map(pid.split(".")[0]) or self.npc_vision.captcha(self.frame):
+        scene = WORLD.point_scene[pid]["id"]
+        point = WORLD.points[pid]
+        if not self.in_map(scene) or self.npc_vision.captcha(self.frame):
             return False
-        if hide:
-            if any(hit["name"].endswith("窗口") for hit in self.npc_vision.detect(self.frame)):
+        merchant = is_merchant(point)
+        if hide or merchant:
+            hits = self.npc_vision.detect(self.frame)
+            if has_window(hits):
                 return False
+        if hide:
             if not self.f9_used:
                 self._hide_players()
                 self.sleep(.4)
             return True
-        point = WORLD.points[pid]
-        if is_merchant(point):
-            hits = self.npc_vision.detect(self.frame)
-            if any(h["name"].endswith("窗口") for h in hits):
-                return False
+        if merchant:
             if not any(h["name"] == point["yolo_class"] for h in hits) and isinstance(
                     self.executor.interaction, CH9329Interaction):
                 # 先移开光标，排除悬浮气泡。
@@ -157,10 +159,10 @@ class NpcInteraction:
             before = self.frame
             self.sleep(.45)
             self.next_frame()
-            if not self.in_map(pid.split(".")[0]) or self.npc_vision.captcha(self.frame):
+            if not self.in_map(scene) or self.npc_vision.captcha(self.frame):
                 return False
             hits = self.npc_vision.detect(self.frame)
-            if any(h["name"].endswith("窗口") for h in hits):
+            if has_window(hits):
                 return False
             merchants = [h for h in hits if h["name"] == point["yolo_class"]]
             if len(merchants) > 1:
@@ -244,7 +246,7 @@ class NpcInteraction:
             box = self._target(pid)
         if trace:
             trace.target(box, self.executor.method)
-        self._click_once(npc_box(box, point, retry=retry), point["name"])
+        self._click_once(npc_box(box, point, retry=retry, frame=self.frame if point["type"] == "portal" else None), point["name"])
 
     def _click_once(self, box, label):
         interaction = getattr(getattr(self, "executor", None), "interaction", None)
@@ -261,7 +263,7 @@ class NpcInteraction:
             return self._unique(text)
         frame = self.frame
         hits = vision.detect(frame)
-        if any(hit["name"].endswith("窗口") for hit in hits):
+        if has_window(hits):
             return None
         matches = [hit for hit in hits if hit["name"] == (yolo_class or text)]
         if len(matches) != 1:
@@ -293,7 +295,7 @@ class NpcInteraction:
         return Box(x1, y1, x2 - x1, y2 - y1, name=hit["name"], confidence=hit["confidence"])
 
     def _target(self, pid, *, portal_destination=None, retry=False, probe=False, walking=False):
-        scene = pid.split(".")[0]
+        scene = WORLD.point_scene[pid]["id"]
         point = WORLD.points[pid]
         previous = None
         misses = 0
@@ -345,7 +347,7 @@ class NpcInteraction:
                 x, y = box.center()
                 tx, ty = CLICK["tracker"]
                 if (not probe and not self.f9_used and
-                        (hid_stalls or (box.x+box.width > tx and box.y+box.height > ty))):
+                        (hid_stalls or (box.x+box.width > tx and box.y+box.height > ty and tracker_open(self.frame) is not False))):
                     self._hide_players()
                     previous = stopped = None
                     self.sleep(.4)

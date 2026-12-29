@@ -2,6 +2,7 @@
 import cv2
 
 from mhxy.core.templates import template
+from mhxy.core.checks import text_at
 
 
 def _match(gray, key, roi, threshold=.84):
@@ -11,6 +12,19 @@ def _match(gray, key, roi, threshold=.84):
     if score >= threshold:
         return x + dx, y + dy, score
 
+def tracker_open(frame):
+    """右侧任务追踪箭头的亮色上半部，朝右为展开，朝左为收起。"""
+    if frame is None or frame.shape[:2] != (480, 640):
+        return None
+    gray = cv2.cvtColor(frame[115:124, 625:639], cv2.COLOR_BGR2GRAY)
+    if gray[7:, 4:10].mean() < 165:
+        return None
+    left, right = gray[:6, 2:4].mean(), gray[:6, 10:12].mean()
+    if max(left, right) > 175 and min(left, right) < 105:
+        return bool(left > right)
+    return None
+
+
 def shop_anchor(gray):
     """定位货商标题。左标题被挡时，按右侧道具行囊标题反推。"""
     title = _match(gray, "shop", (125, 5, 250, 120))
@@ -19,6 +33,30 @@ def shop_anchor(gray):
     if bag := _match(gray, "bag", (380, 5, 540, 120)):
         x, y, score = bag
         return x - 259, y, score
+
+
+def shop_origin(boxes=(), *, frame=None):
+    if frame is not None:
+        anchor = shop_anchor(cv2.cvtColor(frame[:120], cv2.COLOR_BGR2GRAY))
+        if not anchor:
+            return None
+        dx, dy = anchor[0] - 168, anchor[1] - 44
+        return (dx, dy) if -20 <= dx <= 20 and -15 <= dy <= 28 else None
+    title = text_at(boxes, "^货商$", (130, 25, 250, 100))
+    if not title:
+        return None
+    x, y = title.center()
+    dx, dy = x - 187, y - 52
+    if not text_at(boxes, "^单价$", (dx+145, dy+303, dx+193, dy+330)):
+        return None
+    if not (-20 <= dx <= 20 and -15 <= dy <= 28):
+        return None
+    return dx, dy
+
+
+def has_window(hits):
+    """复用当前帧已有的检测结果，不额外调用识别。"""
+    return any(hit["name"].endswith("窗口") for hit in hits)
 
 
 def window_hits(frame):

@@ -5,7 +5,7 @@ from ok.device.capture_methods.base import BaseCaptureMethod
 from mhxy.config.device import WINDOW
 from mhxy.core.camera import Camera
 from mhxy.core.mouse import Mouse
-from mhxy.core.vision import Vision
+from mhxy.core.vision import Vision, single_window
 
 
 class Devices:
@@ -62,17 +62,16 @@ class HdmiCapture(BaseCaptureMethod):
         hardware = self.bot.hardware
         if full.shape[:2] != (hardware.screen_height, hardware.screen_width):
             return None
-        windows = self.bot.vision.extract_windows(full)
-        if len(windows) != 1:
+        origin, window = single_window(self.bot.vision, full)
+        if window is None:
             return None
-        window = windows[0]
         if (window["width"], window["height"]) != self.window_size:
             return None
-        x, y = window["left"], window["top"]
+        x, y = origin
         w, h = self.window_size
         if not (0 <= x <= hardware.screen_width - w and 0 <= y <= hardware.screen_height - h):
             return None
-        self.origin = x, y
+        self.origin = origin
         self.decision_frame = window["frame"]
         return self.decision_frame
 

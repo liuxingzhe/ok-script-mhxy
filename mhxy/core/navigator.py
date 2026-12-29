@@ -60,7 +60,7 @@ class Navigator(NpcInteraction):
             stable(self.current_map), "未确认起点地图，请检查左上角地图名称", timeout=3)
 
     def _approach(self, pid):
-        scene = pid.split(".")[0]
+        scene = WORLD.point_scene[pid]["id"]
         mode = WORLD.navigation(pid)
         if mode == "visible":
             return self._target(pid)
@@ -133,7 +133,7 @@ class Navigator(NpcInteraction):
 
     def _transfer(self, edge, destination):
         pid = edge["from"]
-        source = pid.split(".")[0]
+        source = WORLD.point_scene[pid]["id"]
 
         def arrived():
             return self.in_map(destination)
