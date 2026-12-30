@@ -14,20 +14,21 @@ from ok.feature.Box import Box
 
 
 CLICK = json.loads((ASSETS / "click.json").read_text(encoding="utf-8-sig"))
-DIALOG = CLICK["dialog_regions"]
+DIALOG = CLICK["dialog_regions"]  # 对话文字的识别范围，使用游戏画面像素
 for key, (x1, y1, x2, y2) in DIALOG.items():
     if not (0 <= x1 < x2 <= 640 and 0 <= y1 < y2 <= 480):
         raise ValueError(f"对话识别区域越界 {key}")
 
 
 def dialog_roi(key):
+    """将对话区域的像素边界换成 OCR 接口所需的比例。"""
     x, y, r, b = DIALOG[key]
     return dict(x=x/640, y=y/480, to_x=r/640, to_y=b/480)
 
 
-SHOP = CLICK["shop"]
-CLOSE = CLICK["close"]
-GROUND = CLICK["ground"]
+SHOP = CLICK["shop"]  # 商品格与交易按钮相对交易窗口的布局
+CLOSE = CLICK["close"]  # 各类窗口允许关闭的位置和按键
+GROUND = CLICK["ground"]  # 人物错位时可选的地面区域
 
 
 for ratio in (CLICK["dialog_ratio"], SHOP["ratio"], GROUND["screen_ratio"]):
@@ -35,12 +36,14 @@ for ratio in (CLICK["dialog_ratio"], SHOP["ratio"], GROUND["screen_ratio"]):
 
 
 def box_bounds(box):
+    """计算允许落点的像素边界，右边和下边也可取。"""
     l, t, r, b = getattr(box, "click_ratio", CLICK["dialog_ratio"])
     x, y, w, h = box.x, box.y, box.width, box.height
     return x+round(w*l), y+round(h*t), x+round(w*r)-1, y+round(h*b)-1
 
 
 def shop_box(dx, dy, key, name, slot=None):
+    """从交易窗偏移和格号计算商品或按钮的点击框。"""
     if slot is None:
         x, y, w, h = SHOP[key]
     else:
@@ -69,6 +72,7 @@ def occluded(frame, box, portal):
 
 
 def npc_box(box, point, retry=False, *, frame=None):
+    """根据识别框和地点配置计算落点范围，重试时可收紧范围。"""
     if not isinstance(box, Box):
         return box
     key = "portal_click_ratio" if point["type"] == "portal" or box.name == "传送点" else "npc_click_ratio"

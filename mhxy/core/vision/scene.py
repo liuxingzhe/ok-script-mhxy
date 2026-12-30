@@ -12,14 +12,15 @@ from mhxy.core.vision.templates import template
 
 @dataclass(frozen=True)
 class TerrainOverlay:
-    origin: tuple
-    stamp: float
-    number: int
-    name: str
-    matches: tuple
-    center: tuple | None
+    origin: tuple  # 识别时游戏窗口的全屏原点
+    stamp: float  # 采样时刻，使用单调时钟秒数
+    number: int  # 对应的 HDMI 帧号
+    name: str  # 本次定位的入口名称
+    matches: tuple  # 各地形模板的匹配分数和命中区域
+    center: tuple | None  # 由地形推算的光圈中心，无法确认时为 None
 
     def visible(self, origin, number, now):
+        """窗口移动或识别结果过期时隐藏旧的地形标记。"""
         return self.origin == origin and self.number <= number and 0 <= now-self.stamp <= .35
 
 

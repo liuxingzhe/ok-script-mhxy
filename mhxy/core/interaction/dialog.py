@@ -7,6 +7,7 @@ from mhxy.core.navigation.world import WORLD
 
 
 def dialog_option(task, text):
+    """在对话菜单内定位唯一匹配的选项。"""
     vision = getattr(task, "npc_vision", None)
     if vision is not None:
         option = text if isinstance(text, str) else text.pattern.strip("^$")

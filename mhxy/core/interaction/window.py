@@ -59,6 +59,7 @@ def close_receipt(task, receipt, action, dialogs=()):
 
 
 def set_tracker(task, opened):
+    """将任务追踪切换到指定展开状态，并检查画面反馈。"""
     from mhxy.core.vision.scene import stalls_visible
     from mhxy.core.vision.window import has_window
 

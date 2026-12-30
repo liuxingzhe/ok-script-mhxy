@@ -6,7 +6,7 @@ import numpy as np
 
 from mhxy.config.goods import CAPACITY, REFERENCE_PRICES
 from mhxy.core.checks import stable, text_at
-from mhxy.core.diagnostics import save_timeout
+from mhxy.core.diagnostics import InteractionTrace, save_timeout
 from mhxy.core.interaction.click import CLOSE, DIALOG, dialog_roi, shop_box
 from mhxy.core.interaction.window import close_areas, close_box, close_window
 from mhxy.core.navigation.world import WORLD, is_merchant
@@ -17,7 +17,7 @@ from mhxy.task.business import clock
 from mhxy.task.business.records import folder_for, latest_trade, record_price, save_trade, shelf_prices
 
 
-MERCHANTS = {p["name"]: pid for pid, p in WORLD.points.items() if is_merchant(p)}
+MERCHANTS = {p["name"]: pid for pid, p in WORLD.points.items() if is_merchant(p)}  # 对话标题到商人 ID 的反查表
 MERCHANT_TITLE = re.compile("^(?:" + "|".join(map(re.escape, MERCHANTS)) + ")$")
 
 
@@ -31,6 +31,7 @@ def merchant_option(boxes, pid=None, button=None):
 
 
 def shop_numbers(boxes, stock, frame=None, vision=None, *, origin=None):
+    """读取交易窗银票和可辨认的库存数量，漏读的数量不填零。"""
     origin = origin or shop_origin(boxes)
     if origin is None:
         return None
@@ -84,15 +85,18 @@ def cargo_slots(frame, boxes, vision, *, target=None, origin=None):
 
 
 def holdings(cargo):
+    """从行囊中去掉格子编号，保留商品名和可能未知的数量。"""
     return {item: quantity for item, (_, quantity) in cargo.items()}
 
 
 def price_covered(frame, dx, dy):
+    """根据单价栏底色判断物品提示是否遮住数字。"""
     # 商品说明会使单价栏的浅色底变暗。
     return (frame[dy+312:dy+324, dx+202:dx+295] > 130).mean() < .6
 
 
 def selected_price(frame, boxes, slot, *, selling=False, origin=None):
+    """核对唯一金色选中框和目标格，再读取对应买入或卖出单价。"""
     origin = origin or shop_origin(boxes)
     if origin is None:
         return None
@@ -139,6 +143,7 @@ class Shop:
         self.task = task
 
     def check_notice(self, boxes):
+        """检查商人资格异常提示，命中后保存现场并停止交易。"""
         task = self.task
         notice = text_at(boxes, r"没有业务往来|不再是商人|商人(?:资格|身份).{0,6}取消|不是本帮商人",
                          DIALOG["notice"])
@@ -151,10 +156,19 @@ class Shop:
             raise RuntimeError(reason)
 
     def stock(self, *, origin=None, target=None):
+        """返回商品到货架格号的映射。指定 target 时只复核该商品。"""
         task = self.task
         origin = origin or shop_origin(frame=task.frame)
         if origin is None:
-            self.check_notice(task.ocr(**dialog_roi("notice")))
+            boxes = task.ocr(**dialog_roi("notice"))
+            self.check_notice(boxes)
+            # 对话提示可能先于超时消失，在同一交互记录里保留第一张提示图。
+            capture = getattr(task.executor, "method", None)
+            hardware = getattr(getattr(capture, "bot", None), "hardware", None)
+            trace = getattr(hardware, "trace", None)
+            if (boxes and isinstance(trace, InteractionTrace) and "notice" not in trace.frames
+                    and not task._dialog(trace.data["名称"])):
+                trace.snapshot("notice", capture)
             return None
         dx, dy = origin
         shelf = task.frame[dy+69:dy+124, dx+57:dx+263]
@@ -173,7 +187,8 @@ class Shop:
             return None
         return items if items else None
 
-    def open(self, pid):
+    def open(self, pid, *, passing=False):
+        """与指定商人对话，等交易窗货架稳定后返回格号。"""
         task = self.task
         option = WORLD.interactions[pid]["option"]
 
@@ -183,9 +198,37 @@ class Shop:
             self.check_notice(boxes)
             return merchant_option(boxes, pid, button)
 
-        return task.talk(pid, option, find=trade, confirm=stable(self.stock))
+        confirm = stable(self.stock)
+        if not passing:
+            return task.talk(pid, option, find=trade, confirm=confirm)
+
+        # 超时只限定本轮等候上限。开店后只读货架，不能再点击原菜单位置。
+        timeout = WORLD.interactions[pid]["timeout"]
+        name = WORLD.points[pid]["name"]
+
+        def ready():
+            if task.npc_vision.captcha(task.frame):
+                raise RuntimeError("过境采价遇到验证，已停止点击")
+            if not task.in_map(WORLD.point_scene[pid]["id"]):
+                return None
+            if shop_origin(frame=task.frame) is not None:
+                return "货架"
+            windows = task.npc_vision.detect(task.frame, windows_only=True)
+            if not windows:
+                return "场景"
+            if len(windows) == 1 and windows[0]["name"] == "对话窗口":
+                # 只有商人标题和选项都正确才重选，其他提示等它消失。
+                return trade()
+
+        state = task._wait(ready, f"{name}提示仍在，未确认交易选项", timeout=timeout)
+        if state == "货架":
+            return task._wait(confirm, f"{name}货架未稳定", timeout=timeout)
+        if state == "场景":
+            return task.talk(pid, option, find=trade, confirm=confirm, timeout=timeout)
+        return task.select(state, option, confirm, f"{name}交易窗未打开", timeout=timeout)
 
     def close(self):
+        """通过交易窗关闭区域退出，等待返回游戏场景。"""
         task = self.task
         origin = shop_origin(frame=task.frame)
         if origin is None:
@@ -248,6 +291,7 @@ class Shop:
         return result
 
     def quote(self, item, slot, *, selling=False, origin=None):
+        """读取指定格的稳定单价，提示遮住价格时移开光标。"""
         task = self.task
         origin = origin or shop_origin(frame=task.frame)
         if origin is None:
@@ -286,13 +330,14 @@ class Shop:
         label = "行囊卖价" if selling else "单价"
         return task._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
 
-    def quotes(self, stock, pid=None, *, since=None):
+    def quotes(self, stock, pid=None, *, since=None, fresh=False):
+        """默认复用本轮单价，过境采价指定 fresh 时逐格实读。"""
         task = self.task
         origin = shop_origin(frame=task.frame)
         if origin is None:
             raise InteractionTimeout("无法确认货商窗口位置")
         started = clock.time() if since is None else since
-        known = shelf_prices(folder_for("prices"), pid, started) if pid else {}
+        known = shelf_prices(folder_for("prices"), pid, started) if pid and not fresh else {}
         prices = {}
         for item, slot in sorted(stock.items(), key=lambda pair: (pair[0] == "盐", pair[1])):
             if item in known:

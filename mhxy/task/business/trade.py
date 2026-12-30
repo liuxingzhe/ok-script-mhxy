@@ -245,6 +245,7 @@ class Trade:
         return cash
 
     def buy(self, pid, item, slots, cash, price, quoted_at, *, quantity=None, capacity=CAPACITY):
+        """核对买入单后只提交一次。quantity 用于试买和需要预留预算的混合采购。"""
         task = self.task
         if not can_buy(WORLD.point_scene[pid]["name"], item, price) or price > cash:
             return None
@@ -294,6 +295,7 @@ class Trade:
         return balance
 
     def balance(self, pid, before=None, *, selling=False, item=None):
+        """核对成交后的银票变化，恢复时只复核结果，避免再次提交。"""
         task = self.task
         dismissed = False
         attempts = 0

@@ -3,8 +3,9 @@ from unittest.mock import Mock
 
 import pytest
 
+from mhxy.config.ids import 人物
 from mhxy.core.recovery import InteractionTimeout
-from mhxy.task.business import clock, records
+from mhxy.task.business import clock, records, shop
 from mhxy.task.paoshang import Task
 
 
@@ -15,12 +16,29 @@ def task(tmp_path, monkeypatch):
     monkeypatch.setattr(clock, "SECOND_REFRESH", None)
     task = Task(Mock(scene=None), None)
     task.ticket_id = "test"
-    task.shop = Mock()
-    task.shop.open.return_value = {"纸钱": 0}
-    task.shop.state.return_value = 42000, {}
-    task.shop.quotes.return_value = {"纸钱": 2800}
-    task.shop.quote.return_value = 2800
+    task.shop.open = Mock(return_value={"纸钱": 0})
+    task.shop.close = Mock()
+    task.shop.state = Mock(return_value=(42000, {}))
+    task.shop.quote = Mock(return_value=2800)
+    monkeypatch.setattr(shop, "shop_origin", lambda frame: (0, 0))
     return task
+
+
+def test_passing_replaces_cached_shelf_without_changing_cargo(task):
+    pid = 人物.傲来商人
+    trades = records.folder_for("trades")
+    prices = records.folder_for("prices")
+    records.save_trade(trades, 100, task.ticket_id, "核对", 银票=1059, 持货={"纸钱": 16})
+    records.record_quotes(task.ticket_id, 100, pid, {"盐": 5700, "酒": 4100}, {})
+    task.shop.open.return_value = {"盐": 0}
+    task.shop.quote.return_value = 5400
+
+    task.market.sample_aolai()
+
+    task.shop.quote.assert_called_once_with("盐", 0, origin=(0, 0))
+    task.shop.close.assert_called_once()
+    assert records.price_book(prices, 120, None)[pid]["买价"] == {"盐": 5400}
+    assert records.latest_trade(trades)["持货"] == {"纸钱": 16}
 
 
 def test_unknown_purchase_result_is_never_retried(task):

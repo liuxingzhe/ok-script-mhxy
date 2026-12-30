@@ -1,16 +1,15 @@
 import re
-from dataclasses import dataclass
-from threading import Lock
 from functools import cached_property
+from threading import Lock
 
 import cv2
 import numpy as np
 
-from mhxy.core.templates import template, template_group
-from mhxy.core.world_map import WORLD
-from mhxy.core.click import DIALOG
-from mhxy.core.ui_windows import window_hits
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
+from mhxy.core.interaction.click import DIALOG
+from mhxy.core.vision.scene import map_coordinates, map_label
+from mhxy.core.vision.templates import template, template_group
+from mhxy.core.vision.window import window_hits
 
 
 def single_window(vision, full, *, rescan=False):
@@ -59,131 +58,6 @@ class _FrameResult:
                 value = compute(frame)
                 self.frame, self.region, self.value = root, region, value
             return self.value
-
-
-@dataclass(frozen=True)
-class TerrainOverlay:
-    origin: tuple  # 识别时游戏窗口的全屏原点
-    stamp: float  # 采样时刻，使用单调时钟秒数
-    number: int  # 对应的 HDMI 帧号
-    name: str  # 本次定位的入口名称
-    matches: tuple  # 各地形模板的匹配分数和命中区域
-    center: tuple | None  # 由地形推算的光圈中心，无法确认时为 None
-
-    def visible(self, origin, number, now):
-        """窗口移动或识别结果过期时隐藏旧的地形标记。"""
-        return self.origin == origin and self.number <= number and 0 <= now-self.stamp <= .35
-
-
-def terrain_portal(frame, anchors, matches=None):
-    """用不同地形独立反推光圈中心，单个特征或冲突结果不作为点击依据。"""
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    centers = []
-    for name, (dx, dy) in anchors.items():
-        patch = template(f"terrain/{name}.png")
-        scores = cv2.matchTemplate(gray, patch, cv2.TM_CCOEFF_NORMED)
-        _, score, _, (u, v) = cv2.minMaxLoc(scores)
-        x, y = u+dx, v+dy
-        accepted = score >= .90 and 46 <= x < 594 and 36 <= y < 426
-        if matches is not None:
-            h, w = patch.shape
-            matches.append((score, (u, v, w, h) if accepted else None))
-        if not accepted:
-            continue
-        for px, py in centers:
-            if max(abs(px-x), abs(py-y)) <= 2:
-                return (px+x)//2, (py+y)//2
-        centers.append((x, y))
-
-
-def diyu_entrance_visible(frame):
-    """角色在入口右下方时，紫色岩壁可能只露在画面顶边。"""
-    hsv = cv2.cvtColor(frame[:260, 145:410], cv2.COLOR_BGR2HSV)
-    purple = cv2.inRange(hsv, (125, 85, 90), (155, 255, 255))
-    if cv2.countNonZero(purple) < 2000:
-        return False
-    stats = cv2.connectedComponentsWithStats(purple)[2]
-    return bool(np.any(stats[1:, cv2.CC_STAT_AREA] >= 2000))
-
-
-def stalls_visible(frame):
-    """摊位牌是浅底蓝字的扁长矩形，只检查场景区。"""
-    roi = frame[80:430, :540]
-    pale = cv2.inRange(roi, (130, 170, 190), (225, 245, 255))
-    blue = cv2.inRange(roi, (145, 45, 0), (255, 160, 95))
-    mask = cv2.morphologyEx(pale, cv2.MORPH_CLOSE, np.ones((3, 5), np.uint8))
-    for x, y, w, h, area in cv2.connectedComponentsWithStats(mask)[2][1:]:
-        if 46 <= w <= 130 and 17 <= h <= 24 and area > w*h*.65:
-            if cv2.countNonZero(blue[y:y+h, x:x+w]) >= 20:
-                return True
-    # 密集摊位的浅底会连成一片，改看是否有多行浅底蓝字。
-    lines = cv2.morphologyEx(blue, cv2.MORPH_CLOSE, np.ones((2, 6), np.uint8))
-    rows = set()
-    for x, y, w, h, area in cv2.connectedComponentsWithStats(lines)[2][1:]:
-        if 45 <= w <= 105 and 10 <= h <= 16 and area >= w*h*.35:
-            if cv2.countNonZero(pale[y:y+h, x:x+w]) >= w*h*.25:
-                rows.add(y//18)
-                if len(rows) >= 3:
-                    return True
-    return False
-
-
-def chat_top(frame):
-    """左下频道消息会随行数改变高度，按边框内的小图标定位。"""
-    roi = cv2.cvtColor(frame[280:421, :34], cv2.COLOR_BGR2GRAY)
-    _, score, _, (_, y) = cv2.minMaxLoc(cv2.matchTemplate(
-        roi, template("chat_notice.png"), cv2.TM_CCOEFF_NORMED))
-    return 280 + y - 14 if score >= .89 else None
-
-
-def portal_side(frame):
-    """边缘残留的蓝光只引导让位方向，不作为传送点击依据。"""
-    mask = cv2.inRange(cv2.cvtColor(frame, cv2.COLOR_BGR2HSV), (95, 100, 170), (122, 255, 255))
-    width = frame.shape[1]
-    sides = {1 if x+w//2 > width//2 else -1
-             for x, y, w, h, area in cv2.connectedComponentsWithStats(mask)[2][1:]
-             if 60 < y < 390 and 40 <= w <= 125 and 7 <= h <= 54 and area >= 180
-             and abs(x+w//2-width//2) > width//5}
-    return sides.pop() if len(sides) == 1 else None
-
-
-def tracker_portal(frame, tracker):
-    """任务栏压住光圈时，匹配上下两段蓝弧，仅返回上沿可见的点击区域。"""
-    tx, ty = tracker
-    left, top = max(0, tx-60), max(0, ty-32)
-    roi = frame[top:ty+54, left:]
-    blue = cv2.inRange(cv2.cvtColor(roi, cv2.COLOR_BGR2HSV), (95, 100, 130), (122, 255, 255))
-    parts = cv2.connectedComponentsWithStats(blue)[2][1:].tolist()
-    candidates = []
-    for x, y, w, h, area in parts:
-        if not (50 <= w <= 115 and 7 <= h <= 29 and area >= 230
-                and x+left+w > tx and y+top <= ty-9):
-            continue
-        # 低亮度下弧可能断开，只接受同一水平范围内的对应弧段。
-        if not any(32 <= v-y <= 51 and 20 <= width <= 100 and size >= 45
-                   and min(x+w, u+width) - max(x, u) >= 16
-                   for u, v, width, _, size in parts):
-            continue
-        cx = left+x+w//2
-        candidates.append((cx-12, top+y+3, 24, min(12, ty-top-y-3)))
-    return candidates[0] if len(candidates) == 1 else None
-
-
-def portal_glow_matches(before, after, x, y):
-    """光标可能遮挡一侧光圈，核对落点附近及更大范围的蓝光重合。"""
-    if not (18 <= x < 622 and 36 <= y < 444):
-        return False
-    left = max(0, x-70)
-
-    def glow(frame):
-        roi = frame[y-36:y+36, left:x+70]
-        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
-        return cv2.inRange(hsv, (95, 100, 130), (122, 255, 255))
-
-    overlap = glow(before) & glow(after)
-    cx = x-left
-    return (cv2.countNonZero(overlap) >= 180
-            and cv2.countNonZero(overlap[:, cx-18:cx+18]) >= 45)
 
 
 class Vision:
@@ -336,8 +210,8 @@ class Vision:
         return Box(x+l, y+t, w, h, name=option)
 
     def is_battle_scene(self, frame):
-        # 右侧战斗菜单有展开和精简两种布局。
         """根据战斗菜单文字判断当前场景。"""
+        # 右侧战斗菜单有展开和精简两种布局。
         menu = "".join(self.texts(frame[:, 505:])).replace(" ", "")
         return "逃跑" in menu or ("捕捉" in menu and "自动" in menu)
 
@@ -386,23 +260,7 @@ class Vision:
 
     def _read_map_label(self, frame):
         """只匹配地名字形，返回地图名和坐标位数对应的水平偏移。"""
-        if frame.shape[:2] != WINDOW[::-1]:
-            return None
-        line = (frame[26:41, 16:138].min(axis=2) > 155).astype(np.uint8)
-        matches = []
-        for key, glyph in self.map_font.items():
-            score = cv2.matchTemplate(line, glyph, cv2.TM_CCORR_NORMED).max(axis=0)
-            for x in np.flatnonzero(score >= .98):
-                matches.append((key, int(x), glyph.shape[1]))
-        if len(matches) != 1:
-            return None
-        key, x, width = matches[0]
-        name = WORLD.maps[key]["name"]
-        if line[:, :x].any():
-            return None
-        if abs(x - (62-width//2)) <= 2 and not line[:, x+width:].any():
-            return name, None
-        return name, 55-width//2-x
+        return map_label(frame, self.map_font)
 
     def _read_location(self, frame):
         """在左上角区域识别地图名和坐标，允许仅显示地名。"""
@@ -410,19 +268,7 @@ class Vision:
         if not header or header[1] is None:
             return header
         name, offset = header
-        label = cv2.resize(frame[25:43, 18:137], None, fx=3, fy=3)
-        result = self.reader(label, use_det=False, use_cls=False, use_rec=True)
-        if not result.txts or len(result.txts) != 1 or result.scores[0] < .95:
-            return name, None
-        pair = re.fullmatch(r"[一-龥]+\[([0-9]{1,3})[,，]([0-9]{1,3})\]", result.txts[0])
-        if not pair:
-            return name, None
-        a, b = pair.groups()
-        # 中文字宽 12，数字宽 6。坐标每多一位，居中的地名左移 3 像素。
-        # HDMI 画面中同一地名栏的横向定位可偏移 2 像素，仍小于一位数字的居中位移。
-        if abs(offset - 3*(len(a)+len(b))) > 2:
-            return name, None
-        return name, (int(a), int(b))
+        return name, map_coordinates(frame, offset, self.reader)
 
     def read_scene(self, frame):
         """只取当前地图名，不要求画面含坐标。"""

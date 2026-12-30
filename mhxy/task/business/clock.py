@@ -15,6 +15,7 @@ def until_refresh(now):
 
 
 def phase(timestamp, seconds, second_refresh):
+    """根据出发时间和耗时秒数判断是否跨过二刷或大刷。"""
     if second_refresh is None or seconds is None:
         return "时间未知"
     minute, second = map(int, second_refresh.split(":"))

@@ -1,21 +1,23 @@
 """每天按本地日期追加记录。价格只写本次观测，读取时合并同轮数据。"""
 import json
 from copy import deepcopy
-from functools import lru_cache
 from datetime import datetime
+from functools import lru_cache
 
 from mhxy.config.goods import CAPACITY
-from mhxy.core.trade import market_cycle, phase
+from mhxy.config.mhxy_config import ROOT
+from mhxy.core.navigation.world import WORLD
+from mhxy.task.business import clock
+from mhxy.task.business.clock import market_cycle, phase, quote_valid
 
 
-def data_folder(root, kind):
-    """按行情 prices 或个人交易 trades 定位数据目录。"""
-    return root / "mhxy/data" / kind
+def folder_for(kind, root=None):
+    return (root or ROOT) / "mhxy/data" / kind
 
 
 def migrate_records(root, kind):
     """只在程序启动时迁移旧记录，遇到同名文件保留原件。"""
-    folder = data_folder(root, kind)
+    folder = folder_for(kind, root)
     old = root / "mhxy/logs" / kind
     if old.is_dir() and not old.is_symlink():
         for path in old.iterdir():
@@ -255,6 +257,27 @@ def shelf_prices(folder, pid, now):
 def _buy_prices(shop):
     """从商品明细提取有买入单价的条目。"""
     return {item: row["单价"] for item, row in shop["商品"].items() if "单价" in row}
+
+
+def record_price(ticket, pid, item, price, selling=False, *, since=None):
+    """记录实读单价。since 为采价开始时间，跨刷新时丢弃旧窗口报价。"""
+    if isinstance(ticket, str) and pid:
+        now = clock.time()
+        if since is not None and not quote_valid(since, now, clock.SECOND_REFRESH):
+            return  # 旧窗口的数字不能写进新一轮行情。
+        save_price(folder_for("prices"), now, ticket, pid,
+                   WORLD.point_scene[pid]["name"], WORLD.points[pid]["name"],
+                   item, price, selling, clock.SECOND_REFRESH)
+
+
+def record_quotes(ticket, now, pid, buy, sell, previous=None):
+    """保存本店本轮完整报价，只追加相对上次变化的行情。"""
+    previous = previous or {}
+    save_shop(folder_for("prices"), now, 票号=ticket, 大刷=period(now), 二刷设置=clock.SECOND_REFRESH,
+              阶段=phase(now, 0, clock.SECOND_REFRESH), 地图=WORLD.point_scene[pid]["name"],
+              商人ID=pid, 商人=WORLD.points[pid]["name"],
+              买价={} if previous.get("买价") == buy else buy,
+              卖价={k: v for k, v in sell.items() if k not in previous.get("卖价", {})})
 
 
 def save_price(folder, now, ticket, pid, scene, name, item, price, selling, refresh):

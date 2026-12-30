@@ -6,7 +6,7 @@ from mhxy.task.business import clock
 from mhxy.task.business.records import folder_for, price_book
 
 
-RETURN_MARKETS = {"傲来国", "长寿村"}
+RETURN_MARKETS = {"傲来国", "长寿村"}  # 返程采购涉及的地图名
 
 
 def after_beiju(now, book):
@@ -36,6 +36,7 @@ def purchase_route(scene):
 
 
 def sale_market(cargo):
+    """根据持货品种决定下一处卖货地图，返回地图 ID。"""
     for source, destination in SELL_TO.items():
         if cargo.keys() & REFERENCE_PRICES[source].keys():
             return WORLD.scene(destination)["id"]

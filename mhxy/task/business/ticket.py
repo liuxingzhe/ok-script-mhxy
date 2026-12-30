@@ -15,8 +15,8 @@ from mhxy.task.business.records import folder_for, save_trade
 from mhxy.task.business.route import sale_market
 
 
-TICKET_TEXT = re.compile(r"白虎(?:堂)?任务|为帮派赚够")
-VAULT = WORLD.interactions[人物.白虎堂总管]
+TICKET_TEXT = re.compile(r"白虎(?:堂)?任务|为帮派赚够")  # 任务追踪中用于确认白虎任务的文字
+VAULT = WORLD.interactions[人物.白虎堂总管]  # 白虎堂总管的领票、申请和回执配置
 
 
 def ensure_ticket(task, state):
@@ -44,6 +44,7 @@ class Ticket:
         self.task = task
 
     def submit(self):
+        """向总管提交任务，确认任务结束后再记录交票。"""
         task = self.task
         located = task.goto(人物.白虎堂总管)
         task._set_tracker(True)
@@ -76,6 +77,7 @@ class Ticket:
         return status == "有票"
 
     def read(self, *, after_submit):
+        """从右侧任务追踪判断有票或无票，画面不可靠时返回 None。"""
         task = self.task
         if task.npc_vision.captcha(task.frame):
             task.sleep(.4)
@@ -91,17 +93,20 @@ class Ticket:
         return None
 
     def visible(self):
+        """只检查追踪区域是否出现白虎任务，未命中也可能是遮挡。"""
         task = self.task
         return bool(task.ocr(x=.75, y=.10, to_x=.999, to_y=.50,
                              match=TICKET_TEXT))
 
     def received(self):
+        """匹配领票回执，供领票流程确认结果。"""
         task = self.task
         return self.visible() or task._unique(
             re.compile(re.escape(VAULT["receipt"])), **dialog_roi("menu")
         ) is not None
 
     def menu(self):
+        """识别总管菜单中的申请商人和领取任务选项。"""
         # 两种身份都有领票选项，必须同时核对商人身份。
         task = self.task
         receive = task._dialog(VAULT["receive"])
@@ -114,6 +119,7 @@ class Ticket:
         return apply, receive
 
     def receive(self):
+        """通过总管菜单申请或领取任务，成功后启用新票号。"""
         task = self.task
         apply, receive = task.interact(人物.白虎堂总管, self.menu, "未确认领票选项和商人身份")
         if apply is not None:

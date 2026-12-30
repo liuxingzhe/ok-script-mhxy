@@ -11,13 +11,14 @@ from mhxy.task.business.clock import phase, until_refresh
 
 @dataclass(frozen=True)
 class Order:
-    merchant: str
-    item: str
-    price: int
-    quantity: int | None
+    merchant: str  # 报价方，与传入报价表的键一致
+    item: str  # 游戏商品名称
+    price: int  # 每件银两
+    quantity: int | None  # 未读到数量时保留 None，仍可比较单价
 
     @property
     def total(self):
+        """数量已知时计算总价，未知时不推算。"""
         return self.price * self.quantity if self.quantity is not None else None
 
 
@@ -65,6 +66,7 @@ def preferred_seller(a, b, book):
 
 
 def buy_offers(scene, quotes, active=None, cargo=(), *, cash=None, remaining=CAPACITY):
+    """筛选并排序候选，返回按购买优先级排列的单价、商人 ID 和商品名。"""
     if remaining <= 0:
         return []
     base = REFERENCE_PRICES[scene]
@@ -195,6 +197,7 @@ def best_basket(candidates, cash, capacity):
 
 
 def compare_prices(first, second, left="长安货商", right="长安商人"):
+    """逐项对比两家都有报价的商品，同价时不指定低价方。"""
     return {name: {left: first[name], right: second[name],
                    "低价方": "同价" if first[name] == second[name] else
                    (left if first[name] < second[name] else right)}

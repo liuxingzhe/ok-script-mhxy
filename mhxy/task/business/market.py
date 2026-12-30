@@ -1,5 +1,5 @@
 """沿路采价、两店比较与买卖顺序。"""
-from mhxy.config.goods import AOLAI_REFRESH_LEAD, CAPACITY, REFERENCE_PRICES, TICKET_GOAL, can_buy
+from mhxy.config.goods import CAPACITY, REFERENCE_PRICES, TICKET_GOAL, can_buy
 from mhxy.config.ids import 人物, 地图
 from mhxy.core.navigation.world import WORLD
 from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, TargetChanged, recover
@@ -79,43 +79,45 @@ class Market:
     def sample_aolai(self):
         """地府货过境时只看沿路商人的货架，不碰行囊或交易按钮。"""
         task = self.task
-        start = clock.time()
-        state = resume_trade(folder_for("trades"), start)
+        state = resume_trade(folder_for("trades"), clock.time())
         if (state.get("票号") != task.ticket_id
                 or not REFERENCE_PRICES["地府"].keys() & (state.get("持货") or {}).keys()):
             return
-        folder = folder_for("prices")
         pid = 人物.傲来商人
-        if clock.until_refresh(start) <= AOLAI_REFRESH_LEAD or clock.refresh_wait(start):
-            task.log_info("即将刷新，跳过傲来采价，直达北俱卖货")
-            return
-        if pid in price_book(folder, start, clock.SECOND_REFRESH):
-            return
-        try:
-            slots = task.shop.open(pid)
-        except (NavigationBlocked, InteractionTimeout, TargetChanged):
+        # 到店立即对话。上次操作延迟开窗时，仍按最早开店时间判断报价是否有效。
+        started = None
+
+        def survey(attempt):
+            nonlocal started
+            if started is None or shop_origin(frame=task.frame) is None:
+                started = clock.time()
+            slots = task.shop.open(pid, passing=True)
+            try:
+                if not clock.quote_valid(started, clock.time(), clock.SECOND_REFRESH):
+                    raise InteractionTimeout("到店途中报价已刷新，重新开店")
+                buy = task.shop.quotes(slots, pid, since=started, fresh=True)
+                now = clock.time()
+                if not buy or buy.keys() != slots.keys() or not clock.quote_valid(started, now, clock.SECOND_REFRESH):
+                    raise InteractionTimeout("傲来货架未采全或报价已刷新")
+                record_quotes(task.ticket_id, now, pid, buy, {})
+            finally:
+                task.shop.close()
+            task.log_info(f"沿路傲来商人报价 {buy}，继续去北俱卖货")
+
+        def prepare(attempt, error):
+            task.log_info(f"傲来采价未完成，重新核对交易窗和商人菜单：{error}")
             task.next_frame()
             if not task.in_map(地图.傲来国) or task.npc_vision.captcha(task.frame):
-                raise
-            if shop_origin(frame=task.frame) is not None:
+                return False
+            if shop_origin(frame=task.frame) is not None and not clock.quote_valid(started, clock.time(), clock.SECOND_REFRESH):
                 task.shop.close()
-            elif task.npc_vision.detect(task.frame, windows_only=True):
-                raise
-            task.log_info("沿路商人未能打开，继续去北俱")
-            return
+
         try:
-            now = clock.time()
-            if not clock.quote_valid(start, now, clock.SECOND_REFRESH) or clock.until_refresh(now) <= AOLAI_REFRESH_LEAD:
-                return
-            buy = task.shop.quotes(slots, pid, since=start)
-            now = clock.time()
-            if clock.quote_valid(start, now, clock.SECOND_REFRESH):
-                record_quotes(task.ticket_id, now, pid, buy, {})
-                task.log_info(f"沿路傲来商人报价 {buy}，继续去北俱卖货")
-        except (InteractionTimeout, TargetChanged):
-            task.log_info("沿路采价未完成，保留已读单价，继续去北俱")
-        finally:
-            task.shop.close()
+            recover("过境傲来采价", survey, attempts=3, prepare=prepare,
+                    errors=(InteractionTimeout, TargetChanged, NavigationBlocked))
+        except (InteractionTimeout, TargetChanged, NavigationBlocked) as error:
+            # 尚未点击花果山入口，不能让过图超时逻辑误判为已离开傲来。
+            raise RuntimeError(f"傲来商人采价未完成，停在傲来国：{error}") from error
 
     def run(self, key, destination):
         """买转卖最多一次。无法判定高价店或价格变化时，最多完整重采一次。"""
@@ -141,6 +143,7 @@ class Market:
 
     def visit(self, pid, cached=None, *, selling=False, slots=None, initial=None, supplement=False,
               since=None, by_shelf=False):
+        """核对当前商人的银票、行囊和缺少的报价，返回本次开窗的快照。"""
         task = self.task
         started = clock.time() if since is None else since
         stock = task.shop.open(pid) if slots is None else slots

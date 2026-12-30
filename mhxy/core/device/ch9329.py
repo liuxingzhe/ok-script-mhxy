@@ -1,9 +1,9 @@
 import logging
 
-from ok.device.interaction_methods.base import BaseInteraction
 from mhxy.core.recovery import confirm_window
-from mhxy.core.vision import single_window
-from mhxy.core.ui_windows import has_window, shop_origin
+from mhxy.core.vision.detector import single_window
+from mhxy.core.vision.window import has_window, shop_origin
+from ok.device.interaction_methods.base import BaseInteraction
 
 
 class CH9329Interaction(BaseInteraction):
@@ -88,7 +88,7 @@ class CH9329Interaction(BaseInteraction):
 
     def _check_keyboard(self, expected_panel, *, shop=None):
         """按预期面板检查画面，避免按键发给错误窗口。"""
-        from mhxy.core.tab_map import locate_tab
+        from mhxy.core.navigation.tab_map import locate_tab
 
         if not self.enabled or self.capture.exit_event.is_set():
             raise RuntimeError("未启用键盘输入")
