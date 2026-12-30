@@ -7,6 +7,7 @@ from mhxy.core.recovery import CursorLost, TargetChanged
 
 
 def within_map_target(actual, target, radius):
+    """按地图格分别校验悬停坐标的横纵误差。"""
     return actual is not None and all(abs(a-b) <= limit for a, b, limit in zip(actual, target, radius))
 
 

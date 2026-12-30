@@ -1,17 +1,15 @@
 import re
 from collections import deque
 
-from ok.feature.Box import Box
-
 from mhxy.config.ids import 传送点
-from mhxy.core.world_map import WORLD, is_merchant
-from mhxy.core.click import DIALOG, dialog_roi
-from mhxy.core.mouse import TargetChanged
-from mhxy.core.vision import diyu_entrance_visible, terrain_portal
-from mhxy.core.npc import NpcInteraction, trace_task
+from mhxy.core.checks import scene_still, stable
 from mhxy.core.diagnostics import Incident
-from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, recover
-from mhxy.core.checks import scene_still, stable, text_at
+from mhxy.core.interaction.dialog import transfer_option
+from mhxy.core.interaction.npc import NpcInteraction, trace_task
+from mhxy.core.navigation.world import WORLD, is_merchant
+from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, TargetChanged, recover
+from mhxy.core.vision.scene import diyu_entrance_visible
+from ok.feature.Box import Box
 
 
 def plan_route(start, target, *, carrying_ticket=False, allowed=None):
@@ -60,7 +58,7 @@ class Navigator(NpcInteraction):
         return self.current_map() == WORLD.scene(scene)["name"]
 
     def require_map(self):
-        """等待连续读到相同地图名，避免用过图中的画面规划路线。"""
+        """先读取当前地图名，读不到时等待连续两帧一致。"""
         return self.current_map() or self._wait(
             stable(self.current_map), "未确认起点地图，请检查左上角地图名称", timeout=3)
 
@@ -90,8 +88,7 @@ class Navigator(NpcInteraction):
         self.next_frame()
         if not self.in_map(scene["id"]):
             return False
-        terrain = WORLD.points[pid].get("terrain")
-        if terrain and terrain_portal(self.frame, terrain) is not None:
+        if self._portal_center(WORLD.points[pid]) is not None:
             return True
         pos = self.npc_vision.read_position(self.frame) if self.npc_vision else None
         return (isinstance(pos, tuple) and pos[0] == scene["name"]
@@ -115,7 +112,7 @@ class Navigator(NpcInteraction):
 
         def safe_to_walk(attempt, error):
             self.next_frame()
-            return bool(self.in_map(scene) and not self.npc_vision.captcha(self.frame))
+            return self._can_relocate(scene)
 
         try:
             return recover(f"寻路 {pid}", approach, prepare=safe_to_walk)
@@ -129,7 +126,7 @@ class Navigator(NpcInteraction):
     def goto(self, target, *, start=None):
         """目标可以是地图或地点。无可执行路线时，在移动前停止。"""
         point = WORLD.points.get(target)
-        goal = target.split(".")[0] if point else target
+        goal = WORLD.point_scene[target]["id"] if point else target
         if point and WORLD.navigation(target) != "visible":
             WORLD.position(target)
         if start is None:
@@ -141,23 +138,8 @@ class Navigator(NpcInteraction):
                 try:
                     self._transfer(edge, destination)
                 except InteractionTimeout as error:
-                    # 传送可能延迟。只有确认已离开原地图，才从实际位置重算路线。
-                    source = WORLD.scene(edge["from"].split(".")[0])["name"]
-
-                    def landed():
-                        scene = self.current_map()
-                        if scene != source:
-                            return scene
-
-                    incident = Incident(f"过图 {source}→{destination}")
-                    incident.failure(error)
-                    try:
-                        actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
-                    except InteractionTimeout as timeout:
-                        timeout.incident_id = incident.uid
-                        incident.finish("局部未恢复", timeout)
-                        raise
-                    incident.finish("复核成功" if actual == destination else "重新规划")
+                    source = WORLD.point_scene[edge["from"]]["name"]
+                    actual = self._confirm_landing(source, destination, error)
                     if actual != destination:
                         if attempt:
                             raise
@@ -167,6 +149,23 @@ class Navigator(NpcInteraction):
                 break
         if point:
             return self._approach(target)
+
+    def _confirm_landing(self, source, destination, error):
+        """可能延迟过图。只读画面，确认离开原图后才允许从实际位置重新规划。"""
+        def landed():
+            scene = self.current_map()
+            return scene if scene != source else None
+
+        incident = Incident(f"过图 {source}→{destination}")
+        incident.failure(error)
+        try:
+            actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
+        except InteractionTimeout as timeout:
+            timeout.incident_id = incident.uid
+            incident.finish("局部未恢复", timeout)
+            raise
+        incident.finish("复核成功" if actual == destination else "重新规划")
+        return actual
 
     def talk(self, target, option, *, confirm, find=None, timeout=8):
         """到达 NPC，核对选项，提交一次并等待业务确认。"""
@@ -179,94 +178,87 @@ class Navigator(NpcInteraction):
     def _transfer(self, edge, destination):
         """按路线配置走到入口或与传送 NPC 对话，并确认抵达目标地图。"""
         pid = edge["from"]
-        source = WORLD.point_scene[pid]["id"]
+        if edge["action"] == "walk_to_entrance":
+            return self._walk_to_entrance(edge, destination)
 
         def arrived():
             return self.in_map(destination)
 
-        if edge["action"] == "walk_to_entrance":
-            name = WORLD.points[pid]["name"]
-            tab = WORLD.scene(source)["supports_tab_map"]
-            click = edge.get("click_portal")
-            probe = False
-            if click:
-                self.f9_used = False
-                if pid == 传送点.地府入口:
-                    self.next_frame()
-                    probe = self.in_map(source) and diyu_entrance_visible(self.frame)
-            relocate = submitted = False
-            box = None
-
-            def walk(attempt):
-                nonlocal box, probe, submitted
-                with trace_task(self, pid, name, attempt) as trace:
-                    box = None
-                    if submitted:
-                        box = self._target(pid, portal_destination=destination, probe=True)
-                        if not box:
-                            raise InteractionTimeout(f"复核未找到{name}，取消再次点击")
-                    elif probe and not attempt:
-                        box = self._target(pid, portal_destination=destination, probe=True)
-                        probe = diyu_entrance_visible(self.frame)
-                    elif click and tab and not attempt and self._near_portal(pid):
-                        box = self._target(pid, portal_destination=destination, probe=True)
-                    if tab and not box and not probe and not relocate:
-                        if trace:
-                            self.executor.method.bot.hardware.trace = None
-                        self.walker.start_walk(source, *WORLD.position(pid))
-                        if trace:
-                            self.executor.method.bot.hardware.trace = trace
-                    if click or not tab:
-                        if tab and not box:
-                            box = self._target(pid, portal_destination=destination)
-                        elif not tab:
-                            box = self._target(pid)
-                        if box is True:
-                            return
-                        self.click_target(pid, box, trace=trace)
-                    submitted = True
-                    self._wait(stable(arrived), f"未确认进入{destination}", timeout=25)
-
-            def prepare(attempt, error):
-                nonlocal relocate, probe
-                if submitted and not (tab and click):
-                    return False
-                if not tab and not isinstance(error, TargetChanged):
-                    return False
-                self.next_frame()
-                if not self.in_map(source) or self.npc_vision.captcha(self.frame):
-                    return False
-                if submitted:
-                    # 仅步行光圈可在确认原地停稳后重新找圈，绝不重发传送选项。
-                    before = self.frame
-                    self.sleep(.5)
-                    self.next_frame()
-                    return bool(self.in_map(source) and not self.npc_vision.captcha(self.frame)
-                                and scene_still(before, self.frame))
-                relocate = click and box is not None and isinstance(error, TargetChanged)
-                if relocate and not self.f9_used:
-                    self._hide_players()
-                    self.sleep(.4)
-                probe = False
-
-            return recover(f"入口 {name}", walk, prepare=prepare, errors=(TargetChanged, InteractionTimeout))
-
         located = None
-        if WORLD.scene(source)["supports_tab_map"] and getattr(self, "walker", None) is not None:
+        if WORLD.point_scene[pid]["supports_tab_map"] and getattr(self, "walker", None) is not None:
             located = self._approach(pid)
         label = edge["option_text"]
 
         def option():
-            if edge["option_match"] == "contains":
-                return self._dialog(label) or text_at(self.ocr(**dialog_roi("transfer_contains")), re.escape(label), DIALOG["transfer_contains"])
-            boxes = self.ocr(**dialog_roi("transfer"))
-            if edge.get("prompt"):
-                if not text_at(boxes, edge["prompt"], DIALOG["transfer_prompt"]):
-                    return None
-                if not text_at(boxes, WORLD.points[pid]["name"], DIALOG["title"]):
-                    return None
-            return text_at(boxes, "^" + re.escape(label) + "$", DIALOG["transfer_exact"])
+            return transfer_option(self, edge)
 
         box = self.interact(pid, option, "未确认传送目的地及选项", located=located)
         check = stable(arrived) if self.npc_vision is not None else arrived
         self.select(box, label, check, f"未确认进入{destination}", timeout=20)
+
+    def _walk_to_entrance(self, edge, destination):
+        """步行出口与传送圈共用过图核对。传送对话不进入这条重试路径。"""
+        pid = edge["from"]
+        name = WORLD.points[pid]["name"]
+        scene = WORLD.point_scene[pid]
+        source, tab = scene["id"], scene["supports_tab_map"]
+        click = edge.get("click_portal")
+        if click:
+            self.f9_used = False
+        relocate = submitted = False
+        box = None
+
+        def walk(attempt):
+            nonlocal box, submitted
+            with trace_task(self, pid, name, attempt) as trace:
+                box = None
+                # 岩壁仍可见时等遮挡消失，不重复开图。
+                cliff = False
+                if not attempt and click and pid == 传送点.地府入口:
+                    self.next_frame()
+                    cliff = self.in_map(source) and diyu_entrance_visible(self.frame)
+                if submitted or cliff or (not attempt and click and tab and self._near_portal(pid)):
+                    box = self._target(pid, portal_destination=destination, probe=True)
+                    if submitted and not box:
+                        raise InteractionTimeout(f"复核未找到{name}，取消再次点击")
+                    if cliff:
+                        cliff = diyu_entrance_visible(self.frame)
+                if tab and not (box or cliff or relocate):
+                    if trace:
+                        self.executor.method.bot.hardware.trace = None
+                    try:
+                        self.walker.start_walk(source, *WORLD.position(pid))
+                    finally:
+                        if trace:
+                            self.executor.method.bot.hardware.trace = trace
+                if click or not tab:
+                    if not tab:
+                        box = self._target(pid)
+                    elif not box:
+                        box = self._target(pid, portal_destination=destination)
+                    if box is True:
+                        return
+                    self.click_target(pid, box, trace=trace)
+                submitted = True
+                self._wait(stable(lambda: self.in_map(destination)), f"未确认进入{destination}", timeout=25)
+
+        def prepare(attempt, error):
+            nonlocal relocate
+            if submitted and not (tab and click):
+                return False
+            if not tab and not isinstance(error, TargetChanged):
+                return False
+            self.next_frame()
+            if not self._can_relocate(source):
+                return False
+            if submitted:
+                # 仅步行光圈可在确认原地停稳后重新找圈，绝不重发传送选项。
+                before = self.frame
+                self.sleep(.5)
+                self.next_frame()
+                return self._can_relocate(source) and scene_still(before, self.frame)
+            relocate = click and box is not None and isinstance(error, TargetChanged)
+            if relocate and not self.f9_used:
+                self._hide_players(.4)
+
+        return recover(f"入口 {name}", walk, prepare=prepare, errors=(TargetChanged, InteractionTimeout))

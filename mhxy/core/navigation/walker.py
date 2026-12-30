@@ -26,6 +26,7 @@ class Walker:
         self.origin = None
 
     def frame(self):
+        """读取寻路使用的游戏画面。"""
         frame = self.capture.get_frame()
         if frame is None and not self.capture.exit_event.is_set():
             frame = self.capture.get_frame(busy_wait=1)
@@ -38,6 +39,7 @@ class Walker:
         return frame
 
     def wait(self, check, timeout, reason):
+        """在 timeout 秒内反复读取画面，失败时保留寻路原因。"""
         deadline = monotonic() + timeout
         frame = None
         while monotonic() < deadline:
@@ -67,6 +69,7 @@ class Walker:
         return self._wait_arrival(scene, x, y, tolerance, timeout=90)
 
     def _wait_arrival(self, scene, x, y, tolerance, timeout):
+        """有坐标时核对目标距离，无坐标时使用画面反馈判断。"""
         last = None
         stopped_at = monotonic()
         retried = False
@@ -101,6 +104,7 @@ class Walker:
         return (name, *pos) if pos is not None else None
 
     def _wait_for_map(self, scene):
+        """等待目标地图面板可识别，取得实时投影参数。"""
         # TAB 是开关。仅在连续两帧确认仍在原场景且没有窗口时补按一次。
         retry_at = monotonic() + 2
         clear = 0
@@ -141,6 +145,7 @@ class Walker:
         raise RuntimeError("连续多帧无法确认地图窗口")
 
     def _check_panel(self, frame, panel, scene):
+        """点击前检查地图身份、位置和遮挡。"""
         if panel is None or panel.scene != scene:
             raise RuntimeError("地图发生变化")
         if self.vision.captcha(frame) or has_window(
@@ -181,6 +186,7 @@ class Walker:
         self.close_map(recover(f"{scene}地图选点", submit, errors=TargetChanged))
 
     def close_map(self, panel):
+        """关闭当前地图后等待场景地名重新可读。"""
         def attempt(box, key, retry):
             if self._panel_frame(panel, allow_closed=True) is None:
                 return False
@@ -193,5 +199,6 @@ class Walker:
 
     @staticmethod
     def arrived(position, scene, x, y, tolerance):
+        """核对地图名称和两轴坐标偏差是否都在允许范围内。"""
         return (position is not None and position[0] == scene
                 and max(abs(position[1]-x), abs(position[2]-y)) <= tolerance)
