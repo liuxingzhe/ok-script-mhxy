@@ -62,6 +62,30 @@ def best_sale(quotes, item, quantity):
     return max(offers, key=lambda order: order.price, default=None)
 
 
+def higher_shop(quotes):
+    """两家同款商品至少有一项价差，且价差方向一致，才区分高低店。"""
+    if len(quotes) != 2:
+        return None
+    (a, left), (b, right) = quotes.items()
+    higher = {a if left[k] > right[k] else b for k in left.keys() & right.keys()
+              if left[k] and right[k] and left[k] != right[k]}
+    return higher.pop() if len(higher) == 1 else None
+
+
+def preferred_seller(a, b, book):
+    """货架价只用于选店，任何同阶段实测回收价反例都取消推断。"""
+    if a not in book or b not in book:
+        return None
+    high = higher_shop({p: book[p]["买价"] for p in (a, b)})
+    if high is None:
+        return None
+    low = b if high == a else a
+    bids = book[high]["卖价"]
+    if any(bids[item] < price for item, price in book[low]["卖价"].items() if item in bids):
+        return None
+    return high
+
+
 def buy_offers(scene, quotes, active=None, cargo=()):
     fallback = scene == "地府" and not set(cargo).intersection(REFERENCE_PRICES["长安城"])
     base = REFERENCE_PRICES[scene]
@@ -70,7 +94,8 @@ def buy_offers(scene, quotes, active=None, cargo=()):
               if can_buy(scene, item, price, fallback=fallback)
               and not (item == "盐" and item in cargo)
               and (scene != "傲来国" or item == "盐" or len(quotes) == 2)]
-    return sorted(offers, key=lambda row: (scene == "傲来国" and row[2] != "盐",
+    high = higher_shop(quotes)
+    return sorted(offers, key=lambda row: (scene == "傲来国" and row[2] != "盐", row[1] == high,
                                            row[0] / base[row[2]], row[0], row[1] != active))
 
 
@@ -78,6 +103,8 @@ def first_shop(scene, a, b, book, selling, state):
     """先补缺价。两家都有报价时直接去成交方，现场仍核对余额和持货。"""
     cargo = state.get("持货") or {}
     cash = state.get("银票")
+    if selling and (high := preferred_seller(a, b, book)):
+        return high
     if scene == "傲来国" and not selling:
         # 任一家已知盐价合适，优先到店核价，剩余商品仍须两家比价。
         salt = [(price, pid) for pid in (a, b)
@@ -104,16 +131,19 @@ def compare_prices(first, second, left="长安货商", right="长安商人"):
             for name in first if name in second}
 
 
-def compare_sales(resale, cargo, active):
-    """只比较持有商品的两家回收价。平价优先当前商人，数量未知也能决策。"""
+def compare_sales(resale, cargo, active, *, high=None):
+    """高价店收整批货，已知实价作为下限。无法判断店别时逐件比价。"""
     if len(resale) != 2:
         return {}
     preferred = {active: resale[active], **resale}
     sales = {}
     for item, (_, quantity) in cargo.items():
+        offer = best_sale(preferred, item, quantity)
+        if high:
+            sales[item] = {"商人": high, "单价": offer.price if offer else None}
+            continue
         if not all(type(prices.get(item)) is int and prices[item] > 0 for prices in resale.values()):
             continue
-        offer = best_sale(preferred, item, quantity)
         sales[item] = {"商人": offer.merchant, "单价": offer.price,
                        "数量": offer.quantity, "金额": offer.total}
     return sales

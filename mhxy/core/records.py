@@ -311,6 +311,10 @@ def _daily_prices(path):
 
 
 def price_book(folder, start, refresh, *, selling=False):
+    """默认只取完整买价，True 只取有效卖价，None 同时取两侧供选店。"""
+    def usable(buy, sell):
+        return (buy or sell) if selling is None else (sell if selling else buy)
+
     cycle = period(start)
     stage = phase(start, 0, refresh)
     book = {}
@@ -325,24 +329,23 @@ def price_book(folder, start, refresh, *, selling=False):
                     quote = data.get("回收价", {}).get(stage)
                     if refresh and quote and quote["二刷设置"] == refresh:
                         sell[item] = quote["价格"]
-                if (selling and sell) or (not selling and buy):
+                if usable(buy, sell):
                     book[shop["商人ID"]] = dict(买价=buy, 卖价=sell)
         return book
     # 旧版本只有流水时兜底。午夜前一轮延续到次日 00:00:10。
     for day in dict.fromkeys((cycle[:10], local_time(start)[:10])):
         path = folder / "history" / f"{day}.jsonl"
         for row in _daily_prices(path).get(cycle, ()):
-            if selling and (not refresh or row["二刷设置"] != refresh or row["阶段"] != stage):
-                continue
+            valid = refresh and row["二刷设置"] == refresh and row["阶段"] == stage
             entry = book.setdefault(row["商人ID"], {"卖价": {}, "买价": {}})
             if row.get("来源") == "实读":
-                if selling and row["方向"] == "卖价":
+                if valid and row["方向"] == "卖价":
                     entry["卖价"][row["商品"]] = row["单价"]
                 elif row["方向"] == "买价" and row["商品"] in entry["买价"]:
                     entry["买价"][row["商品"]] = row["单价"]
                 continue
             if row["买价"]:
                 entry["买价"] = row["买价"].copy()
-            if refresh and row["二刷设置"] == refresh and row["阶段"] == stage:
+            if valid:
                 entry["卖价"].update(row["卖价"])
-    return {pid: entry for pid, entry in book.items() if entry["卖价" if selling else "买价"]}
+    return {pid: entry for pid, entry in book.items() if usable(entry["买价"], entry["卖价"])}

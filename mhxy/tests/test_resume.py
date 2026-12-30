@@ -699,6 +699,59 @@ def test_order_check_only_matches_target():
     task.current_map.assert_not_called()
 
 
+@pytest.mark.parametrize("cached", [False, True])
+def test_entire_cargo_goes_to_high_shop_then_buy_low(logs, cached):
+    task = Mock(ticket_id="test", frame=ps.np.zeros((480, 640, 3), ps.np.uint8))
+    task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
+    task._sell.side_effect = lambda *a, **kw: ps.Task._sell(task, *a, **kw)
+    task._purchase.side_effect = lambda *a: ps.Task._purchase(task, *a)
+    low, high = ps.WORLD.market_pair("changshou")
+    prices = {low: {"符": 4100}, high: {"符": 4800}}
+    if cached:
+        for pid, buy in prices.items():
+            ps.save_shop(logs / "prices", 60, 大刷=ps.period(60), 阶段="二刷前", 二刷设置=ps.SECOND_REFRESH,
+                         地图="长寿村", 商人ID=pid, 商人=ps.WORLD.points[pid]["name"], 买价=buy, 卖价={})
+    visits = []
+    task._open_shop.side_effect = lambda pid: visits.append(pid) or {"符": 0}
+    task._quotes.side_effect = lambda slots, pid, **kw: prices[pid]
+    cargo = {"盐": (16, 2), "酒": (17, 1)}
+    task._shop_state.side_effect = ([(1000, cargo)] * (1 if cached else 2)
+                                    + [(17000, {"酒": (17, 1)}), (22000, {}), (22000, {})])
+    task._balance.side_effect = [17000, 22000]
+    task._buy_max.return_value = 1500
+    task._wait.side_effect = lambda check, *a, **kw: check() or check()
+    reads = []
+    def quote(item, slot, **kw):
+        reads.append((visits[-1], item))
+        return {"盐": 8000, "酒": 5000, "符": 4100}[item]
+    task._quote.side_effect = quote
+    with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(ps, "select_max"), patch.object(
+            ps, "selected_price", side_effect=lambda frame, boxes, slot, **kw: {16: 8000, 17: 5000}[slot]), patch.object(
+            ps, "cargo_slots", return_value=cargo):
+        ps.Task._market(task, "changshou", None)
+    assert visits == ([high, low] if cached else [low, high, low])
+    assert reads == [(high, "盐"), (high, "酒"), (low, "符")]
+    assert task._quotes.call_count == (0 if cached else 2)
+    assert task._buy_max.call_args.args[:2] == (low, "符")
+    assert set(price_book(logs / "prices", 120, ps.SECOND_REFRESH, selling=True)) == {high}
+
+
+def test_equal_shelves_compare_bids_without_reopening_current_shop(logs):
+    task = Mock(ticket_id="test")
+    task._market.side_effect = lambda *a, **kw: ps.Task._market(task, *a, **kw)
+    task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
+    task._shop_state.return_value = 1000, {"盐": (16, 2)}
+    task._open_shop.return_value = {"符": 0}
+    task._quotes.return_value = {"符": 4100}
+    task._quote.side_effect = [8000, 8500]
+    task._market("changshou", None)
+    a, b = ps.WORLD.market_pair("changshou")
+    assert [c.args[0] for c in task._open_shop.call_args_list] == [a, b, a]
+    assert task._quotes.call_count == task._quote.call_count == 2
+    assert task._sell.call_args.args[2]["盐"]["单价"] == 8500
+    assert task._sell.call_args.args[2]["盐"]["商人"] == ps.WORLD.points[a]["name"]
+
+
 def test_round_trip_reads_both_prices_in_one_visit(logs):
     task = Mock(ticket_id="test")
     task._shop_state.return_value = 1194, {"盐": (17, 6)}

@@ -4,10 +4,29 @@ import cv2
 import numpy as np
 import pytest
 
-from mhxy.core.trade import best_sale, market_cycle, phase, plan_buy
+from mhxy.core.trade import best_sale, buy_offers, market_cycle, phase, plan_buy, preferred_seller
 from mhxy.core.vision import Vision
 from mhxy.task.paoshang import cargo_slots, selected_price, shop_numbers
 from ok.feature.Box import Box
+
+
+@pytest.mark.parametrize("other,bids,expected", [
+    ({"符": 4900, "面粉": 2500}, {}, "b"),
+    ({"符": 4600, "面粉": 2400}, {}, "a"),
+    ({"符": 4600, "面粉": 2500}, {}, None),
+    ({"符": 4900, "面粉": 2400}, {}, None),
+    ({"木料": 4100}, {}, None),
+    ({"符": 4900}, {"盐": 7000}, None),
+])
+def test_shop_rank_uses_common_goods_and_respects_actual_bids(other, bids, expected):
+    book = {"a": {"买价": {"符": 4600, "面粉": 2500}, "卖价": {"盐": 8000}},
+            "b": {"买价": other, "卖价": bids}}
+    assert preferred_seller("a", "b", book) == expected
+
+
+def test_buy_low_shop_before_switching_to_high():
+    offers = buy_offers("长寿村", {"高": {"符": 4300, "面粉": 2900}, "低": {"符": 4200, "面粉": 2800}})
+    assert [pid for _, pid, _ in offers] == ["低", "低", "高", "高"]
 
 
 def test_refresh():
