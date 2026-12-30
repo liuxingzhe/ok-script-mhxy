@@ -458,19 +458,20 @@ def test_tracker_approach_measures_inside_before_correcting_at_edge():
     mouse._start_cursor = Mock(return_value=((850, 447), frame))
     mouse._glide = Mock()
     mouse._move = Mock()
-    mouse._settled = Mock(side_effect=[((1141, 317), frame), ((1158, 286), frame), ((1180, 320), frame)])
-    with patch("mhxy.core.device.mouse.randint", side_effect=[1181, 317]):
-        tip, _ = mouse.move_verified(1181, 317, option_box=box)
-    assert tip == (1180, 320)
+    mouse._settled = Mock(side_effect=[((1141, 317), frame), ((1181, 320), frame), ((1187, 317), frame)])
+    with patch("mhxy.core.device.mouse.randint", side_effect=[1187, 317]):
+        tip, _ = mouse.move_verified(1187, 317, option_box=box)
+    assert tip == (1187, 317)
     mouse._glide.assert_called_once_with((850, 447), 1141, 317)
-    assert all(call.args[0] <= 1184 for call in mouse._move.call_args_list)
+    assert all(call.args[0] <= 1189 for call in mouse._move.call_args_list)
 
 
-def test_game_clips_cursor_at_tracker_arrow():
+@pytest.mark.parametrize("x", range(628, 633))
+def test_game_clips_cursor_at_tracker_arrow(x):
     full = np.zeros((720, 1280, 3), np.uint8)
     icon = template("cursor.png")[:, :, :3]
-    full[220:220+len(icon), 827:840] = icon[:, :13]
-    assert cursor_tip(full, (200, 100)) == (828, 221)
+    full[220:220+len(icon), 199+x:840] = icon[:, :641-x]
+    assert cursor_tip(full, (200, 100)) == (200+x, 221)
 
 
 @pytest.mark.parametrize("x", [415, 822])
@@ -523,6 +524,34 @@ def test_world_click_accepts_background_animation(pid):
     mouse.mouse_click(*box.center(), option_box=box)
     mouse._click_button.assert_called_once_with("left")
     mouse.vision.detect.assert_not_called()
+    mouse.close()
+
+
+@pytest.mark.parametrize("pid", ["yandong.donghai_entrance", "chishui.nvba_entrance"])
+def test_portal_moved_while_aiming(pid):
+    import cv2
+    from mhxy.core.interaction.click import npc_box
+    from mhxy.core.navigation.world import WORLD
+    from mhxy.core.recovery import TargetChanged
+    from ok.feature.Box import Box
+
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    mouse.reference = np.zeros((480, 640, 3), np.uint8)
+    mouse.reference[:] = (150, 90, 40)  # 岩壁也有蓝色，光圈移走后不能算命中。
+    cv2.ellipse(mouse.reference, (65, 405), (47, 21), 0, 0, 360, (255, 120, 0), 6)
+    box = npc_box(Box(16, 374, 98, 62), WORLD.points[pid], frame=mouse.reference)
+    moved = np.roll(mouse.reference, 271, axis=1)
+    mouse.move_verified = Mock(return_value=((45, 411), moved))
+    mouse._click_button = Mock()
+    with pytest.raises(TargetChanged, match="传送圈"):
+        mouse.mouse_click(*box.center(), option_box=box)
+    mouse._click_button.assert_not_called()
+    mouse.reference = moved
+    box = npc_box(Box(287, 374, 98, 62), WORLD.points[pid], frame=moved)
+    mouse.move_verified.return_value = (336, 405), moved
+    mouse.mouse_click(*box.center(), option_box=box)
+    mouse._click_button.assert_called_once_with("left")
     mouse.close()
 
 

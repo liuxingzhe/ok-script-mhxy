@@ -360,7 +360,7 @@ class NpcInteraction:
             if previous:
                 px, py, pos, since, frame = previous
                 drift = max(abs(px-x), abs(py-y))
-                if not walking and not merchant and drift <= 4:
+                if not walking and not merchant and drift <= 4 and not (position and pos and position != pos):
                     return True
                 if not walking and merchant and position and position == pos and drift <= 5:
                     return True
@@ -385,7 +385,7 @@ class NpcInteraction:
                 stopped = None
                 previous = None
                 return None
-            position = self.npc_vision.read_position(self.frame) if merchant else None
+            position = self.npc_vision.read_position(self.frame) if merchant or portal_destination else None
             center = self._portal_center(point) if portal_destination else None
             if center:
                 if has_window(self.npc_vision.detect(self.frame, windows_only=True)):

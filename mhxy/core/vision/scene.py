@@ -123,14 +123,16 @@ def tracker_portal(frame, tracker):
     return candidates[0] if len(candidates) == 1 else None
 
 
-def portal_glow_matches(before, after, x, y):
+def portal_glow_matches(before, after, x, y, *, brightness=130):
     """光标可能遮挡一侧光圈，核对落点附近及更大范围的蓝光重合。"""
     if not (18 <= x < 622 and 36 <= y < 444):
         return False
     left = max(0, x-70)
 
     area = np.s_[y-36:y+36, left:x+70]
-    overlap = _portal_mask(before[area]) & _portal_mask(after[area])
+    overlap = _portal_mask(before[area], brightness)
+    if before is not after:
+        overlap &= _portal_mask(after[area], brightness)
     cx = x-left
     return (cv2.countNonZero(overlap) >= 180
             and cv2.countNonZero(overlap[:, cx-18:cx+18]) >= 45)

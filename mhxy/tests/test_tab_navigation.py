@@ -61,10 +61,16 @@ def test_tab_projection_against_hover(name, scene, coord):
     cross, button = areas[-1]
     assert mode == "right" and button == "left"
     assert title.x <= left+32 and title.x+title.width >= cross.x-8
+    for u in (left+24, (left+right)//2, cross.x+10):
+        for v in (top-37, top-20, top-2):
+            assert panel.close_box_at(u, v, "right")
+    assert not panel.close_box_at(cross.x, cross.y, "right")
     assert panel.close_box_at(left+10, bottom+4, "right")
     assert panel.close_box_at(right-10, bottom+4, "right")
     assert all(b.y+b.height <= top or b.y >= bottom or b.x >= right for b, _ in areas)
     if scene != "东海岩洞":
+        assert panel.close_box_at(right+3, top+200, "right")
+        assert panel.close_box_at(right+79, bottom+4, "right")
         assert panel.close_box_at(right+35, bottom-8, "right")
         assert not panel.close_box_at(right+35, top+185, "right")
     # 首次身份确认后，模拟公告同时遮挡标题和路径。
@@ -278,7 +284,7 @@ def test_walk_clicks_once_and_confirms_twice(mode):
     if mode != "auto":
         x, y = interaction.click.call_args.args
         assert interaction.click.call_args.kwargs["key"] == mode
-        assert (53 <= y <= 68 or 388 <= y <= 393 or 419 <= y <= 421) if mode == "right" else (586 <= x <= 594 and 57 <= y <= 65)
+        assert (53 <= y <= 108 or 388 <= y <= 393 or 419 <= y <= 421) if mode == "right" else (586 <= x <= 594 and 57 <= y <= 65)
         assert changan_panel().close_box_at(x, y, mode)
         assert not changan_panel().close_box_at(x, 425, "right")
 
@@ -749,18 +755,26 @@ def test_panel_frame_recovers_after_brief_occlusion():
 @pytest.mark.parametrize("left,top", [(48, 110), (28, 135)])
 def test_map_close_rectangles_follow_panel(left, top):
     panel = changan_panel(left, top)
+    bottom = panel.bounds[3]
     for box, key in panel.close_areas():
         x, y = box.x, box.y
         r, b = x+box.width-1, y+box.height-1
         assert box.width > 1 and box.height > 1
         if key == "right":
-            assert (x, y) in [(left+31, top-57), (left, top+278), (left, top+309)]
+            assert (x, y) in [(left+31, top-57), (left+23, top-38), (left, top+278), (left, top+309)]
         else:
             assert (x, y) == (left+538, top-53)
         for u, v in [(x, y), (r, b), (x, b), (r, y)]:
             assert panel.close_box_at(u, v, key)
         for u, v in [(x-1, y), (r+1, b), (x, y-1), (r, b+1)]:
-            assert panel.close_box_at(u, v, key) is None
+            hit = panel.close_box_at(u, v, key)
+            if hit:
+                # 标题和路径栏相接，越过公共边界会进入相邻矩形。
+                assert key == "right" and {hit.y, box.y} == {top-57, top-38}
+                assert v in (top-39, top-38)
+    assert panel.close_box_at(left+24, top-2, "right")
+    assert panel.close_box_at(left+24, top, "right") is None
+    assert panel.close_box_at(left+24, bottom+18, "right") is None
 
 
 def test_chat_notice_blocks_only_covered_region():

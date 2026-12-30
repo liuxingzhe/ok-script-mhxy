@@ -33,13 +33,15 @@ class TabMap:
         left, top, right, bottom = self.bounds
         layout = "bottom_bar" if self.scene in ("长安城", "东海岩洞") else "side_bar"
         cross = close_box(CLOSE["map_cross"][layout], (right, top))
-        x, y, gap, height = CLOSE["map_title"]
-        title = close_box((left+x, top+y, cross.x-gap-left-x, height))
+        title, *header = [
+            close_box((left+x, top+y, cross.x+end-left-x, height))
+            for x, y, end, height in CLOSE["map_header"]
+        ]
         lower = [close_box((left, bottom+dy, right-left, h)) for dy, h in CLOSE["map_footer"][layout]]
         if layout == "side_bar":
-            dx, dy, w = CLOSE["map_sidebar"]
-            lower.append(close_box((right+dx, top+dy, w, bottom-top-dy)))
-        return close_areas(title, cross, *lower)
+            dx, dy, w, extra = CLOSE["map_sidebar"]
+            lower.append(close_box((right+dx, top+dy, w, bottom+extra-top-dy)))
+        return close_areas(title, cross, *header, *lower)
 
     def close_box_at(self, x, y, button):
         """按鼠标按键和落点查找命中的关闭区域。"""

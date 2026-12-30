@@ -76,6 +76,7 @@ def npc_box(box, point, retry=False, *, frame=None):
     if not isinstance(box, Box):
         return box
     key = "portal_click_ratio" if point["type"] == "portal" or box.name == "传送点" else "npc_click_ratio"
+    portal_center = box.center() if key == "portal_click_ratio" else None
     box.click_ratio = point.get("npc_click_ratio", WORLD.click[key])
     if is_merchant(point):
         if box.width < 10 or box.height < 20:
@@ -117,6 +118,7 @@ def npc_box(box, point, retry=False, *, frame=None):
         box = Box(l, t, r-l+1, b-t+1, name=box.name)
         box.click_ratio = (0, 0, 1, 1)
     box.scene_target = True
+    box.portal_center = portal_center
     return box
 
 

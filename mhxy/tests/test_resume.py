@@ -591,7 +591,8 @@ def test_tracker_retries_only_if_still_closed():
         ps.Task._set_tracker(task, True)
     assert task._click_once.call_count == 2
     box = task._click_once.call_args.args[0]
-    assert box.width >= 5 and box.x + box.width <= 627
+    assert 627 <= box.x < box.x + box.width <= 633
+    assert 120 <= box.y < box.y + box.height <= 128
 
 
 def test_unknown_tracker_does_not_click():

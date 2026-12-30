@@ -17,7 +17,7 @@ from mhxy.core.navigation.map_aim import aim_map
 from mhxy.core.navigation.tab_map import locate_tab
 from mhxy.core.recovery import CursorLost, TargetChanged, confirm_window, recover
 from mhxy.core.vision.detector import locations, single_window
-from mhxy.core.vision.scene import chat_top
+from mhxy.core.vision.scene import chat_top, portal_glow_matches
 from mhxy.core.vision.templates import template
 from mhxy.core.vision.window import same_windows
 
@@ -37,6 +37,10 @@ def cursor_tip(frame, origin=None):
         right, bottom = left + WINDOW[0] - x, top + WINDOW[1] - y
         hits = list({(i+l, j+t) for l, t in ((right-w, top-y), (left-x, bottom-h))
                      for i, j in locations(frame[t:bottom, l:right], "cursor.png", .96, rows=13, cols=13)})
+        if not hits:
+            # 任务追踪箭头处只剩 9～12 列，缩小搜索带，保留竖向笔画。
+            hits = [(right-12+i, top-y+j) for i, j in locations(
+                frame[top-y:bottom, right-12:right], "cursor.png", .97, rows=16, cols=9)]
     if len(hits) != 1:
         return None
     left, top, _, _ = cv2.boundingRect(template("cursor.png")[:, :, 3])
@@ -298,7 +302,7 @@ class Mouse:
             for _ in range(4):
                 tip, frame = self._cursor_frame()
                 if locate_tab(frame, panel) != panel:
-                    raise RuntimeError("归位期间地图发生变化")
+                    raise TargetChanged("归位期间地图发生变化，未点击")
                 if not tip or max(abs(tip[0]-x), abs(tip[1]-y)) > 40:
                     previous = None
                     continue
@@ -359,7 +363,7 @@ class Mouse:
         if self.trace is not None:
             self.trace.data.update(预计落点=self.last_target[1], 修正误差=self.errors)
         right = left + WINDOW[0]
-        command_x, command_y = min(x, right - 16), y
+        command_x, command_y = min(x, right - 8), y
         frame = None
         # 长距离移动到右缘易冲出窗口。先在内侧读到完整光标，再短移到目标框。
         edge = x1 >= right - 32
@@ -387,8 +391,7 @@ class Mouse:
             command_x += adjust(tip[0], x1, x2)
             command_y += adjust(tip[1], y1, y2)
             if edge:
-                # 右边至少保留 13 列用于裁剪光标匹配，越界误差不能直接累加。
-                command_x = min(command_x, right-13)
+                command_x = min(command_x, right-8)
         else:
             raise TargetChanged("光标修正三次仍超差")
         if self.trace is not None:
@@ -427,6 +430,11 @@ class Mouse:
                     raise RuntimeError("地图点击缺少悬停校验目标")
             tip, frame = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
             if getattr(option_box, "scene_target", False) is True:
+                center = getattr(option_box, "portal_center", None)
+                # 只在原帧有蓝圈时核对，保留地形定位和局部遮挡的入口。
+                if (center and portal_glow_matches(self.reference, self.reference, *center, brightness=180)
+                        and not portal_glow_matches(frame, frame, *center, brightness=180)):
+                    raise TargetChanged("传送圈已离开原区域，取消点击并重新定位")
                 px, py = tip[0]-self.origin[0], tip[1]-self.origin[1]
                 if px < 274 and py >= 270 and py >= (chat_top(frame) or 480):
                     raise TargetChanged("移动后聊天消息挡住目标，重新定位")

@@ -186,7 +186,8 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
     with patch("mhxy.task.business.records.ROOT", tmp_path), patch("mhxy.task.business.clock.time", return_value=594):
         prices = Market.run(restarted.market, "changan", "地府")
     restarted.market.visit.assert_called_once_with("changan.merchant", None, selling=False, since=594, slots=None,
-                                                    initial=None, by_shelf=False, supplement=False)
+                                                    initial=None, by_shelf=False, supplement=False,
+                                                    compare_with={"佛珠": 6500})
     assert prices["佛珠"]["低价方"] == "长安货商"
     assert list(history.glob("*.json")) == [history / "latest.json"]
     assert latest_trade(history.parent / "trades")["银票"] == 40000
@@ -576,6 +577,7 @@ def test_diyu_north_route():
 @pytest.mark.parametrize("bids,winner", [([5500, 4900], "北俱货商"), ([4900, 5500], "北俱商人")])
 def test_sale_compares_only_cargo_and_uses_higher_bid(tmp_path, bids, winner):
     task = mock_task(ticket_id=None)
+    task.shop.open.return_value = {}  # 没有可比货架，按两家实际回收价选择。
     task.market.visit.side_effect = lambda *a, **kw: Market.visit(task.market, *a, **kw)
     task.shop.state.return_value = 1059, {"纸钱": (16, 16)}
     task.shop.quote.side_effect = bids
