@@ -10,6 +10,7 @@ from mhxy.task import paoshang as ps
 @pytest.fixture
 def logs(tmp_path, monkeypatch):
     monkeypatch.setattr(ps, "ROOT", tmp_path)
+    monkeypatch.setattr("mhxy.core.diagnostics.ROOT", tmp_path)
     monkeypatch.setattr(ps, "time", lambda: 120)
     return tmp_path / "mhxy/data"
 
@@ -60,6 +61,40 @@ def test_resume_initializes_ticket_without_game_actions(logs):
     assert state["票号"] == "test" and state["持货"] == {"纸钱": 16}
     assert task.ticket_id == "test"
     assert not task.npc_vision.mock_calls
+
+
+def test_restart_at_shop_rechecks_cargo_before_choosing_route(logs):
+    task = restart()
+    task._resume_window.side_effect = lambda state: ps.Task._resume_window(task, state)
+    task.npc_vision.detect.return_value = [{"name": "交易窗口"}]
+    task._shop_state.return_value = 1072, {"纸钱": (16, 16)}
+    task._sell_goods.side_effect = lambda *_: save_trade(
+        logs / "trades", 121, task.ticket_id, "核对", 银票=150000, 持货={})
+    with patch.object(ps, "shop_origin", return_value=(0, 0)):
+        ps.Task.run(task)
+    task._shop_state.assert_called_once_with(None)
+    task._close_shop.assert_called_once()
+    task._sell_goods.assert_called_once_with("大唐国境", {"纸钱": 16})
+    task._buy_goods.assert_not_called()
+    task._buy.assert_not_called()
+
+
+@pytest.mark.parametrize("name", ["地图窗口", "对话窗口", "未知窗口"])
+def test_restart_closes_only_identified_windows(name):
+    task = restart()
+    task.npc_vision.detect.return_value = [{"name": name}]
+    with patch.object(ps, "locate_tab", return_value="panel"):
+        if name == "未知窗口":
+            with pytest.raises(RuntimeError, match="未发送"):
+                ps.Task._resume_window(task, {})
+        else:
+            ps.Task._resume_window(task, {})
+    assert task.walker.close_map.call_count == int(name == "地图窗口")
+    assert task.select.call_count == int(name == "对话窗口")
+    if name == "对话窗口":
+        task._dialog.assert_called_once_with("路过啦")
+    task._buy.assert_not_called()
+    task._close_shop.assert_not_called()
 
 
 def test_resume(logs):
@@ -128,17 +163,17 @@ def test_sell_buy_return_and_reach_goal(logs):
     task = restart()
     folder = logs / "trades"
     save_trade(folder, 100, "test", "核对", 银票=1072, 持货={"纸钱": 16})
-    task.require_map.side_effect = ["大唐国境", "北俱芦洲", "北俱芦洲", "长安城"]
+    task.require_map.side_effect = ["大唐国境", "北俱芦洲", "傲来国", "长寿村"]
     events = []
 
     def market(key, destination):
         events.append((key, destination))
-        cash, cargo = [(80000, {}), (2000, {"香油": 18}), (150000, {})][len(events)-1]
+        cash, cargo = [(80000, {}), (2000, {"盐": 13}), (150000, {})][len(events)-1]
         save_trade(folder, 120, "test", "核对", 银票=cash, 持货=cargo)
 
     task._market.side_effect = market
     ps.Task.run(task)
-    assert events == [("beiju", None), ("beiju", "长安城"), ("changan", None)]
+    assert events == [("beiju", None), ("aolai", "长寿村"), ("changshou", None)]
     task._submit_ticket.assert_called_once()
     task._receive_ticket.assert_not_called()
 
@@ -164,7 +199,7 @@ def test_first_normal_visit_refreshes_cached_holdings(logs):
     assert task._open_shop.call_args.args[0].startswith("diyu.")
     task._shop_state.assert_called_once()
     task._sell_goods.assert_called_once_with("大唐国境", {"佛珠": 7})
-    task._buy_max.assert_not_called()
+    task._buy.assert_not_called()
     state = latest_trade(folder)
     assert "待确认交易" not in state and state["银票"] == 150000
 
@@ -174,8 +209,88 @@ def test_empty_beiju_does_not_sell_or_repeat(logs):
     task.require_map.return_value = "北俱芦洲"
     task._market.return_value = {}
     ps.Task.run(task)
-    task._market.assert_called_once_with("beiju", "长安城")
+    task._market.assert_called_once_with("aolai", "长寿村")
     task._sell_goods.assert_not_called()
+
+
+@pytest.mark.parametrize("now,prices,expected", [
+    (120, {"盐": 5499}, "傲来国"),
+    (120, {"盐": 5500}, "长寿村"),
+    (120, {"盐": 6001, "蜡烛": 1900}, "傲来国"),
+    (120, {"盐": 6001, "蜡烛": 2100}, "长寿村"),
+    (519, {"酒": 4200}, "长寿村"),
+    (520, {"酒": 4200}, "傲来国"),
+])
+def test_after_beiju_uses_prices_and_big_refresh_only(now, prices, expected):
+    assert ps.after_beiju(now, {"aolai.merchant": {"买价": prices}}) == expected
+
+
+def test_pass_aolai_read_only_then_go_changshou(logs):
+    task = Mock(ticket_id="test")
+    task._sample_aolai.side_effect = lambda: ps.Task._sample_aolai(task)
+    save_trade(logs / "trades", 100, "test", "核对", 银票=1200, 持货={"纸钱": 15})
+    task._open_shop.return_value = {"盐": 0, "酒": 1}
+    task._quotes.return_value = {"盐": 6500, "酒": 4200}
+    with patch.object(ps.Navigator, "_transfer") as move:
+        ps.Task._transfer(task, {"from": "aolai.huaguo_exit"}, "花果山")
+        move.assert_called_once()
+    ps.Task._sample_aolai(task)
+    task._open_shop.assert_called_once_with("aolai.merchant")
+    task._close_shop.assert_called_once()
+    task._shop_state.assert_not_called()
+    task._buy.assert_not_called()
+    task._sell.assert_not_called()
+    assert latest_trade(logs / "trades")["持货"] == {"纸钱": 15}
+    assert ps.purchase_route("北俱芦洲") == [("changshou", "傲来国")]
+    with patch.object(ps, "time", return_value=612):
+        assert ps.purchase_route("北俱芦洲") == [("aolai", "长寿村")]
+
+
+def test_survey_crossing_refresh_is_not_a_complete_shelf(logs, monkeypatch):
+    task = Mock(ticket_id="test")
+    save_trade(logs / "trades", 100, "test", "核对", 银票=1200, 持货={"纸钱": 15})
+    task._open_shop.return_value = {"盐": 0}
+
+    def quote(*args, **kwargs):
+        monkeypatch.setattr(ps, "time", lambda: 612)
+        return {"盐": 6500}
+
+    task._quotes.side_effect = quote
+    ps.Task._sample_aolai(task)
+    task._close_shop.assert_called_once()
+    assert not price_book(logs / "prices", 612, ps.SECOND_REFRESH)
+
+
+def test_changan_over_limit_then_purchase_diyu_without_empty_departure(logs):
+    task = Mock(ticket_id="test")
+    task._market.side_effect = lambda *a: ps.Task._market(task, *a)
+    task._purchase.side_effect = lambda *a: ps.Task._purchase(task, *a)
+    task._shop.side_effect = [(prices, 42000, {}, {}, {}, {item: i for i, item in enumerate(prices)})
+                              for prices in ({"佛珠": 7200}, {"佛珠": 7100},
+                                             {"首饰": 4200, "纸钱": 2950}, {"首饰": 3600, "纸钱": 2900})]
+    task._quote.return_value = 3600
+    task._buy.return_value = 2400
+    assert ps.Task._buy_goods(task, "长安城")
+    assert [call.args for call in task._market.call_args_list] == [("changan", "傲来国"), ("diyu", "北俱芦洲")]
+    task._buy.assert_called_once()
+    assert task._buy.call_args.args[:2] == ("diyu.goods_merchant", "首饰")
+    assert ps.sale_market({"首饰": 6}) == "beiju"
+
+
+def test_skip_survey_near_big_refresh_and_wait_after_return(logs, monkeypatch):
+    task = Mock(ticket_id="test")
+    save_trade(logs / "trades", 530, "test", "核对", 银票=1200, 持货={"纸钱": 15})
+    monkeypatch.setattr(ps, "time", lambda: 540)
+    ps.Task._sample_aolai(task)
+    task._open_shop.assert_not_called()
+    save_trade(logs / "trades", 560, "test", "核对", 银票=80000, 持货={})
+    monkeypatch.setattr(ps, "time", lambda: 560)
+    task.goto.side_effect = lambda *a, **kw: monkeypatch.setattr(ps, "time", lambda: 600)
+    task.sleep.side_effect = lambda seconds: monkeypatch.setattr(ps, "time", lambda: 600 + seconds)
+    task._market.return_value = None
+    assert ps.Task._buy_goods(task, "北俱芦洲")
+    task.sleep.assert_called_once_with(12)
+    task._market.assert_called_once_with("aolai", "长寿村")
 
 
 def test_submission_timeout_keeps_last_real_balance(logs):
@@ -538,29 +653,56 @@ def test_replan_only_before_trade(logs):
 
 def test_priority_salt_one_shop(logs):
     task = Mock(ticket_id="test")
-    task._shop.return_value = ({"盐": 6000}, 6000, {}, {}, {}, {"盐": 0})
-    task._quote.return_value = 6000
-    task._buy_max.return_value = 0
+    task._shop.return_value = ({"盐": 5400}, 19 * 5400, {}, {}, {}, {"盐": 0})
+    task._quote.return_value = 5400
+    task._buy.return_value = 0
     ps.Task._market(task, "aolai", "长寿村")
     task._shop.assert_called_once()
-    task._buy_max.assert_called_once()
+    task._buy.assert_called_once()
     task._purchase.assert_not_called()
 
 
-def test_compare_after_salt(logs):
+def test_mix_salt_and_candles_at_cheaper_shop(logs):
     task = Mock(ticket_id="test")
     task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
     task._purchase.side_effect = lambda *a, **kw: ps.Task._purchase(task, *a, **kw)
     task._open_shop.return_value = {"盐": 0, "蜡烛": 1}
-    bag = {"盐": (6, None)}
-    task._shop_state.side_effect = [(8000, {}), (2000, bag)]
-    task._quotes.side_effect = [{"盐": 6000, "蜡烛": 1900}, {"盐": 5900, "蜡烛": 1800}]
-    task._quote.side_effect = [6000, 1800]
-    task._buy_max.side_effect = [2000, 200]
+    task._shop_state.return_value = 41200, {}
+    task._quotes.side_effect = [{"盐": 5400, "蜡烛": 1900}, {"盐": 5300, "蜡烛": 1800}]
+    task._quote.side_effect = [5300, 1800]
+    task._buy.side_effect = [30600, 0]
     ps.Task._market(task, "aolai", "长寿村")
     assert task._open_shop.call_count == task._shop_state.call_count == 2
-    assert [(c.args[0], c.args[1], c.args[4]) for c in task._buy_max.call_args_list] == [
-        ("aolai.merchant", "盐", 6000), ("aolai.goods_merchant", "蜡烛", 1800)]
+    assert [(c.args[0], c.args[1], c.args[4]) for c in task._buy.call_args_list] == [
+        ("aolai.goods_merchant", "盐", 5300), ("aolai.goods_merchant", "蜡烛", 1800)]
+    assert [c.kwargs for c in task._buy.call_args_list] == [{"quantity": 2}, {"capacity": 17}]
+
+
+def test_short_salt_stock_preserves_consumed_capacity(logs):
+    task = Mock(ticket_id="test")
+    task._shop.side_effect = [
+        ({"盐": 5400}, 102600, {}, {}, {}, {"盐": 0}),
+        ({"蜡烛": 1800}, 86400, {}, {"盐": (10, None)}, {}, {"蜡烛": 1}),
+    ]
+    task._quote.side_effect = [5400, 1800]
+    task._purchase.side_effect = lambda *args: ps.Task._purchase(task, *args)
+    task._buy.side_effect = [86400, 57600]
+    ps.Task._market(task, "aolai", "长寿村")
+    assert [c.args[1] for c in task._buy.call_args_list] == ["盐", "蜡烛"]
+    assert task._buy.call_args.kwargs == {"capacity": 16}
+
+
+def test_missed_maximum_does_not_buy_one_when_stock_is_sufficient(logs):
+    task = Mock(ticket_id="test", frame=ps.np.zeros((480, 640, 3), ps.np.uint8))
+    task._stock.return_value = {"盐": 0}
+    task.wait_until.side_effect = lambda check, **kw: check() or check()
+    with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(
+            ps, "selected_price", return_value=5300), patch.object(
+            ps, "order_quantity", return_value=1), patch.object(ps, "stock_count", return_value=180):
+        assert ps.Task._buy(task, "aolai.merchant", "盐", {"盐": 0}, 41200, 5300, 120) is None
+    assert [c.args[1] for c in task._click_once.call_args_list] == ["最大数量"]
+    task._balance.assert_not_called()
+    assert not latest_trade(logs / "trades")
 
 
 def test_sale_price_drop_requotes_before_submit(logs):
@@ -621,11 +763,11 @@ def test_refresh_before_buy_confirm_requotes_without_old_click(logs, monkeypatch
         return True
 
     task.wait_until.side_effect = prepare
-    task._buy_max.side_effect = lambda *a: ps.Task._buy_max(task, *a) if task._buy_max.call_count == 1 else 0
+    task._buy.side_effect = lambda *a: ps.Task._buy(task, *a) if task._buy.call_count == 1 else 0
     with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(ps, "select_max"):
         task._market("diyu", "北俱芦洲")
     assert task._market.call_count == 2
-    assert [call.args[-1] for call in task._buy_max.call_args_list] == [start, end]
+    assert [call.args[-1] for call in task._buy.call_args_list] == [start, end]
     task._click_once.assert_not_called()
 
 
@@ -686,9 +828,111 @@ def test_purchase_changed_cycle_during_walk(logs):
     task._quote.return_value = 2800
     with patch.object(ps, "time", side_effect=[590, 611]):
         ps.Task._purchase(task, "地府", {"diyu.merchant": ({"纸钱": 2800},)}, 40000, {}, 590)
-    task._buy_max.assert_not_called()
+    task._buy.assert_not_called()
     task._close_shop.assert_called_once()
     assert not (logs / "prices/latest.json").exists()
+
+
+@pytest.mark.parametrize("cached", [False, True])
+def test_trial_buys_one_each_then_picks_higher_ratio(logs, cached):
+    task = Mock(ticket_id="test")
+    task._trial.side_effect = lambda *args: ps.Task._trial(task, *args)
+    pid = "changan.merchant"
+    prices = {"武器": 3500, "扇子": 3400}
+    bids = {"武器": 1760, "扇子": 1740}  # 扇子回收单价低，比例更高
+    if cached:
+        for item, bid in bids.items():
+            ps.record_price("test", pid, item, bid, selling=True)
+    task._quote.side_effect = lambda item, slot, selling=False: (bids if selling else prices)[item]
+    task._buy.side_effect = [100] if cached else [13600, 10200, 0]
+    task._shop_state.return_value = 10200, {"武器": (17, 1), "扇子": (16, 1)}
+    ps.Task._purchase(task, "长安城", {pid: (prices,)}, 17100, {}, 120, pid, {"武器": 1, "扇子": 2})
+    orders = [(c.args[1], c.kwargs.get("quantity") == 1) for c in task._buy.call_args_list]
+    assert orders == ([] if cached else [("武器", True), ("扇子", True)]) + [("扇子", False)]
+    assert task._buy.call_args.args[3] == (17100 if cached else 10200)
+    task._sell.assert_not_called()
+    assert price_book(logs / "prices", 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"] == bids
+
+
+@pytest.mark.parametrize("cash,winner", [(42000, "面粉"), (116000, "鹿茸")])
+def test_trial_uses_total_gain_when_capacity_limited(logs, cash, winner):
+    task = Mock(ticket_id="test")
+    task._trial.side_effect = lambda *args: ps.Task._trial(task, *args)
+    pid = "changshou.merchant"
+    prices = {"面粉": 2700, "鹿茸": 6900}
+    for item, bid in {"面粉": 1620, "鹿茸": 3795}.items():
+        ps.record_price("test", pid, item, bid, selling=True)
+    task._quote.side_effect = lambda item, slot: prices[item]
+    task._buy.return_value = 0
+    ps.Task._purchase(task, "长寿村", {pid: (prices,)}, cash, {}, 120, pid, {"面粉": 0, "鹿茸": 1})
+    assert task._buy.call_args.args[1] == winner
+
+
+def test_trial_refresh_after_first_purchase_does_not_add_orders(logs, monkeypatch):
+    task = Mock(ticket_id="test")
+    pid = "changan.merchant"
+    task._trial.side_effect = lambda *args: ps.Task._trial(task, *args)
+    task._quote.return_value = 3500
+
+    def bought(*args, **kwargs):
+        monkeypatch.setattr(ps, "time", lambda: 612)
+        return 13600
+
+    task._buy.side_effect = bought
+    balance = ps.Task._purchase(task, "长安城", {pid: ({"武器": 3500, "扇子": 3400},)},
+                                17100, {}, 120, pid, {"武器": 0, "扇子": 1})
+    assert balance == 13600
+    task._buy.assert_called_once()
+    task._close_shop.assert_called_once()
+    assert not price_book(logs / "prices", 612, ps.SECOND_REFRESH, selling=True)
+
+
+@pytest.mark.parametrize("invalid_row", [None, 334, 362])
+def test_single_order_requires_exact_quantity_and_total(logs, invalid_row):
+    from pathlib import Path
+    import cv2
+    image = Path(__file__).parent / "image/debug/paoshang_shots/win1_20261221_202840_439.png"
+    frame = cv2.imdecode(ps.np.frombuffer(image.read_bytes(), ps.np.uint8), 1)
+    if invalid_row:
+        frame[invalid_row:invalid_row+24, 195:307] = frame[390:414, 195:307]
+    task = Mock(ticket_id="test", frame=frame)
+    task._stock.return_value = {"佛珠": 1}
+    task.wait_until.side_effect = lambda check, **kw: check() or check()
+    task._balance.return_value = 42000 - 4217
+    with patch.object(ps, "select_max") as maximum:
+        balance = ps.Task._buy(task, "changan.merchant", "佛珠", {"佛珠": 1}, 42000, 4217, 120, quantity=1)
+    maximum.assert_not_called()
+    if invalid_row:
+        task._click_once.assert_not_called()
+        assert balance is None
+    else:
+        task._click_once.assert_called_once()
+        assert latest_trade(logs / "trades")["持货"] == {"佛珠": 1}
+        task._balance.return_value = balance - 4217 * 2
+        with pytest.raises(ps.InteractionTimeout, match="实际扣款"):
+            ps.Task._buy(task, "changan.merchant", "佛珠", {"佛珠": 1}, 42000, 4217, 120, quantity=1)
+        assert latest_trade(logs / "trades")["数量"] == 3
+
+
+@pytest.mark.parametrize("total", [10600, 5300])
+def test_partial_order_verifies_total_before_submitting(logs, total):
+    task = Mock(ticket_id="test", frame=ps.np.zeros((480, 640, 3), dtype="uint8"))
+    task._stock.return_value = {"盐": 0}
+    task.wait_until.side_effect = lambda check, **kw: check() or check()
+    task._balance.return_value = 30600
+    with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(
+            ps, "selected_price", return_value=5300), patch.object(ps, "amount", side_effect=[2, total, 41200] * 2):
+        balance = ps.Task._buy(task, "aolai.merchant", "盐", {"盐": 0}, 41200, 5300, 120, quantity=2)
+    task.executor.interaction.enter_quantity.assert_called_once_with((0, 0), 2)
+    if total == 10600:
+        assert balance == 30600
+        assert latest_trade(logs / "trades")["数量"] == 2
+        assert task._click_once.call_count == 2
+    else:
+        assert balance is None
+        task._balance.assert_not_called()
+        assert not latest_trade(logs / "trades")
+        assert task._click_once.call_count == 1
 
 
 def test_order_check_only_matches_target():
@@ -718,7 +962,7 @@ def test_entire_cargo_goes_to_high_shop_then_buy_low(logs, cached):
     task._shop_state.side_effect = ([(1000, cargo)] * (1 if cached else 2)
                                     + [(17000, {"酒": (17, 1)}), (22000, {}), (22000, {})])
     task._balance.side_effect = [17000, 22000]
-    task._buy_max.return_value = 1500
+    task._buy.return_value = 1500
     task._wait.side_effect = lambda check, *a, **kw: check() or check()
     reads = []
     def quote(item, slot, **kw):
@@ -727,12 +971,13 @@ def test_entire_cargo_goes_to_high_shop_then_buy_low(logs, cached):
     task._quote.side_effect = quote
     with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(ps, "select_max"), patch.object(
             ps, "selected_price", side_effect=lambda frame, boxes, slot, **kw: {16: 8000, 17: 5000}[slot]), patch.object(
-            ps, "cargo_slots", return_value=cargo):
+            ps, "cargo_slots", return_value=cargo), patch.object(
+            ps, "order_quantity", side_effect=[2, 2, 1, 1]):
         ps.Task._market(task, "changshou", None)
     assert visits == ([high, low] if cached else [low, high, low])
     assert reads == [(high, "盐"), (high, "酒"), (low, "符")]
     assert task._quotes.call_count == (0 if cached else 2)
-    assert task._buy_max.call_args.args[:2] == (low, "符")
+    assert task._buy.call_args.args[:2] == (low, "符")
     assert set(price_book(logs / "prices", 120, ps.SECOND_REFRESH, selling=True)) == {high}
 
 
@@ -774,7 +1019,7 @@ def test_return_purchase_reuses_sale_window_only_after_sellout(logs, remaining):
     prices = {a: ({"符": 4656},), b: ({"符": 4416},)}
     with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(
             ps, "selected_price", return_value=8919), patch.object(
-            ps, "cargo_slots", return_value={"盐": (17, 6)}):
+            ps, "cargo_slots", return_value={"盐": (17, 6)}), patch.object(ps, "order_quantity", return_value=6):
         ps.Task._sell(task, a, (a, b), {"盐": {"商人": "长寿商人", "单价": 8919}}, 4045,
                       quoted_at=100, cargo={"盐": (17, 6)}, observed=prices, slots={"符": 1})
     if remaining:

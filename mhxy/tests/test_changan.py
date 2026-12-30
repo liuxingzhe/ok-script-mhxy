@@ -81,23 +81,24 @@ def test_close_shop_retries_only_unsent_move(failures, footer_first):
 
     task = Mock()
     task.executor.method.origin = (0, 0)
-    move = task.executor.method.bot.hardware.move_verified
-    move.side_effect = [TargetChanged()] * failures + [None]
-    with patch("mhxy.core.window_close.choices", side_effect=lambda items, **kw: items[:1]), patch(
-            "mhxy.core.window_close.getrandbits", return_value=footer_first), patch(
+    task._click_once.side_effect = [TargetChanged()] * failures + [True]
+    def pick(items, weights):
+        assert weights == [b.width*b.height for b in items]
+        return [items[int(footer_first and task._click_once.call_count == 0)]]
+
+    with patch("mhxy.core.window_close.choices", side_effect=pick), patch(
             "mhxy.core.window_close.shop_origin", return_value=(10, 5)):
-        Task._close_shop(task, {"纸钱": 1})
-    task._click_once.assert_called_once()
+        Task._close_shop(task)
+    task.executor.method.bot.hardware.move_verified.assert_not_called()
+    assert task._click_once.call_count == failures+1
     box, label = task._click_once.call_args.args
     assert label == "关闭货商"
-    expected = [(65, 50, 581, 64), (65, 421, 596, 436)]
+    expected = [(64, 49, 581, 65), (64, 420, 600, 439)]
     if footer_first:
         expected.reverse()
-    expected.append((589, 53, 596, 61))
+    expected.append((589, 53, 597, 61))
     assert box_bounds(box) == expected[failures]
-    assert move.call_args.kwargs["option_box"] is box
     assert task._click_once.call_args.kwargs["key"] == ("left" if failures == 2 else "right")
-    assert move.call_count == failures+1
 
 
 def test_shop_dark_regions_exclude_controls():
@@ -119,8 +120,8 @@ def test_close_excludes_game_edges_and_does_not_repeat_unknown_result():
     from mhxy.core.click import box_bounds
     from mhxy.core.window_close import close_areas, close_box, close_window
 
-    areas = close_areas(close_box((250, 38, 141, 9)), close_box((607, 42, 9, 9)),
-                        close_box((173, 450, 245, 12)))
+    areas = close_areas(close_box((250, 38, 141, 9)), close_box((628, 42, 9, 9)),
+                        close_box((173, 467, 245, 12)))
     assert [(box_bounds(box), key) for box, key in areas] == [((250, 38, 390, 46), "right")]
     attempt = Mock(side_effect=RuntimeError("发送结果未知"))
     with pytest.raises(RuntimeError, match="发送结果未知"):
@@ -420,30 +421,30 @@ def test_merchant_denied_stops_before_retry(message):
 
 def test_purchase_uses_cheapest_then_latest_cash():
     task = Mock()
-    offers = {"a": ({"纸钱": 3650}, {"纸钱": 11}, {}, None),
-              "b": ({"纸钱": 3400}, {"纸钱": 2}, {}, None)}
-    task._open_shop.return_value = {"纸钱": 1}
-    task._shop_state.side_effect = [(15128, {}), (8328, {"纸钱": (2, None)})]
+    offers = {"a": ({"首饰": 3650}, {"首饰": 11}, {}, None),
+              "b": ({"首饰": 3400}, {"首饰": 2}, {}, None)}
+    task._open_shop.return_value = {"首饰": 1}
+    task._shop_state.side_effect = [(15128, {}), (8328, {"首饰": (2, None)})]
     task._quote.side_effect = [3400, 3650]
-    task._buy_max.side_effect = [8328, 1028]
+    task._buy.side_effect = [8328, 1028]
     with patch("mhxy.task.paoshang.time", return_value=100):
         assert Task._purchase(task, "地府", offers, 15128, {}, 100) == 1028
-    assert [(c.args[0], c.args[3]) for c in task._buy_max.call_args_list] == [("b", 15128), ("a", 8328)]
+    assert [(c.args[0], c.args[3]) for c in task._buy.call_args_list] == [("b", 15128), ("a", 8328)]
 
 
 @pytest.mark.parametrize("cash, remaining, expected", [(9000, 2000, 1), (3000, 0, 0)])
 def test_changan_buys_only_affordable_goods(cash, remaining, expected):
     task = Mock()
     offers = {"a": ({"佛珠": 7100, "扇子": 3500}, {"佛珠": 180, "扇子": 180}, {}, None),
-              "b": ({"武器": 3700}, {"武器": 180}, {}, None)}
+              "b": ({"武器": 3800}, {"武器": 180}, {}, None)}
     task._open_shop.return_value = {"扇子": 1}
     task._shop_state.return_value = cash, {}
     task._quote.return_value = 3500
-    task._buy_max.return_value = remaining
+    task._buy.return_value = remaining
     with patch("mhxy.task.paoshang.time", return_value=100):
         Task._purchase(task, "长安城", offers, cash, {}, 100)
     assert task._open_shop.call_count == expected
-    assert task._buy_max.call_count == expected
+    assert task._buy.call_count == expected
 
 
 @pytest.mark.parametrize("balance, clicks", [(42000, 2), (41000, 1)])
@@ -456,16 +457,19 @@ def test_buy_max_checks_order_and_submits_once(balance, clicks):
     with patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch(
             "mhxy.task.paoshang.selected_price", return_value=2817), patch(
             "mhxy.task.paoshang.amount", return_value=balance), patch(
-            "mhxy.task.paoshang.time", return_value=100), patch("mhxy.task.paoshang.save_trade"):
+            "mhxy.task.paoshang.order_quantity", return_value=14), patch(
+            "mhxy.task.paoshang.time", return_value=100), patch("mhxy.task.paoshang.save_trade"), patch(
+            "mhxy.task.paoshang.save_timeout") as timeout:
         from mhxy.task.paoshang import save_trade
         task._balance.side_effect = TimeoutError
         if balance == 42000:
             with pytest.raises(TimeoutError):
-                Task._buy_max(task, "diyu.merchant", "纸钱", {"纸钱": 1}, 42000, 2817, 100)
+                Task._buy(task, "diyu.merchant", "纸钱", {"纸钱": 1}, 42000, 2817, 100)
             save_trade.assert_not_called()
             task._click_once.reset_mock()
         task._balance.side_effect = None
-        result = Task._buy_max(task, "diyu.merchant", "纸钱", {"纸钱": 1}, 42000, 2817, 100)
+        result = Task._buy(task, "diyu.merchant", "纸钱", {"纸钱": 1}, 42000, 2817, 100)
+        assert timeout.call_count == int(balance != 42000)
         assert save_trade.call_count == int(clicks == 2)
         if result:
             assert save_trade.call_args.args[3] == "买入"
@@ -480,29 +484,30 @@ def test_current_cheapest_shop_uses_max_when_stock_digits_missing(count):
     stock = {} if count is None else {"纸钱": count}
     task._balance.return_value = 42000
     task._quote.return_value = 2563
-    task._buy_max.return_value = 992
+    task._buy.return_value = 992
     offers = {"diyu.goods_merchant": ({"纸钱": 2563}, stock, {}, None),
               "diyu.merchant": ({"纸钱": 2764}, {"纸钱": 180}, {}, None)}
     with patch("mhxy.task.paoshang.time", return_value=100):
         cash = Task._purchase(task, "地府", offers, 42000, {}, 100, "diyu.goods_merchant", slots)
     task._open_shop.assert_not_called()
     task._close_shop.assert_called_once_with()
-    task._buy_max.assert_called_once_with("diyu.goods_merchant", "纸钱", slots, 42000, 2563, 100)
+    task._buy.assert_called_once_with("diyu.goods_merchant", "纸钱", slots, 42000, 2563, 100)
     assert cash == 992
 
 
-@pytest.mark.parametrize("cash, expected", [(42000, "夜明珠"), (3000, "纸钱")])
-def test_best_discount_first_if_affordable(cash, expected):
+@pytest.mark.parametrize("cash, expected, remaining", [
+    (42000, "纸钱", 1400), (3000, "纸钱", 100), (115900, "夜明珠", 0)])
+def test_purchase_maximizes_quantity_then_profit(cash, expected, remaining):
     task = Mock()
     offers = {"a": ({"纸钱": 2900, "夜明珠": 6100}, {}, {}, None)}
     task._open_shop.return_value = {"纸钱": 1, "夜明珠": 2}
     task._shop_state.return_value = cash, {}
     task._quote.side_effect = lambda item, slot: offers["a"][0][item]
-    task._buy_max.return_value = 0
+    task._buy.return_value = remaining
     with patch("mhxy.task.paoshang.time", return_value=100):
-        assert Task._purchase(task, "地府", offers, cash, {}, 100) == 0
-    task._buy_max.assert_called_once()
-    assert task._buy_max.call_args.args[1] == expected
+        assert Task._purchase(task, "地府", offers, cash, {}, 100) == remaining
+    task._buy.assert_called_once()
+    assert task._buy.call_args.args[1] == expected
 
 
 def test_shelf_fast_path_reads_twice_without_full_ocr():
@@ -581,7 +586,10 @@ def test_sale_clicks_right_side_once(tmp_path):
     task._quote.return_value = 5500
     task._balance.return_value = 89059
     task._wait.side_effect = lambda check, *a, **kw: check() or check()
-    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch("mhxy.task.paoshang.selected_price", return_value=5500), patch("mhxy.task.paoshang.cargo_slots", return_value={"纸钱": (16, 16)}):
+    with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.shop_origin", return_value=(0, 0)), patch(
+            "mhxy.task.paoshang.selected_price", return_value=5500), patch(
+            "mhxy.task.paoshang.cargo_slots", return_value={"纸钱": (16, 16)}), patch(
+            "mhxy.task.paoshang.order_quantity", return_value=16):
         Task._sell(task, "beiju.goods_merchant", ("beiju.merchant", "beiju.goods_merchant"),
                    {"纸钱": {"商人": "北俱商人", "单价": 5500}}, 1059)
     task._open_shop.assert_called_once_with("beiju.merchant")

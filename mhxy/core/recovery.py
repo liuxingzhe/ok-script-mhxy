@@ -7,6 +7,10 @@ from mhxy.core.diagnostics import Incident
 log = logging.getLogger(__name__)
 
 
+class TargetChanged(RuntimeError):
+    """按下前发现目标变化，可以换新帧重新定位，尚未发送点击。"""
+
+
 class NavigationBlocked(RuntimeError):
     """尚未与目标互动，允许从当前地图重新规划一次。"""
 

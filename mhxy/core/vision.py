@@ -190,6 +190,7 @@ class Vision:
         self._panels = _FrameResult()
         self._hits = _FrameResult()
         self._text_cache = _FrameResult()
+        self._map_label = _FrameResult()
         self._location = _FrameResult()
 
     @cached_property
@@ -364,8 +365,8 @@ class Vision:
     def read_location(self, frame):
         return self._location.get(frame, self._read_location)
 
-    def _read_location(self, frame):
-        """640×480 地名栏。字形决定地图，OCR 只读取方括号中的坐标。"""
+    def _read_map_label(self, frame):
+        """只匹配地名字形，返回地图名和坐标位数对应的水平偏移。"""
         if frame.shape[:2] != WINDOW[::-1]:
             return None
         line = (frame[26:41, 16:138].min(axis=2) > 155).astype(np.uint8)
@@ -382,8 +383,15 @@ class Vision:
             return None
         if abs(x - (62-width//2)) <= 2 and not line[:, x+width:].any():
             return name, None
+        return name, 55-width//2-x
+
+    def _read_location(self, frame):
+        header = self._map_label.get(frame, self._read_map_label)
+        if not header or header[1] is None:
+            return header
+        name, offset = header
         label = cv2.resize(frame[25:43, 18:137], None, fx=3, fy=3)
-        result = self.reader(label, use_det=False, use_cls=False)
+        result = self.reader(label, use_det=False, use_cls=False, use_rec=True)
         if not result.txts or len(result.txts) != 1 or result.scores[0] < .95:
             return name, None
         pair = re.fullmatch(r"[一-龥]+\[([0-9]{1,3})[,，]([0-9]{1,3})\]", result.txts[0])
@@ -392,13 +400,13 @@ class Vision:
         a, b = pair.groups()
         # 中文字宽 12，数字宽 6。坐标每多一位，居中的地名左移 3 像素。
         # HDMI 画面中同一地名栏的横向定位可偏移 2 像素，仍小于一位数字的居中位移。
-        if abs(x - (55-width//2-3*(len(a)+len(b)))) > 2:
+        if abs(offset - 3*(len(a)+len(b))) > 2:
             return name, None
         return name, (int(a), int(b))
 
     def read_scene(self, frame):
-        location = self.read_location(frame)
-        return location[0] if location else None
+        header = self._map_label.get(frame, self._read_map_label)
+        return header[0] if header else None
 
     def read_position(self, frame):
         location = self.read_location(frame)

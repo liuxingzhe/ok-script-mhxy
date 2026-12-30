@@ -3,7 +3,7 @@ import logging
 from ok.device.interaction_methods.base import BaseInteraction
 from mhxy.core.recovery import confirm_window
 from mhxy.core.vision import single_window
-from mhxy.core.ui_windows import has_window
+from mhxy.core.ui_windows import has_window, shop_origin
 
 
 class CH9329Interaction(BaseInteraction):
@@ -75,7 +75,11 @@ class CH9329Interaction(BaseInteraction):
         mouse.origin = self.capture.origin
         mouse.escape_battle()
 
-    def _check_keyboard(self, expected_panel):
+    def enter_quantity(self, origin, count):
+        self._check_keyboard(None, shop=origin)
+        self.capture.bot.hardware.enter_quantity(count)
+
+    def _check_keyboard(self, expected_panel, *, shop=None):
         from mhxy.core.tab_map import locate_tab
 
         if not self.enabled or self.capture.exit_event.is_set():
@@ -95,6 +99,9 @@ class CH9329Interaction(BaseInteraction):
         full, frame = confirm_window(origin, read, self.capture.exit_event)
         if bot.vision.captcha(frame) or locate_tab(frame, expected_panel) != expected_panel:
             raise RuntimeError("键盘操作前画面不符合预期")
-        if expected_panel is None and has_window(bot.vision.detect(frame, windows_only=True)):
+        if shop is not None:
+            if shop_origin(frame=frame) != shop:
+                raise RuntimeError("输入数量前交易窗口已变化")
+        elif expected_panel is None and has_window(bot.vision.detect(frame, windows_only=True)):
             raise RuntimeError("存在遮挡窗口")
         return full

@@ -4,7 +4,8 @@ import cv2
 import numpy as np
 import pytest
 
-from mhxy.core.trade import best_sale, buy_offers, market_cycle, phase, plan_buy, preferred_seller
+from mhxy.core.trade import (best_sale, buy_offers, market_cycle, phase, plan_buy, preferred_seller,
+                             purchase_basket, trial_items)
 from mhxy.core.vision import Vision
 from mhxy.task.paoshang import cargo_slots, selected_price, shop_numbers
 from ok.feature.Box import Box
@@ -27,6 +28,82 @@ def test_shop_rank_uses_common_goods_and_respects_actual_bids(other, bids, expec
 def test_buy_low_shop_before_switching_to_high():
     offers = buy_offers("长寿村", {"高": {"符": 4300, "面粉": 2900}, "低": {"符": 4200, "面粉": 2800}})
     assert [pid for _, pid, _ in offers] == ["低", "低", "高", "高"]
+
+
+def test_only_bonus_for_actual_destination_gets_priority():
+    prices = {"佛珠": 6999, "扇子": 2900, "武器": 3500}
+    assert [row[2] for row in buy_offers("长安城", {"店": prices})] == ["佛珠", "扇子", "武器"]
+    prices["佛珠"] = 7000
+    assert buy_offers("长安城", {"店": prices})[0][2] == "扇子"
+    assert buy_offers("傲来国", {"店": {"盐": 5400}, "另一家": {"蜡烛": 1600}})[0][2] == "盐"
+
+
+def test_empty_diyu_also_rejects_overpriced_goods():
+    quotes = {"低": {"纸钱": 4900, "首饰": 6600}, "高": {"纸钱": 5000, "首饰": 6800}}
+    assert not buy_offers("地府", quotes, cash=140000)
+    assert not buy_offers("地府", quotes, cargo={"佛珠"})
+
+
+@pytest.mark.parametrize("cash,remaining,price,winner", [
+    (42000, 19, 6900, "面粉"),
+    (140000, 19, 6750, "鹿茸"),
+    (140000, 19, 6700, "鹿茸"),
+    (140000, 19, 7499, "面粉"),
+    (140000, 19, 7500, "面粉"),
+    (100000, 19, 7876, "面粉"),
+    (42000, 5, 6750, "鹿茸"),
+])
+def test_high_budget_uses_batch_saving(cash, remaining, price, winner):
+    quotes = {"低": {"面粉": 2400, "鹿茸": price}, "高": {"面粉": 2600, "鹿茸": price + 10}}
+    offers = buy_offers("长寿村", quotes, cash=cash, remaining=remaining)
+    assert offers[0][1:] == ("低", winner)
+
+
+def test_high_budget_enforces_base_for_salt_and_diyu():
+    offers = buy_offers("傲来国", {"a": {"盐": 5500}, "b": {"酒": 3999}}, cash=120000)
+    assert offers == [(3999, "b", "酒")]
+    quotes = {"a": {"夜明珠": 11000, "纸钱": 2700}}
+    assert buy_offers("地府", quotes, cash=140000)[0][2] == "纸钱"
+
+
+def test_basket_uses_cheapest_prices_and_fills_remaining_slots():
+    offers = [(5400, "a", "盐"), (5300, "b", "盐"), (1800, "a", "蜡烛")]
+    orders = purchase_basket("傲来国", offers, 41200, 19)
+    assert {(o.merchant, o.item, o.quantity) for o in orders} == {("b", "盐", 2), ("a", "蜡烛", 17)}
+    assert sum(o.total for o in orders) == 41200
+    assert sum(o.quantity for o in purchase_basket("傲来国", offers, 41200, 3)) == 3
+
+
+def test_basket_uses_profit_before_spend_and_rechecks_estimates():
+    offers = [(3500, "a", "扇子"), (3700, "b", "武器"), (7000, "b", "佛珠")]
+    order, = purchase_basket("长安城", offers, 7400, 2)
+    assert (order.item, order.total) == ("武器", 7400)
+    order, = purchase_basket("长安城", offers, 7400, 2, {"扇子": 4000})
+    assert (order.item, order.total) == ("扇子", 7000)
+
+
+def test_trial_requires_same_shop_time_and_cash_to_add_more():
+    pair = [(3500, "a", "武器"), (3400, "a", "扇子")]
+    assert trial_items("长安城", pair, 12000, 120, "01:23") == {"武器": 3500, "扇子": 3400}
+    assert not trial_items("长安城", pair, 10000, 120, "01:23")
+    assert not trial_items("长安城", pair, 12000, 60, "01:23")
+    assert not trial_items("长安城", pair, 12000, 600, "01:23")
+    assert not trial_items("长安城", pair, 12000, 120, None)
+    assert not trial_items("长安城", [pair[0], (3400, "b", "扇子")], 12000, 120, "01:23")
+    assert not trial_items("长安城", pair + [(3300, "b", "扇子")], 12000, 120, "01:23")
+    assert not trial_items("长安城", pair, 19*3400, 120, "01:23")
+
+
+@pytest.mark.parametrize("scene,prices,trial", [
+    ("长安城", {"武器": 3200, "棉布": 3200}, False),  # 同价，折扣差超过 11 个百分点
+    ("地府", {"纸钱": 2400, "夜明珠": 6800}, True),  # 80% 和 85%，恰好在边界
+    ("地府", {"纸钱": 2400, "夜明珠": 6801}, False),
+    ("地府", {"纸钱": 2940, "夜明珠": 8000}, False),
+    ("地府", {"纸钱": 3030, "夜明珠": 8160}, False),
+])
+def test_trial_compares_discounts_below_base(scene, prices, trial):
+    offers = buy_offers(scene, {"a": prices})
+    assert bool(trial_items(scene, offers, 42000, 120, "01:23")) is trial
 
 
 def test_refresh():
@@ -114,6 +191,18 @@ def test_paper_trade_frames():
     assert selected_price(after, boxes, 16, selling=True) is None
 
 
+@pytest.mark.parametrize("stamp,price", [("185155_460", 5762), ("185628_398", 6938)])
+def test_six_digit_green_order_total(stamp, price):
+    from mhxy.core.ui_windows import shop_origin
+    from mhxy.task.paoshang import order_quantity
+
+    root = Path(__file__).parent / "image/debug/paoshang_shots/地府跑北俱"
+    frame = cv2.imdecode(np.fromfile(root / f"win1_20261212_{stamp}.png", np.uint8), 1)
+    origin = shop_origin(frame=frame)
+    assert order_quantity(frame, origin, price, selling=True) == 19
+    assert order_quantity(frame, origin, price+1, selling=True) is None
+
+
 @pytest.mark.parametrize("mode", ["all", "error", "off"])
 def test_shop_glyphs_and_timeout_snapshot(tmp_path, monkeypatch, mode):
     monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", mode)
@@ -139,3 +228,5 @@ def test_shop_glyphs_and_timeout_snapshot(tmp_path, monkeypatch, mode):
     assert data["原因"] == "单价超时"
     assert data["字模"]["银票"] == [42000, 42000]
     assert data["字模"]["单价"][0] == 4217
+    assert data["字模"]["数量"][0] == 1
+    assert data["字模"]["总额"][0] == 4217

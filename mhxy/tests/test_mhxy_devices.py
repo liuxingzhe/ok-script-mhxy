@@ -10,6 +10,12 @@ from mhxy.core.vision import Vision, template
 from mhxy.config.goods import REFERENCE_PRICES
 
 
+def test_enter_quantity_replaces_digits_without_submitting():
+    mouse = Mock()
+    Mouse.enter_quantity(mouse, 10)
+    assert [c.args[0] for c in mouse._key.call_args_list] == [0x4D, 0x2A, 0x2A, 0x1E, 0x27]
+
+
 def test_title_location_and_movement():
     full = np.zeros((1080, 1920, 3), np.uint8)
     vision = Vision()
@@ -62,10 +68,11 @@ def test_shop_icon_with_announcement():
 
 
 @pytest.mark.parametrize("tips,moves", [
-    ([None, (420, 290), (420, 290)], 1),
-    ([None, None, (410, 290), (412, 289)], 1),
-    ([None, (409, 290), None, None, None, (372, 258), (372, 258)], 2),
-    ([None]*13, 3),
+    ([None, (420, 290)], 0),
+    ([None, None, (410, 290)], 0),
+    ([None]*3 + [(410, 290), (412, 289)], 1),
+    ([None]*3 + [(409, 290), None, None, None, (372, 258), (372, 258)], 2),
+    ([None]*15, 3),
 ])
 def test_cursor_recovery_only_moves(tips, moves):
     mouse = Mouse(Mock(), Mock(), Event())
@@ -96,14 +103,13 @@ def test_cursor_recovery_stops_when_window_moves():
     try:
         with patch("mhxy.core.mouse.cursor_tip", return_value=None), pytest.raises(RuntimeError, match="窗口"):
             mouse.move_verified(420, 290)
-        mouse._send.assert_called_once()
-        assert mouse._send.call_args.args[0] == 4
+        mouse._send.assert_not_called()
     finally:
         mouse.close()
 
 
 @pytest.mark.parametrize("moved,arrow", [(False, True), (True, True), (False, False)])
-@patch("mhxy.core.mouse.randint", return_value=0)
+@patch("mhxy.core.mouse.choice", return_value=2*376+300)
 def test_focus_checks_window_and_title_cursor(random_offset, moved, arrow):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse._send = Mock()
@@ -273,7 +279,7 @@ def test_recover_cursor_ignores_last_edge_target():
     mouse.last_target = (mouse.origin, (630, 10), 1)
     mouse.vision.captcha.return_value = False
     mouse._move = Mock()
-    mouse._cursor_frame = Mock(side_effect=[(None, frame), ((420, 290), frame), ((420, 290), frame)])
+    mouse._cursor_frame = Mock(side_effect=[(None, frame)]*3 + [((420, 290), frame)]*2)
     assert mouse._start_cursor()[0] == (420, 290)
     mouse._move.assert_called_once_with(420, 290)
 
@@ -388,7 +394,7 @@ def test_lost_twice_recenters_before_next_close_area():
 
     from mhxy.core.window_close import close_box
     from mhxy.core.click import CLOSE
-    with patch("mhxy.core.window_close.getrandbits", return_value=0):
+    with patch("mhxy.core.window_close.choices", side_effect=lambda items, **kw: items[:1]):
         close_window(close_areas(close_box(CLOSE["shop_title"]), close_box(CLOSE["shop_cross"]),
                                  close_box(CLOSE["shop_footer"])), attempt)
     assert [call.args for call in mouse._move.call_args_list] == [(420, 290)] * 2
@@ -425,6 +431,40 @@ def test_game_clips_cursor_at_tracker_arrow():
     assert cursor_tip(full, (200, 100)) == (828, 221)
 
 
+@pytest.mark.parametrize("x", [415, 822])
+def test_game_clips_cursor_at_map_footer(x):
+    full = np.zeros((720, 1280, 3), np.uint8)
+    icon = template("cursor.png")[:, :, :3]
+    width = min(icon.shape[1], 840-x)
+    full[562:580, x:x+width] = icon[:18, :width]
+    assert cursor_tip(full, (200, 100)) == (x+1, 563)
+
+
+@pytest.mark.parametrize("edge", [0, 1])
+def test_close_click_uses_full_region_in_hardware(edge):
+    from mhxy.core.click import CLOSE, box_bounds
+    from mhxy.core.tab_map import changan_panel
+    from mhxy.core.window_close import close_box
+
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    frame = mouse.reference = np.zeros((480, 640, 3), np.uint8)
+    mouse._start_cursor = Mock(return_value=((320, 230), frame))
+    mouse._glide, mouse._click_button = Mock(), Mock()
+    mouse._settled = Mock(side_effect=lambda _: (mouse._glide.call_args.args[1:], frame))
+    with patch("mhxy.core.mouse.randint", side_effect=lambda lo, hi: (lo, hi)[edge]):
+        for rect in [CLOSE["shop_title"], CLOSE["shop_footer"], *CLOSE["shop_dark"]]:
+            box = close_box(rect)
+            tip = mouse.mouse_click(*box.center(), button="right", option_box=box)
+            assert tip == box_bounds(box)[edge*2:edge*2+2]
+        panel = changan_panel()
+        with patch("mhxy.core.mouse.locate_tab", return_value=panel):
+            for box, button in panel.close_areas():
+                tip = mouse.mouse_click(*box.center(), button=button, expected_panel=panel)
+                assert tip == box_bounds(box)[edge*2:edge*2+2]
+    mouse.close()
+
+
 @pytest.mark.parametrize("pid", ["donghai.boatman", "changan.merchant", "vault.manager",
                                  "guild.driver", "aolai.huaguo_exit"])
 def test_world_click_accepts_background_animation(pid):
@@ -451,8 +491,34 @@ def test_title_waits_for_hdmi_before_single_press():
     after[258:277, 1111:1123] = 0
     mouse.camera.capture_hdmi.side_effect = [(before, 1, 0), (after, 2, 0)]
     mouse.vision.extract_windows.return_value = [dict(left=692, top=300)]
-    with patch("mhxy.core.mouse.randint", return_value=0):
+    with patch("mhxy.core.mouse.choice", return_value=2*376+300):
         mouse.focus_window((692, 300), before)
+    mouse._click_button.assert_called_once_with("left")
+    mouse.close()
+
+
+@pytest.mark.parametrize("pick", [min, max])
+def test_focus_spans_blank_title_and_skips_text(pick):
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse._move, mouse._click_button = Mock(), Mock()
+    before = np.full((1080, 1920, 3), 140, np.uint8)
+    before[255:261, 990:1070:2] = 0
+
+    def choose(blank):
+        assert all(not 178 <= i % 376 < 258 for i in blank)
+        return pick(blank)
+
+    def moved():
+        x, y = mouse._move.call_args.args
+        after = before.copy()
+        after[y:y+19, x:x+12] = 0
+        return after, 1, 0
+
+    mouse.camera.capture_hdmi.side_effect = moved
+    mouse.vision.extract_windows.return_value = [dict(left=692, top=300)]
+    with patch("mhxy.core.mouse.choice", side_effect=choose):
+        mouse.focus_window((692, 300), before)
+    assert mouse._move.call_args_list[0].args == ((812, 256) if pick == min else (1187, 260))
     mouse._click_button.assert_called_once_with("left")
     mouse.close()
 

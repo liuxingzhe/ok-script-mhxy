@@ -342,7 +342,7 @@ class NpcInteraction:
 
         def detect():
             nonlocal previous, misses, can_step, stopped, hid_stalls, tracker_checked
-            now = monotonic() if merchant or (walking and can_step) else None
+            now = monotonic() if merchant or walking else None
             if portal_destination and arrived():
                 return True
             if not self.in_map(scene):
@@ -458,11 +458,11 @@ class NpcInteraction:
             if previous:
                 px, py, pos, since, frame = previous
                 drift = max(abs(px-x), abs(py-y))
-                if not merchant and not (walking and can_step) and drift <= 4:
+                if not merchant and not walking and drift <= 4:
                     return box
                 if merchant and not walking and position and position == pos and drift <= 5:
                     return box
-                if (merchant or (walking and can_step)) and drift <= 2 and not (position and pos and position != pos):
+                if (merchant or walking) and drift <= 2 and not (position and pos and position != pos):
                     if now - since < .45:
                         return None
                     if not walking or (position and pos) or scene_still(frame, self.frame):
@@ -485,7 +485,7 @@ class NpcInteraction:
                                 previous = None
                                 return None
                         return box
-            previous = (x, y, position, now, self.frame if merchant or can_step else None)
+            previous = (x, y, position, now, self.frame if walking else None)
             return None
 
         if probe:

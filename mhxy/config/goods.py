@@ -13,6 +13,11 @@ BONUS_PERCENT = {
     ("香油", "地府"): 10, ("衣甲", "地府"): 20, ("木料", "长安城"): 20,
 }
 
+# 商品产地对应的实际卖货地，只有目的地匹配才享受特产优先。
+SELL_TO = {"长安城": "傲来国", "傲来国": "长寿村", "长寿村": "傲来国",
+           "北俱芦洲": "长安城", "地府": "北俱芦洲"}
+AOLAI_REFRESH_LEAD = 90  # 距大刷不足这段时间时，跳过顺路采价，北俱售清后回傲来。
+
 # 只列攻略给出耗时的方向，单位为秒。路线是否能走仍由 Navigator 判断。
 TRAVEL_SECONDS = {
     ("长安城", "地府"): 80, ("地府", "长安城"): 80,
@@ -25,14 +30,9 @@ CAPACITY = 19
 # 每十分钟内的分:秒。例如 "05:10" 对应 11:05:10、11:15:10 ……
 SECOND_REFRESH = "01:23"
 RUSH_SELL_PERCENT = 125  # 临近刷新时，达到商品基准价的这个百分比就优先卖出。
-
-# 按 (地图, 商品) 填写最高买入单价。未单独设置时按基准价，地府空跑补货允许高于基准。
-BUY_LIMITS: dict[tuple[str, str], int] = {("傲来国", "盐"): 6000}
+TRIAL_GAP_PERCENT = 5  # 二刷后，低于基准价的同店商品与首选商品的折扣最多相差 5 个百分点。
 
 
-def can_buy(scene: str, item: str, price: int, *, fallback=False) -> bool:
-    if item not in REFERENCE_PRICES.get(scene, {}):
-        return False
-    base = REFERENCE_PRICES[scene][item]
-    limit = BUY_LIMITS.get((scene, item), base*3//2 if fallback else base-1)
-    return type(price) is int and type(limit) is int and 0 < price <= limit
+def can_buy(scene: str, item: str, price: int) -> bool:
+    """资金只影响选品，所有采购都必须低于各自基准价。"""
+    return type(price) is int and 0 < price < REFERENCE_PRICES.get(scene, {}).get(item, 0)

@@ -369,7 +369,7 @@ def test_station_hidden_by_stalls_then_players(npc, monkeypatch):
     target = Box(210, 160, 40, 80)
     npc._npc = Mock(side_effect=[None]*6 + [target, target])
     monkeypatch.setattr("mhxy.core.npc.stalls_visible", lambda frame: True)
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1, 2.3, 3, 4, 5]))
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1, 2.3, 3, 4, 5, 6, 6.5]))
 
     def wait(check, **kwargs):
         for _ in range(7):
@@ -389,7 +389,7 @@ def test_guard_keeps_walking_then_steps_and_hides_players(npc, monkeypatch):
     early = Box(300, 65, 40, 80)
     exposed = Box(380, 160, 40, 80)
     npc._npc = Mock(side_effect=[early, early, None, None, None, None, None, exposed, exposed])
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .1, .2, 1.5, 2, 3]))
+    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .1, .2, 1.5, 2, 2.3, 3, 3.1, 3.6]))
 
     def wait(check, **kwargs):
         for _ in range(8):

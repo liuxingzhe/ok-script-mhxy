@@ -1,11 +1,13 @@
+import logging
 import struct
 from functools import wraps
-from random import randint, sample, uniform
+from random import choice, randint, sample, uniform
 from math import hypot
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
 
 import cv2
+import numpy as np
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
@@ -16,7 +18,7 @@ from mhxy.core.click import CLICK, box_bounds
 from mhxy.core.world_map import WORLD
 from mhxy.core.hover import read_hover
 from mhxy.core.diagnostics import save_timeout
-from mhxy.core.recovery import confirm_window, recover
+from mhxy.core.recovery import TargetChanged, confirm_window, recover
 
 
 def cursor_tip(frame, origin=None):
@@ -29,10 +31,10 @@ def cursor_tip(frame, origin=None):
         frame = frame[y:top+WINDOW[1]+h, x:left+WINDOW[0]+w]
     hits = locations(frame, "cursor.png", .97)
     if not hits and origin is not None:
-        # 游戏会裁掉右缘的光标尾部，只在窗口内最后一枚光标宽度查找箭头前半段。
-        edge = left + WINDOW[0] - x
-        strip = frame[top-y:top-y+WINDOW[1], edge-w:edge]
-        hits = [(i+edge-w, j+top-y) for i, j in locations(strip, "cursor.png", .95, cols=13)]
+        # 贴近右边或下边时，游戏会裁掉光标尾部。只在边缘窄带找箭头前段。
+        right, bottom = left + WINDOW[0] - x, top + WINDOW[1] - y
+        hits = list({(i+l, j+t) for l, t in ((right-w, top-y), (left-x, bottom-h))
+                     for i, j in locations(frame[t:bottom, l:right], "cursor.png", .96, rows=13, cols=13)})
     if len(hits) != 1:
         return None
     left, top, _, _ = cv2.boundingRect(template("cursor.png")[:, :, 3])
@@ -56,10 +58,6 @@ def name_highlight(before, after, *, on_map=False):
     strokes = yellow & changed
     _, _, w, h = cv2.boundingRect(strokes)
     return w >= 18 and h >= 6 and 35 <= cv2.countNonZero(strokes) < w*h*.65
-
-
-class TargetChanged(RuntimeError):
-    """按下前发现目标变化，可以换新帧重新定位，尚未发送点击。"""
 
 
 class MerchantMoved(TargetChanged):
@@ -124,16 +122,19 @@ class Mouse:
     def focus_window(self, origin, full):
         """打开 TAB 前单击标题栏空白处，不在游戏内点地面。"""
         left, top = origin
-        y = top - 42
+        dx, dy, w, h = CLICK["focus"]
+        x, y = left+dx, top+dy
         if y < 10:
             raise RuntimeError("标题栏不完整，无法激活游戏")
-        for offset in (420, 470):
-            x = left + offset + randint(-15, 15)
-            area = (slice(y-8, y+22), slice(x-8, x+22))
-            if full[y-6:y+7, x-6:x+16].std(axis=(0, 1)).max() < 12:
-                break
-        else:
+        strip = full[y-6:y+h+6, x-6:x+w+15]
+        kernel = np.ones((13, 22), np.uint8)
+        contrast = cv2.dilate(strip, kernel) - cv2.erode(strip, kernel)
+        blank = np.flatnonzero(contrast[6:6+h, 11:11+w].max(axis=2) < 32)
+        if not blank.size:
             raise RuntimeError("未找到标题栏空白处")
+        row, col = divmod(int(choice(blank)), w)
+        x, y = x+col, y+row
+        area = (slice(y-8, y+22), slice(x-8, x+22))
         self._move(x, y)
         if self.exit_event.wait(.2):
             raise RuntimeError("已停止")
@@ -164,6 +165,16 @@ class Mouse:
 
     def press_alt_h(self):
         self._key(0x0B, modifier=0x04)
+
+    def enter_quantity(self, count):
+        """数量栏只输入数字，提交前由交易流程复读数量和总额。"""
+        if type(count) is not int or not 1 <= count <= 99:
+            raise ValueError("交易数量必须为一到两位正整数")
+        self._key(0x4D)  # End
+        self._key(0x2A)  # Backspace
+        self._key(0x2A)
+        for digit in str(count):
+            self._key(0x27 if digit == "0" else 0x1D + int(digit))
 
     def _key(self, code, modifier=0):
         if self.exit_event.is_set():
@@ -208,7 +219,9 @@ class Mouse:
         while monotonic() - start < 2 and not self.exit_event.is_set():
             sample = self.camera.capture_hdmi()
             if sample is None:
-                break
+                last = None
+                self.exit_event.wait(.016)
+                continue
             frame = sample[0]
             tip = cursor_tip(frame, self.origin)
             # 微调可能被游戏取整。消化尾帧后允许原位读数，由外层累加修正，不能直接点击。
@@ -264,9 +277,11 @@ class Mouse:
         raise TargetChanged(reason)
 
     def _start_cursor(self):
-        tip, frame = self._cursor_frame()
-        if tip is not None:
-            return tip, frame
+        # 光标短暂漏检时先取新帧，不立即把鼠标拉回中央。
+        for _ in range(3):
+            tip, frame = self._cursor_frame()
+            if tip is not None:
+                return tip, frame
         return self._recover_cursor(frame)
 
     def _recovery_points(self):
@@ -322,6 +337,11 @@ class Mouse:
         if not (left <= x < left + WINDOW[0] and top <= y < top + WINDOW[1]):
             raise ValueError("目标在游戏窗口外")
         x1, y1, x2, y2 = self._click_bounds(x, y, tolerance, option_box)
+        if preview_bounds:
+            l, t, r, b = preview_bounds
+            if l <= x-left <= r and t <= y-top <= b:
+                x1, y1 = max(x1, left+l), max(y1, top+t)
+                x2, y2 = min(x2, left+r), min(y2, top+b)
 
         def inside(point):
             return x1 <= point[0] <= x2 and y1 <= point[1] <= y2
@@ -344,8 +364,8 @@ class Mouse:
         self.last_target = (self.origin, (x-left, y-top), monotonic(), bounds)
         if self.trace is not None:
             self.trace.data.update(预计落点=self.last_target[1], 修正误差=self.errors)
-        # 先在右边界内测出实际偏移，避免首段滑出游戏窗口。
-        command_x, command_y = min(x, left + WINDOW[0] - 40), y
+        # 右侧留出可识别的箭头前段，完整保留关窗安全区。
+        command_x, command_y = min(x, left + WINDOW[0] - 16), y
         frame = None
         for _ in range(4):
             if self.exit_event.is_set():
@@ -386,7 +406,7 @@ class Mouse:
             # 首次投影只需接近目标，实际游戏坐标由悬停数字确认。
             tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1, preview_bounds=area or preview)
             if locate_tab(frame, panel) not in (None, panel):
-                raise RuntimeError("移动后地图已变化")
+                raise TargetChanged("移动后地图已变化")
             # 光标可轻微抖动，连续两帧读到同一游戏坐标即可。
             anchor = tip
             previous = actual = local = None
@@ -394,8 +414,10 @@ class Mouse:
                 tip, frame = self._cursor_frame(rescan=False)
                 # 悬停坐标稳定后直接使用本次落点。
                 current = locate_tab(frame, panel)
-                if self.exit_event.is_set() or (current is not None and current != panel):
-                    raise RuntimeError("地图已变化或已停止")
+                if self.exit_event.is_set():
+                    raise RuntimeError("已停止")
+                if current is not None and current != panel:
+                    raise TargetChanged("地图已变化")
                 if current is None or tip is None:
                     previous = None
                     continue
@@ -423,7 +445,9 @@ class Mouse:
             if area is not None:
                 x1, y1, x2, y2 = area
                 if not (x1 <= local[0] <= x2 and y1 <= local[1] <= y2):
-                    u, v = (x1+x2)//2, (y1+y2)//2
+                    # 只修正越界的轴，保留框内的随机落点。
+                    u = min(max(local[0], x1), x2)
+                    v = min(max(local[1], y1), y2)
                     continue
             if within_map_target(actual, target, radius):
                 return tip, frame, actual
@@ -432,8 +456,8 @@ class Mouse:
             u, v = local[0]+start[0]-ax, local[1]+start[1]-ay
             l, t, r, b = panel.bounds
             if not (l <= u < r and t <= v < b) or max(abs(u-start[0]), abs(v-start[1])) > 8:
-                raise RuntimeError("地图坐标修正越界，取消点击")
-        raise RuntimeError("地图悬停坐标修正三次仍超差")
+                raise TargetChanged("地图坐标修正越界，取消点击")
+        raise TargetChanged("地图悬停坐标修正三次仍超差")
 
     @retry_cursor
     def mouse_click(self, x, y, button="left", *, map_target=None, map_area=None, option_box=None, expected_panel=None):
@@ -477,6 +501,11 @@ class Mouse:
         if self.trace is not None:
             self.trace.data["点击状态"] = "尝试发送，结果未知"
         self._click_button(button)
+        if getattr(option_box, "name", None) == "关闭窗口":
+            logging.getLogger("mhxy.background").info(
+                "%s关窗 已发送 %s 范围 %s 实际落点 %s",
+                panel.scene + "地图" if panel else "交易窗口", button, box_bounds(option_box),
+                (tip[0]-self.origin[0], tip[1]-self.origin[1]))
         if self.trace is not None:
             self.trace.clicked = True
             self.trace.data["点击状态"] = "已发送"

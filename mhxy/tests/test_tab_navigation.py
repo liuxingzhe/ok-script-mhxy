@@ -52,6 +52,18 @@ def test_tab_projection_against_hover(name, scene, coord):
     frame = shot(name)
     panel = locate_tab(frame)
     assert panel.scene == scene
+    left, top, right, bottom = panel.bounds
+    areas = panel.close_areas()
+    title, mode = areas[0]
+    cross, button = areas[-1]
+    assert mode == "right" and button == "left"
+    assert title.x <= left+32 and title.x+title.width >= cross.x-8
+    assert panel.close_box_at(left+10, bottom+4, "right")
+    assert panel.close_box_at(right-10, bottom+4, "right")
+    assert all(b.y+b.height <= top or b.y >= bottom or b.x >= right for b, _ in areas)
+    if scene != "东海岩洞":
+        assert panel.close_box_at(right+35, bottom-8, "right")
+        assert not panel.close_box_at(right+35, top+185, "right")
     # 首次身份确认后，模拟公告同时遮挡标题和路径。
     covered = frame.copy()
     covered[:panel.bounds[1]] = 0
@@ -111,6 +123,7 @@ def test_only_relocate_before_submission(retry):
     capture = Mock(origin=(0, 0), exit_event=Event())
     capture.bot.vision.reader.return_value.boxes = None
     capture.bot.vision.read_scene.return_value = "大唐国境"
+    capture.bot.vision.captcha.return_value = False
     capture.bot.vision.detect.return_value = []
     panel = shot("跑商/win1_20261212_182727_279.png")
     empty = np.zeros_like(panel)
@@ -126,6 +139,29 @@ def test_only_relocate_before_submission(retry):
             walker.start_walk("guojing", 48, 326)
         interaction.click.assert_called_once()
     interaction.press_tab.assert_called_once()
+
+
+def test_map_recomputes_area_when_dragged_before_click():
+    from mhxy.core.mouse import TargetChanged
+
+    capture = Mock(origin=(0, 0), exit_event=Event())
+    vision = capture.bot.vision
+    vision.read_scene.return_value = "长安城"
+    vision.captcha.return_value = False
+    vision.detect.return_value = []
+    vision.reader.return_value.boxes = None
+    frame = shot("跑商/win1_20261212_182509_282.png")
+    shifted = np.roll(frame, 12, axis=1)
+    capture.get_frame.side_effect = [frame, frame, shifted]
+    walker = Walker(capture, Mock())
+    walker.interaction.click.side_effect = [TargetChanged(), None]
+    walker.close_map = Mock()
+    walker.start_walk("changan", 396, 172)
+    first, second = walker.interaction.click.call_args_list
+    l, t, r, b = first.kwargs["map_area"]
+    assert second.kwargs["map_area"] == (l+12, t, r+12, b)
+    walker.close_map.assert_called_once_with(locate_tab(shifted))
+    walker.interaction.press_tab.assert_not_called()
 
 
 @pytest.mark.parametrize("scene,pos,label", [
@@ -239,7 +275,7 @@ def test_walk_clicks_once_and_confirms_twice(mode):
     if mode != "auto":
         x, y = interaction.click.call_args.args
         assert interaction.click.call_args.kwargs["key"] == mode
-        assert (54 <= y <= 68 or 388 <= y <= 394) if mode == "right" else (586 <= x <= 594 and 57 <= y <= 65)
+        assert (53 <= y <= 68 or 388 <= y <= 393 or 419 <= y <= 421) if mode == "right" else (586 <= x <= 594 and 57 <= y <= 65)
         assert changan_panel().close_box_at(x, y, mode)
         assert not changan_panel().close_box_at(x, 425, "right")
 
@@ -406,7 +442,9 @@ def test_coordinate_ocr_failure_keeps_map_but_not_position():
     vision.reader = Mock(return_value=Mock(txts=("长安城[3?,12]",), scores=(.8,)))
     frame = shot("win1_20261221_202655_421.png")
     assert vision.read_scene(frame) == "长安城"
+    vision.reader.assert_not_called()
     assert vision.read_position(frame) is None
+    vision.reader.assert_called_once()
 
 
 def test_walking_loses_coordinates_without_resubmitting():
@@ -687,7 +725,7 @@ def test_map_close_rectangles_follow_panel(left, top):
         r, b = x+box.width-1, y+box.height-1
         assert box.width > 1 and box.height > 1
         if key == "right":
-            assert (x, y) in [(left+33, top-56), (max(40, left), top+278)]
+            assert (x, y) in [(left+31, top-57), (left, top+278), (left, top+309)]
         else:
             assert (x, y) == (left+538, top-53)
         for u, v in [(x, y), (r, b), (x, b), (r, y)]:

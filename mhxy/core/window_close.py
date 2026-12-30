@@ -1,16 +1,17 @@
-from random import choices, getrandbits
+from random import choices
 
 from ok.feature.Box import Box
 from mhxy.config.goods import REFERENCE_PRICES
 from mhxy.core.click import CLOSE
+from mhxy.core.checks import stable
 from mhxy.core.ui_windows import shop_origin, tracker_open
-from mhxy.core.recovery import recover
+from mhxy.core.recovery import TargetChanged, recover
 
 
-def close_box(rect, origin=(0, 0)):
+def close_box(rect, origin=(0, 0), *, name="关闭窗口"):
     """把窗口相对矩形转成游戏内的实际点击框，硬件在框内选点。"""
     x, y, w, h = rect
-    box = Box(origin[0]+x, origin[1]+y, w, h, name="关闭窗口")
+    box = Box(origin[0]+x, origin[1]+y, w, h, name=name)
     box.click_ratio = (0, 0, 1, 1)
     return box
 
@@ -31,24 +32,21 @@ def close_areas(title, cross, *lower):
 
 
 def close_window(areas, attempt):
-    """只有明确还没按键时才换一个位置。"""
-    from mhxy.core.mouse import TargetChanged
-
+    """按可用面积抽取两个不同的右键区域，最后备用 X。只重试未发送的点击。"""
     if not areas:
         raise RuntimeError("没有安全的关窗位置")
-    # 先选一个下方区域，与标题随机换序。保留全部区域供地图复核，不增加重试次数。
-    right = [(box, key) for box, key in areas if key == "right"]
-    if len(right) > 1:
-        lower = choices(right[1:], weights=[b.width*b.height for b, _ in right[1:]])[0]
-        right = [right[0], lower]
-        if getrandbits(1):
-            right.reverse()
-        areas = right + [area for area in areas if area[1] == "left"]
+    right = [box for box, key in areas if key == "right"]
+    cross = next((box for box, key in areas if key == "left"), None)
+    tries = min(2, len(right)) + int(cross is not None)
 
     def close(index):
-        return attempt(*areas[index], index > 0)
+        if index < 2 and right:
+            box = choices(right, weights=[b.width*b.height for b in right])[0]
+            right.remove(box)
+            return attempt(box, "right", index > 0)
+        return attempt(cross, "left", index > 0)
 
-    return recover("关闭窗口", close, attempts=len(areas), errors=TargetChanged)
+    return recover("关闭窗口", close, attempts=tries, errors=TargetChanged)
 
 
 def close_receipt(task, receipt, action, dialogs=()):
@@ -57,7 +55,7 @@ def close_receipt(task, receipt, action, dialogs=()):
         return False
     if not receipt:
         l, t, r, b = dialogs[0]["xyxy"]
-        receipt = close_box(CLOSE["receipt"], ((l+r)//2, t+(b-t)//4))
+        receipt = close_box(CLOSE["receipt"], ((l+r)//2, t+(b-t)//4), name="关闭提示")
     task._click_once(receipt, f"关闭{action}提示")
     return True
 
@@ -66,12 +64,11 @@ class WindowActions:
     """任务窗口操作。地图由 Walker 复核地图位置，共用 close_window。"""
 
     def _set_tracker(self, opened):
-        from mhxy.core.mouse import TargetChanged
         from mhxy.core.vision import stalls_visible
         from mhxy.core.ui_windows import has_window
 
         # 同一按钮负责开关，只在确认方向后点一次，避免来回切换。
-        box = close_box(CLOSE["tracker_toggle"])
+        box = close_box(CLOSE["tracker_toggle"], name="任务追踪")
         for attempt in range(3):
             self.next_frame()
             if self.npc_vision.captcha(self.frame):
@@ -107,33 +104,23 @@ class WindowActions:
                                 time_out=.45, settle_time=0)
                 return
 
-    def _close_shop(self, stock=None):
+    def _close_shop(self):
         origin = shop_origin(frame=self.frame)
         if origin is None:
-            raise RuntimeError("无法确认货商窗口位置")
-        dx, dy = origin
+            origin = self._wait(lambda: shop_origin(frame=self.frame), "无法确认货商窗口位置", timeout=1)
         areas = close_areas(close_box(CLOSE["shop_title"], origin),
                             close_box(CLOSE["shop_cross"], origin),
                             close_box(CLOSE["shop_footer"], origin),
                             *(close_box(rect, origin) for rect in CLOSE["shop_dark"]))
 
-        def same_shop():
-            pos = shop_origin(frame=self.frame)
-            return pos and abs(pos[0]-dx) <= 3 and abs(pos[1]-dy) <= 3
-
         def attempt(box, key, retry):
             if retry:
                 self.next_frame()
-                if not same_shop():
+                if shop_origin(frame=self.frame) != origin:
                     raise RuntimeError("关窗期间货商窗口已变化")
-            if stock is not None:
-                capture = self.executor.method
-                left, top = capture.origin
-                x, y = box.center()
-                capture.bot.hardware.move_verified(left+x, top+y, option_box=box)
-                # 标题上的光标尾部可能覆盖库存角标，关窗只复核窗口位置。
-                self._wait(same_shop, "关窗前货商窗口位置变化", timeout=2)
+            # 硬件移动后统一复核窗口锚点，无需先悬停再移动一次。
             self._click_once(box, "关闭货商", key=key)
 
         close_window(areas, attempt)
-        self._wait(lambda: self.current_map() in REFERENCE_PRICES and shop_origin(frame=self.frame) is None, "货商窗口未关闭")
+        self._wait(stable(lambda: shop_origin(frame=self.frame) is None and self.current_map() in REFERENCE_PRICES),
+                   "货商窗口未关闭")

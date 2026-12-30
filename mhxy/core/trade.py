@@ -1,13 +1,19 @@
 """交易决策只依赖报价和时间，不操作游戏。金额单位为两。"""
 from dataclasses import dataclass
+from fractions import Fraction
 
 from mhxy.config.goods import (BONUS_PERCENT, CAPACITY, REFERENCE_PRICES, RUSH_SELL_PERCENT,
-                               TICKET_GOAL, TRAVEL_SECONDS, can_buy)
+                               SELL_TO, TICKET_GOAL, TRAVEL_SECONDS, TRIAL_GAP_PERCENT, can_buy)
 
 
 def market_cycle(timestamp):
     """每十分钟的第 10 秒大刷。"""
     return int(timestamp - 10) // 600
+
+
+def until_refresh(now):
+    """距下一次大刷的秒数，刚刷新时返回完整一轮。"""
+    return 600 - (now - 10) % 600
 
 
 def phase(timestamp, seconds, second_refresh):
@@ -86,17 +92,51 @@ def preferred_seller(a, b, book):
     return high
 
 
-def buy_offers(scene, quotes, active=None, cargo=()):
-    fallback = scene == "地府" and not set(cargo).intersection(REFERENCE_PRICES["长安城"])
+def buy_offers(scene, quotes, active=None, cargo=(), *, cash=None, remaining=CAPACITY):
+    if remaining <= 0:
+        return []
     base = REFERENCE_PRICES[scene]
+    full = cash is not None and cash >= remaining * min(base.values())
     offers = [(price, pid, item) for pid, prices in quotes.items()
               for item, price in prices.items()
-              if can_buy(scene, item, price, fallback=fallback)
+              if can_buy(scene, item, price)
+              and (cash is None or price <= cash)
               and not (item == "盐" and item in cargo)
               and (scene != "傲来国" or item == "盐" or len(quotes) == 2)]
     high = higher_shop(quotes)
-    return sorted(offers, key=lambda row: (scene == "傲来国" and row[2] != "盐", row[1] == high,
-                                           row[0] / base[row[2]], row[0], row[1] != active))
+
+    def priority(row):
+        price, pid, item = row
+        # 无实测回收价时，以整批相对基准价的差额估算，不把货值当利润。
+        count = min(remaining, cash // price) if full else 0
+        saving = (base[item] - price) * count
+        return (-BONUS_PERCENT.get((item, SELL_TO[scene]), 0), -saving, pid == high,
+                price / base[item], -price if full else price, pid != active)
+
+    return sorted(offers, key=priority)
+
+
+def trial_items(scene, offers, cash, now, refresh):
+    """只比较同店低于基准价且折扣接近的商品。"""
+    if not offers or phase(now, 0, refresh) != "二刷后":
+        return {}
+    first, shop, item = offers[0]
+    base = REFERENCE_PRICES[scene]
+    if item == "盐" or first >= base[item]:
+        return {}
+    ratio = Fraction(first, base[item])
+    gap = Fraction(TRIAL_GAP_PERCENT, 100)
+    prices = {name: price for price, pid, name in offers
+              if pid == shop and price < base[name] and abs(Fraction(price, base[name]) - ratio) <= gap
+              and not any(k == name and p < price for p, _, k in offers)}
+    if (len(prices) < 2 or sum(prices.values()) + max(prices.values()) > cash
+            or until_refresh(now) <= 15 + 10 * len(prices)):
+        return {}
+    # 试买也占货位。本可满载时，不能因试买挤掉其余货物的预算。
+    cheapest = min(p for p, _, _ in offers)
+    if cheapest * CAPACITY <= cash < sum(prices.values()) + (CAPACITY-len(prices))*cheapest:
+        return {}
+    return prices
 
 
 def first_shop(scene, a, b, book, selling, state):
@@ -106,10 +146,10 @@ def first_shop(scene, a, b, book, selling, state):
     if selling and (high := preferred_seller(a, b, book)):
         return high
     if scene == "傲来国" and not selling:
-        # 任一家已知盐价合适，优先到店核价，剩余商品仍须两家比价。
+        # 能整车买盐才直接去盐店，混买按下方的整批计划选店。
         salt = [(price, pid) for pid in (a, b)
                 if can_buy(scene, "盐", price := book.get(pid, {}).get("买价", {}).get("盐"))
-                and (cash is None or price <= cash)]
+                and cash is not None and CAPACITY * price <= cash]
         if salt:
             return min(salt, key=lambda row: row[0])[1]
     for pid in (a, b):
@@ -120,8 +160,30 @@ def first_shop(scene, a, b, book, selling, state):
             item = next(iter(cargo))
             return max((a, b), key=lambda pid: book[pid]["卖价"][item])
         return a
-    offers = buy_offers(scene, {pid: book[pid]["买价"] for pid in (a, b)})
-    return next((pid for price, pid, _ in offers if cash is None or price <= cash), a)
+    offers = buy_offers(scene, {pid: book[pid]["买价"] for pid in (a, b)}, cash=cash)
+    if cash is not None:
+        orders = purchase_basket(scene, offers, cash, CAPACITY)
+        if orders:
+            return orders[0].merchant
+    return offers[0][1] if offers else a
+
+
+def purchase_basket(scene, offers, cash, capacity, estimates=None):
+    """每种货只取最低实价。试买后用本地回收价翻倍估价，未知时用基准价。"""
+    estimates = estimates or {}
+    cheapest = {}
+    for price, pid, item in offers:
+        if price <= cash and can_buy(scene, item, price) and (item not in cheapest or price < cheapest[item][0]):
+            cheapest[item] = price, pid
+    candidates = []
+    for item, (price, pid) in cheapest.items():
+        estimate = estimates.get(item, REFERENCE_PRICES[scene][item])
+        if estimate <= price:
+            continue
+        bonus = BONUS_PERCENT.get((item, SELL_TO[scene]), 0)
+        gain = estimate * (100 + bonus) // 100 - price
+        candidates.append(dict(商人=pid, 商品=item, 单价=price, 数量上限=capacity, 参考差价=gain))
+    return best_basket(candidates, cash, capacity)
 
 
 def compare_prices(first, second, left="长安货商", right="长安商人"):
@@ -229,23 +291,23 @@ def plan_buy(scene, destination, quotes, cash, *, timestamp, second_refresh=None
 
 
 def best_basket(candidates, cash, capacity):
-    """最多四种货、19 件。先装满，再比较资金利用率和参考总差价。"""
+    """最多四种货、19 件。依次最大化件数、参考总差价、投入金额。"""
     best = (0, 0, 0)
     basket = []
 
     def search(index, cost, count, profit, orders):
         nonlocal best, basket
         if index == len(candidates) or count == capacity:
-            if (count, cost, profit) > best:
-                best, basket = (count, cost, profit), orders
+            if (count, profit, cost) > best:
+                best, basket = (count, profit, cost), orders
             return
         row = candidates[index]
         price = row["单价"]
         limit = min(row["数量上限"], (cash-cost)//price, capacity-count)
-        for n in range(limit, -1, -1):
-            order = Order(row["商人"], row["商品"], price, n)
-            search(index+1, cost+order.total, count+n, profit+n*row["参考差价"],
-                   orders+[order] if n else orders)
+        # 件数优先，最后一种货只需评估能装下的最大数量。
+        for n in ((limit,) if index+1 == len(candidates) else range(limit, -1, -1)):
+            batch = orders + [Order(row["商人"], row["商品"], price, n)] if n else orders
+            search(index+1, cost+price*n, count+n, profit+n*row["参考差价"], batch)
 
     search(0, 0, 0, 0, [])
     return basket

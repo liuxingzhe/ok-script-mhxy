@@ -14,7 +14,7 @@ from mhxy.core.ui_windows import has_window, window_hits
 from mhxy.core.window_close import close_areas, close_box, close_window
 from mhxy.core.world_map import WORLD
 from mhxy.core.diagnostics import save_timeout
-from mhxy.core.recovery import InteractionTimeout
+from mhxy.core.recovery import InteractionTimeout, TargetChanged, recover
 
 
 @dataclass(frozen=True)
@@ -37,8 +37,7 @@ class TabMap:
         cross = close_box(CLOSE["map_cross"][layout], (right, top))
         x, y, gap, height = CLOSE["map_title"]
         title = close_box((left+x, top+y, cross.x-gap-left-x, height))
-        dy, h = CLOSE["map_footer"][layout]
-        lower = [close_box((left, bottom+dy, right-left, h))]
+        lower = [close_box((left, bottom+dy, right-left, h)) for dy, h in CLOSE["map_footer"][layout]]
         if layout == "side_bar":
             dx, dy, w = CLOSE["map_sidebar"]
             lower.append(close_box((right+dx, top+dy, w, bottom-top-dy)))
@@ -232,10 +231,10 @@ class Walker:
         if position[0] != scene:
             raise RuntimeError(f"请从已关闭地图的{scene}画面开始")
         if self.arrived(position, scene, x, y, tolerance):
-            frame = self.frame()
-            if self.vision.read_position(frame) != position:
-                raise RuntimeError("角色位置尚未稳定")
-            return position
+            if self.vision.read_position(self.frame()) == position:
+                return position
+            # 刚走进范围时可能还在移动，沿用到达验证，不重复开图。
+            return self._wait_arrival(scene, x, y, tolerance, timeout=90)
         self.start_walk(scene, x, y)
         return self._wait_arrival(scene, x, y, tolerance, timeout=90)
 
@@ -303,11 +302,20 @@ class Walker:
             if current == panel:
                 return frame
             if current is not None:
+                if not allow_closed and current.scene == panel.scene:
+                    raise TargetChanged("地图已拖动，重新定位")
                 raise RuntimeError("地图位置或名称已变化")
             if (allow_closed and not any(h["name"] == "地图窗口" for h in window_hits(frame))
                     and self.vision.read_scene(frame)):
                 return None
         raise RuntimeError("连续多帧无法确认地图窗口")
+
+    def _check_panel(self, frame, panel, scene):
+        if panel is None or panel.scene != scene:
+            raise RuntimeError("地图发生变化")
+        if self.vision.captcha(frame) or has_window(
+                h for h in self.vision.detect(frame, windows_only=True) if h["name"] != "地图窗口"):
+            raise RuntimeError("地图被遮挡，停止导航")
 
     def start_walk(self, scene, x, y):
         """只提交一次寻路。由调用方按坐标、过图或 NPC 身份确认到达。"""
@@ -323,24 +331,26 @@ class Walker:
                 raise RuntimeError("存在遮挡窗口，停止导航")
             self.interaction.press_tab()
             panel = self._wait_for_map(scene)
-        elif self.vision.captcha(frame) or has_window(
-                h for h in self.vision.detect(frame, windows_only=True) if h["name"] != "地图窗口"):
-            raise RuntimeError("地图被遮挡，停止导航")
-        if panel.scene != scene:
-            raise RuntimeError("地图发生变化")
-        from mhxy.core.mouse import TargetChanged
-        area = map_area(self._panel_frame(panel), panel, x, y, self.vision)
-        left, top, right, bottom = area
-        for attempt in range(2):
-            try:
-                self.interaction.click(randint(left, right), randint(top, bottom),
-                                       map_target=(x, y), map_area=area, expected_panel=panel)
-                break
-            except TargetChanged:
-                if attempt:
-                    raise
-                self._panel_frame(panel)
-        self.close_map(panel)
+            if panel.scene != scene:
+                raise RuntimeError("地图发生变化")
+        else:
+            self._check_panel(frame, panel, scene)
+
+        def submit(attempt):
+            # 只有按键未发出才能重定位。窗口拖动后使用新投影和名称框。
+            if attempt:
+                frame = self.frame()
+                current = locate_tab(frame, panel)
+                self._check_panel(frame, current, scene)
+            else:
+                frame, current = self._panel_frame(panel), panel
+            area = map_area(frame, current, x, y, self.vision)
+            left, top, right, bottom = area
+            self.interaction.click(randint(left, right), randint(top, bottom),
+                                   map_target=(x, y), map_area=area, expected_panel=current)
+            return current
+
+        self.close_map(recover(f"{scene}地图选点", submit, errors=TargetChanged))
 
     def close_map(self, panel):
         def attempt(box, key, retry):

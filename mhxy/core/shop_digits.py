@@ -25,7 +25,8 @@ _MASK = np.stack([cv2.dilate(d, np.ones((3, 3), np.uint8)) for d in _STOCK])
 
 def amount(crop):
     red = crop[3:-3, 4:-4, 2]
-    ink = red < np.median(red)*.55
+    # 六位绿色总额的细笔画较浅，保留字形差距校验，避免把 8 读成 3。
+    ink = red < np.median(red)*.60
     y, x = np.where(ink)
     if not len(x) or y.max()-y.min() != 8 or x.min() > 8:
         return None
