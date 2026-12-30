@@ -30,7 +30,7 @@ from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.navigator import Navigator
 from mhxy.core.checks import stable, text_at
 from mhxy.core.shop_digits import amount, stock_count
-from mhxy.core.diagnostics import Incident, monitor_run, save_timeout
+from mhxy.core.diagnostics import Incident, InteractionTrace, monitor_run, save_timeout
 
 
 TICKET_TEXT = re.compile(r"白虎(?:堂)?任务|为帮派赚够")  # 任务追踪中用于确认白虎任务的文字
@@ -545,38 +545,42 @@ class Task(WindowActions, Navigator, BaseTask):
             return
         folder = data_folder(ROOT, "prices")
         pid = 人物.傲来商人
-        if until_refresh(start) <= AOLAI_REFRESH_LEAD or refresh_wait(start):
-            self.log_info("即将刷新，跳过傲来采价，直达北俱卖货")
-            return
-        if pid in price_book(folder, start, SECOND_REFRESH):
-            return
-        try:
-            slots = self._open_shop(pid)
-        except (NavigationBlocked, InteractionTimeout, TargetChanged):
-            self.next_frame()
-            if not self.in_map(地图.傲来国) or self.npc_vision.captcha(self.frame):
-                raise
-            if shop_origin(frame=self.frame) is not None:
-                self._close_shop()
-            elif self.npc_vision.detect(self.frame, windows_only=True):
-                raise
-            self.log_info("沿路商人未能打开，继续去北俱")
-            return
-        try:
-            now = time()
-            if not quote_valid(start, now, SECOND_REFRESH) or until_refresh(now) <= AOLAI_REFRESH_LEAD:
-                return
-            buy = self._quotes(slots, pid, since=start)
-            now = time()
-            if quote_valid(start, now, SECOND_REFRESH):
+        # 到店立即对话。上次操作延迟开窗时，仍按最早开店时间判断报价是否有效。
+        started = start
+
+        def survey(attempt):
+            nonlocal started
+            if not attempt or shop_origin(frame=self.frame) is None:
+                started = time()
+            slots = self._open_shop(pid, passing=True)
+            try:
+                if not quote_valid(started, time(), SECOND_REFRESH):
+                    raise InteractionTimeout("到店途中报价已刷新，重新开店")
+                buy = self._quotes(slots, pid, since=started, fresh=True)
+                now = time()
+                if not buy or buy.keys() != slots.keys() or not quote_valid(started, now, SECOND_REFRESH):
+                    raise InteractionTimeout("傲来货架未采全或报价已刷新")
                 save_shop(folder, now, 票号=self.ticket_id, 大刷=period(now), 二刷设置=SECOND_REFRESH,
                           阶段=phase(now, 0, SECOND_REFRESH), 地图="傲来国", 商人ID=pid,
                           商人=WORLD.points[pid]["name"], 买价=buy, 卖价={})
-                self.log_info(f"沿路傲来商人报价 {buy}，继续去北俱卖货")
-        except (InteractionTimeout, TargetChanged):
-            self.log_info("沿路采价未完成，保留已读单价，继续去北俱")
-        finally:
-            self._close_shop()
+            finally:
+                self._close_shop()
+            self.log_info(f"沿路傲来商人报价 {buy}，继续去北俱卖货")
+
+        def prepare(attempt, error):
+            self.log_info(f"傲来采价未完成，重新核对交易窗和商人菜单：{error}")
+            self.next_frame()
+            if not self.in_map(地图.傲来国) or self.npc_vision.captcha(self.frame):
+                return False
+            if shop_origin(frame=self.frame) is not None and not quote_valid(started, time(), SECOND_REFRESH):
+                self._close_shop()
+
+        try:
+            recover("过境傲来采价", survey, attempts=3, prepare=prepare,
+                    errors=(InteractionTimeout, TargetChanged, NavigationBlocked))
+        except (InteractionTimeout, TargetChanged, NavigationBlocked) as error:
+            # 尚未点击花果山入口，不能让过图超时逻辑误判为已离开傲来。
+            raise RuntimeError(f"傲来商人采价未完成，停在傲来国：{error}") from error
 
     def _market(self, key, destination, *, retry=True, opened=None):
         """destination 指定买货后的去向，传 None 表示卖货。opened 用于复用已打开的交易窗。"""
@@ -1063,7 +1067,15 @@ class Task(WindowActions, Navigator, BaseTask):
         """返回商品到货架格号的映射。指定 target 时只复核该商品。"""
         origin = origin or shop_origin(frame=self.frame)
         if origin is None:
-            self._check_merchant_notice(self.ocr(**dialog_roi("notice")))
+            boxes = self.ocr(**dialog_roi("notice"))
+            self._check_merchant_notice(boxes)
+            # 对话提示可能先于超时消失，在同一交互记录里保留第一张提示图。
+            capture = getattr(self.executor, "method", None)
+            hardware = getattr(getattr(capture, "bot", None), "hardware", None)
+            trace = getattr(hardware, "trace", None)
+            if (boxes and isinstance(trace, InteractionTrace) and "notice" not in trace.frames
+                    and not self._dialog(trace.data["名称"])):
+                trace.snapshot("notice", capture)
             return None
         dx, dy = origin
         shelf = self.frame[dy+69:dy+124, dx+57:dx+263]
@@ -1082,7 +1094,7 @@ class Task(WindowActions, Navigator, BaseTask):
             return None
         return items if items else None
 
-    def _open_shop(self, pid):
+    def _open_shop(self, pid, *, passing=False):
         """与指定商人对话，等交易窗货架稳定后返回格号。"""
         option = WORLD.interactions[pid]["option"]
 
@@ -1092,7 +1104,33 @@ class Task(WindowActions, Navigator, BaseTask):
             self._check_merchant_notice(boxes)
             return merchant_option(boxes, pid, button)
 
-        return self.talk(pid, option, find=trade, confirm=stable(self._stock))
+        confirm = stable(self._stock)
+        if not passing:
+            return self.talk(pid, option, find=trade, confirm=confirm)
+
+        # 超时只限定本轮等候上限。开店后只读货架，不能再点击原菜单位置。
+        timeout = WORLD.interactions[pid]["timeout"]
+
+        def ready():
+            if self.npc_vision.captcha(self.frame):
+                raise RuntimeError("过境采价遇到验证，已停止点击")
+            if not self.in_map(地图.傲来国):
+                return None
+            if shop_origin(frame=self.frame) is not None:
+                return "货架"
+            windows = self.npc_vision.detect(self.frame, windows_only=True)
+            if not windows:
+                return "场景"
+            if len(windows) == 1 and windows[0]["name"] == "对话窗口":
+                # 只有商人标题和选项都正确才重选，其他提示等它消失。
+                return trade()
+
+        state = self._wait(ready, "傲来商人提示仍在，未确认交易选项", timeout=timeout)
+        if state == "货架":
+            return self._wait(confirm, "傲来商人货架未稳定", timeout=timeout)
+        if state == "场景":
+            return self.talk(pid, option, find=trade, confirm=confirm, timeout=timeout)
+        return self.select(state, option, confirm, "傲来商人交易窗未打开", timeout=timeout)
 
     def _shop_state(self, pid, *, record=True):
         """余额、商品和格子连续一致即可。数量只做记录，不影响成交。"""
@@ -1220,13 +1258,13 @@ class Task(WindowActions, Navigator, BaseTask):
         label = "行囊卖价" if selling else "单价"
         return self._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
 
-    def _quotes(self, stock, pid=None, *, since=None):
-        """复用本轮已读货架价，逐项补齐缺价并保存，便于中断后继续。"""
+    def _quotes(self, stock, pid=None, *, since=None, fresh=False):
+        """默认复用本轮单价，过境采价指定 fresh 时逐格实读。"""
         origin = shop_origin(frame=self.frame)
         if origin is None:
             raise InteractionTimeout("无法确认货商窗口位置")
         started = time() if since is None else since
-        known = shelf_prices(data_folder(ROOT, "prices"), pid, started) if pid else {}
+        known = shelf_prices(data_folder(ROOT, "prices"), pid, started) if pid and not fresh else {}
         prices = {}
         for item, slot in sorted(stock.items(), key=lambda pair: (pair[0] == "盐", pair[1])):
             if item in known:

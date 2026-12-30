@@ -168,13 +168,13 @@ class Navigator(NpcInteraction):
         if point:
             return self._approach(target)
 
-    def talk(self, target, option, *, confirm, find=None):
+    def talk(self, target, option, *, confirm, find=None, timeout=8):
         """到达 NPC，核对选项，提交一次并等待业务确认。"""
         name = WORLD.points[target]["name"]
         located = self.goto(target)
         check = find or (lambda: self._dialog(option))
         box = self.interact(target, check, f"未确认{name}对话：{option}", located=located)
-        return self.select(box, option, confirm, f"{name}选择{option}后未确认结果")
+        return self.select(box, option, confirm, f"{name}选择{option}后未确认结果", timeout=timeout)
 
     def _transfer(self, edge, destination):
         """按路线配置走到入口或与传送 NPC 对话，并确认抵达目标地图。"""

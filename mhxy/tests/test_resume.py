@@ -234,8 +234,8 @@ def test_pass_aolai_read_only_then_go_changshou(logs):
     with patch.object(ps.Navigator, "_transfer") as move:
         ps.Task._transfer(task, {"from": "aolai.huaguo_entrance"}, "花果山")
         move.assert_called_once()
-    ps.Task._sample_aolai(task)
-    task._open_shop.assert_called_once_with("aolai.merchant")
+    task._open_shop.assert_called_once_with("aolai.merchant", passing=True)
+    assert task._quotes.call_args.kwargs["fresh"]
     task._close_shop.assert_called_once()
     task._shop_state.assert_not_called()
     task._buy.assert_not_called()
@@ -256,9 +256,12 @@ def test_survey_crossing_refresh_is_not_a_complete_shelf(logs, monkeypatch):
         return {"盐": 6500}
 
     task._quotes.side_effect = quote
-    ps.Task._sample_aolai(task)
-    task._close_shop.assert_called_once()
-    assert not price_book(logs / "prices", 612, ps.SECOND_REFRESH)
+    task.npc_vision.captcha.return_value = False
+    with patch.object(ps, "shop_origin", return_value=None):
+        ps.Task._sample_aolai(task)
+    assert task._close_shop.call_count == 2
+    assert not price_book(logs / "prices", 120, ps.SECOND_REFRESH)
+    assert price_book(logs / "prices", 612, ps.SECOND_REFRESH)["aolai.merchant"]["买价"] == {"盐": 6500}
 
 
 def test_changan_over_limit_then_purchase_diyu_without_empty_departure(logs):
@@ -277,12 +280,15 @@ def test_changan_over_limit_then_purchase_diyu_without_empty_departure(logs):
     assert ps.sale_market({"首饰": 6}) == "beiju"
 
 
-def test_skip_survey_near_big_refresh_and_wait_after_return(logs, monkeypatch):
+def test_still_survey_near_big_refresh_and_wait_after_return(logs, monkeypatch):
     task = Mock(ticket_id="test")
     save_trade(logs / "trades", 530, "test", "核对", 银票=1200, 持货={"纸钱": 15})
     monkeypatch.setattr(ps, "time", lambda: 540)
+    task._open_shop.return_value = {"酒": 0}
+    task._quotes.return_value = {"酒": 4200}
     ps.Task._sample_aolai(task)
-    task._open_shop.assert_not_called()
+    task._open_shop.assert_called_once()
+    task._close_shop.assert_called_once()
     save_trade(logs / "trades", 560, "test", "核对", 银票=80000, 持货={})
     monkeypatch.setattr(ps, "time", lambda: 560)
     task.goto.side_effect = lambda *a, **kw: monkeypatch.setattr(ps, "time", lambda: 600)
@@ -1027,3 +1033,79 @@ def test_return_purchase_reuses_sale_window_only_after_sellout(logs, remaining):
     else:
         task._purchase.assert_called_once_with("长寿村", prices, 57559, {}, 100, a, {"符": 1})
         task._close_shop.assert_not_called()
+
+
+def test_stop_at_aolai_even_with_cached_shelf(logs):
+    task = Mock(ticket_id="test")
+    save_trade(logs / "trades", 100, "test", "核对", 银票=1059, 持货={"纸钱": None})
+    task._open_shop.side_effect = [{"盐": 0}, ps.InteractionTimeout("尚未开店"), {"盐": 0}]
+    task._quotes.side_effect = [{"盐": 5700}, {"盐": 5400}]
+    task.npc_vision.captcha.return_value = False
+    task.wait_until.return_value = True
+    with patch.object(ps, "shop_origin", return_value=None):
+        ps.Task._sample_aolai(task)
+        ps.Task._sample_aolai(task)
+    assert task._open_shop.call_count == 3
+    assert price_book(logs / "prices", 120, ps.SECOND_REFRESH)["aolai.merchant"]["买价"] == {"盐": 5400}
+    task._buy.assert_not_called()
+    task._sell.assert_not_called()
+
+
+def test_failed_stop_does_not_enter_huaguo(logs):
+    task = Mock(ticket_id="test")
+    save_trade(logs / "trades", 100, "test", "核对", 银票=1059, 持货={"纸钱": 16})
+    task._sample_aolai.side_effect = lambda: ps.Task._sample_aolai(task)
+    task._open_shop.side_effect = ps.InteractionTimeout("未开店")
+    task.npc_vision.captcha.return_value = False
+    task.wait_until.return_value = True
+    with patch.object(ps.Navigator, "_transfer") as move, patch.object(ps, "shop_origin", return_value=None):
+        with pytest.raises(RuntimeError, match="采价未完成"):
+            ps.Task._transfer(task, {"from": ps.传送点.花果山入口}, "花果山")
+    assert task._open_shop.call_count == 3
+    move.assert_not_called()
+
+
+@pytest.mark.parametrize("screen", ["场景", "菜单", "延迟开店", "未知提示", "验证"])
+def test_aolai_retry_uses_current_screen(screen):
+    task = Mock()
+    task.in_map.return_value = True
+    task.npc_vision.captcha.return_value = screen == "验证"
+    task.npc_vision.detect.return_value = [] if screen == "场景" else [{"name": "对话窗口"}]
+    task.ocr.return_value = [ps.Box(100, 205, 60, 15, name="傲来商人")]
+    button = ps.Box(80, 280, 64, 16, name="我要交易")
+    task._dialog.return_value = button if screen == "菜单" else None
+    task._stock.return_value = {"盐": 0}
+    task._wait.side_effect = lambda check, *a, **kw: check() or check() or ps.Task._wait(task, check, *a, **kw)
+    task.wait_until.return_value = None
+    origin = (0, 0) if screen == "延迟开店" else None
+    with patch.object(ps, "shop_origin", return_value=origin), patch("mhxy.core.npc.save_timeout"):
+        if screen in ("未知提示", "验证"):
+            with pytest.raises(RuntimeError):
+                ps.Task._open_shop(task, ps.人物.傲来商人, passing=True)
+        else:
+            result = ps.Task._open_shop(task, ps.人物.傲来商人, passing=True)
+            if screen == "延迟开店":
+                assert result == {"盐": 0}
+    task.sleep.assert_not_called()
+    assert task.talk.call_count == int(screen == "场景")
+    assert task.select.call_count == int(screen == "菜单")
+    if screen == "菜单":
+        assert task.select.call_args.args[0] == button
+
+
+def test_transient_shop_notice_is_kept_in_dialog_trace():
+    task = Mock()
+    capture = task.executor.method
+    trace = ps.InteractionTrace("dialog", "我要交易", 0, None)
+    capture.bot.hardware.trace = trace
+    capture.decision_frame = ps.np.zeros((480, 640, 3), dtype="uint8")
+    task.ocr.return_value = [ps.Box(85, 257, 120, 18, name="临时提示")]
+    task._dialog.side_effect = [object(), None]
+    with patch.object(ps, "shop_origin", return_value=None):
+        ps.Task._stock(task)
+        assert not trace.frames
+        ps.Task._stock(task)
+        first = capture.decision_frame
+        capture.decision_frame = first.copy()
+        ps.Task._stock(task)
+        assert trace.frames["notice"] is first
