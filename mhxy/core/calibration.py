@@ -4,6 +4,7 @@ from mhxy.config.mhxy_config import ROOT
 
 
 def check_grid(capture):
+    """逐点检查校准网格，返回各位置的测量记录。"""
     if capture.get_frame() is None or capture.origin is None:
         raise RuntimeError("未定位游戏窗口")
     mouse = capture.bot.hardware

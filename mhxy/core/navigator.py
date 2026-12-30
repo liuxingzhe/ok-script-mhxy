@@ -41,8 +41,8 @@ _MAP_LABEL = re.compile(
 
 
 class Navigator(NpcInteraction):
-    npc_vision = None
-    carrying_ticket = False
+    npc_vision = None  # 绑定 HDMI 后提供场景和目标识别
+    carrying_ticket = False  # 由任务覆盖，决定是否启用持票路线限制
     # 只开放已接入寻路、对话及到达检查的路段。
     routes = {edge["id"] for links in WORLD.links.values() for edge in links if edge.get("enabled") is True}
 
@@ -56,9 +56,11 @@ class Navigator(NpcInteraction):
         return None
 
     def in_map(self, scene):
+        """比较画面地名和目标地图的标准名称。"""
         return self.current_map() == WORLD.scene(scene)["name"]
 
     def require_map(self):
+        """等待连续读到相同地图名，避免用过图中的画面规划路线。"""
         return self.current_map() or self._wait(
             stable(self.current_map), "未确认起点地图，请检查左上角地图名称", timeout=3)
 
@@ -96,6 +98,7 @@ class Navigator(NpcInteraction):
                 and max(abs(a-b) for a, b in zip(pos[1:], WORLD.position(pid))) <= 12)
 
     def _approach(self, pid):
+        """接近目标地点，无法继续寻路时向任务层报告阻塞。"""
         scene = WORLD.point_scene[pid]["id"]
         mode = WORLD.navigation(pid)
         if mode == "visible":
@@ -174,13 +177,14 @@ class Navigator(NpcInteraction):
         return self.select(box, option, confirm, f"{name}选择{option}后未确认结果")
 
     def _transfer(self, edge, destination):
+        """按路线配置走到入口或与传送 NPC 对话，并确认抵达目标地图。"""
         pid = edge["from"]
         source = WORLD.point_scene[pid]["id"]
 
         def arrived():
             return self.in_map(destination)
 
-        if edge["action"] == "walk_exit":
+        if edge["action"] == "walk_to_entrance":
             name = WORLD.points[pid]["name"]
             tab = WORLD.scene(source)["supports_tab_map"]
             click = edge.get("click_portal")

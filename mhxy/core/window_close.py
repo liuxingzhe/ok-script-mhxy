@@ -64,6 +64,7 @@ class WindowActions:
     """任务窗口操作。地图由 Walker 复核地图位置，共用 close_window。"""
 
     def _set_tracker(self, opened):
+        """将任务追踪切换到指定展开状态，并检查画面反馈。"""
         from mhxy.core.vision import stalls_visible
         from mhxy.core.ui_windows import has_window
 
@@ -105,6 +106,7 @@ class WindowActions:
                 return
 
     def _close_shop(self):
+        """通过交易窗关闭区域退出，等待返回游戏场景。"""
         origin = shop_origin(frame=self.frame)
         if origin is None:
             origin = self._wait(lambda: shop_origin(frame=self.frame), "无法确认货商窗口位置", timeout=1)

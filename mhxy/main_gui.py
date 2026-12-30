@@ -17,6 +17,7 @@ def prepare_project():
 
 
 def main():
+    """启动图形界面，退出时释放应用资源。"""
     root = prepare_project()
     if sys.stdout is None or sys.stderr is None:
         logs = root / "logs"

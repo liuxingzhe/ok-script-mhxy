@@ -183,7 +183,7 @@ def test_stopped_without_portal_does_not_wait_full_timeout(npc, monkeypatch):
     npc.wait_until.side_effect = lambda check, **kw: check() or check()
     monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[1, 6]))
     with pytest.raises(InteractionTimeout, match="停步后未找到"):
-        npc._target("diyu.guojing_exit", portal_destination="大唐国境")
+        npc._target("diyu.guojing_entrance", portal_destination="大唐国境")
     npc.click_box.assert_not_called()
 
 
@@ -492,13 +492,13 @@ def test_tracker_overlaps_portal_hide_once_and_click_visible_strip(npc, monkeypa
     monkeypatch.setattr("mhxy.core.npc.stalls_visible", lambda frame: True)
     monkeypatch.setattr("mhxy.core.npc.portal_glow_matches", lambda *args: True)
     npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or check()
-    box = npc._target("aolai.huaguo_exit", portal_destination="花果山")
+    box = npc._target("aolai.huaguo_entrance", portal_destination="花果山")
     assert [c[0] for c in npc.executor.interaction.method_calls] == ["press_alt_h", "press_f9"]
-    assert box_bounds(npc_box(box, WORLD.points["aolai.huaguo_exit"])) == (468, 100, 514, 107)
+    assert box_bounds(npc_box(box, WORLD.points["aolai.huaguo_entrance"])) == (468, 100, 514, 107)
 
 
 @pytest.mark.parametrize("pid,destination", [
-    ("aolai.huaguo_exit", "花果山"), ("huaguo.land_god", None),
+    ("aolai.huaguo_entrance", "花果山"), ("huaguo.land_god", None),
     ("diyu.merchant", None), ("vault.manager", None), ("guild.driver", None),
 ])
 @pytest.mark.parametrize("blocked", [False, True])
@@ -550,8 +550,8 @@ def test_portal_behind_tracker_requires_both_arcs_and_fresh_frames(npc):
         assert check() is None
         return check()
     npc.wait_until.side_effect = wait
-    ring = npc._target("aolai.huaguo_exit", portal_destination="花果山")
-    l, t, r, b = box_bounds(npc_box(ring, WORLD.points["aolai.huaguo_exit"]))
+    ring = npc._target("aolai.huaguo_entrance", portal_destination="花果山")
+    l, t, r, b = box_bounds(npc_box(ring, WORLD.points["aolai.huaguo_entrance"]))
     assert 529 < l < r < 595 and 96 < t < b < CLICK["tracker"][1]
     npc.frame[96:104, 529:595] = 0
     assert tracker_portal(npc.frame, CLICK["tracker"]) is None
@@ -589,10 +589,10 @@ def test_uncertain_input_never_falls_back(npc, bound_device):
 
 
 @pytest.mark.parametrize("sample,pid,expected", [
-    (546, "guojing.diyu_exit", (198, 81)),
-    (560, "guojing.diyu_exit", (365, 102)),
-    (1502, "aolai.huaguo_exit", (494, 119)),
-    (1689, "aolai.huaguo_exit", (494, 109)),
+    (546, "guojing.diyu_entrance", (198, 81)),
+    (560, "guojing.diyu_entrance", (365, 102)),
+    (1502, "aolai.huaguo_entrance", (494, 119)),
+    (1689, "aolai.huaguo_entrance", (494, 109)),
 ])
 def test_terrain_uses_two_landmarks_and_only_clicks_ring(npc, sample, pid, expected):
     from pathlib import Path
@@ -605,7 +605,7 @@ def test_terrain_uses_two_landmarks_and_only_clicks_ring(npc, sample, pid, expec
     anchors = point["terrain"]
     assert terrain_portal(frame, anchors) == expected
     assert terrain_portal(frame, dict(list(anchors.items())[:1])) is None
-    other = "guojing.diyu_exit" if pid.startswith("aolai") else "aolai.huaguo_exit"
+    other = "guojing.diyu_entrance" if pid.startswith("aolai") else "aolai.huaguo_entrance"
     assert terrain_portal(frame, WORLD.points[other]["terrain"]) is None
 
     del npc._target
@@ -632,6 +632,6 @@ def test_hidden_ghost_f9_then_relocate(npc, monkeypatch):
     monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .1, .2, .5, 1.1]))
     monkeypatch.setattr("mhxy.core.npc.scene_still", lambda *args: True)
     npc.wait_until.side_effect = lambda check, **kw: next(filter(None, (check() for _ in range(5))))
-    assert npc._target("beiju.jiaowai_exit", walking=True) is ghost
+    assert npc._target("beiju.didun_gui", walking=True) is ghost
     npc.executor.interaction.press_f9.assert_called_once()
     npc._step_aside.assert_not_called()

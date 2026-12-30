@@ -196,14 +196,14 @@ def test_local_label_search(scene, pos, label):
     assert map_area(frame, panel, *pos, vision) == fallback
 
 
-def test_ticket_walk_exit_and_merchant(monkeypatch):
+def test_ticket_walk_to_entrance_and_merchant(monkeypatch):
     from itertools import count
     monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=count(0, .5)))
     nav = Navigator()
     nav.carrying_ticket = True
     nav.next_frame = Mock()
     nav.frame = shot("地府跑北俱/win1_20261212_183644_621.png")
-    assert "guojing.diyu_exit.to_diyu" in nav.routes
+    assert "guojing.diyu_entrance.to_diyu" in nav.routes
     nav.npc_vision = Vision()
     nav.in_map = lambda scene: nav.npc_vision.read_scene(nav.frame) == WORLD.scene(scene)["name"]
     merchant = Mock()
@@ -337,7 +337,7 @@ def test_portal_checks_position_before_opening_map(x, skip):
     nav.npc_vision = Mock()
     nav.npc_vision.read_position.return_value = ("长寿郊外", x, 166)
     nav._target = Mock(return_value=Box(280, 150, 90, 50))
-    edge = next(e for e in WORLD.links["jiaowai"] if e["from"] == "jiaowai.changshou_exit")
+    edge = next(e for e in WORLD.links["jiaowai"] if e["from"] == "jiaowai.changshou_entrance")
     nav._transfer(edge, "长寿村")
     assert nav.walker.start_walk.call_count == int(not skip)
     assert nav._target.call_args.kwargs.get("probe", False) == skip
@@ -500,7 +500,7 @@ def test_start_map_recovers_after_blank_frame():
     nav._transfer.assert_called_once()
 
 
-def test_walk_exit_clicks_only_stable_nearby_portal():
+def test_walk_to_entrance_clicks_only_stable_nearby_portal():
     from ok.feature.Box import Box
 
     nav = Navigator()
@@ -564,7 +564,7 @@ def test_diyu_entrance_hides_while_moving_but_steps_only_after_stop():
 
     nav.wait_until = wait
     with patch("mhxy.core.npc.monotonic", side_effect=[0, 1.3, 2, 3.3]):
-        nav._target("guojing.diyu_exit", portal_destination="地府")
+        nav._target("guojing.diyu_entrance", portal_destination="地府")
 
 
 def test_scene_motion_on_diyu_screenshots():
@@ -659,7 +659,7 @@ def test_portal_relocate_before_press_does_not_reopen_map():
     nav._target = Mock(side_effect=[Box(280, 150, 90, 50), Box(340, 160, 90, 50)])
     nav._click_once = Mock(side_effect=[TargetChanged("画面移动"), True])
     nav._wait = Mock()
-    nav._transfer(next(e for e in WORLD.links["aolai"] if e["from"] == "aolai.huaguo_exit"), "花果山")
+    nav._transfer(next(e for e in WORLD.links["aolai"] if e["from"] == "aolai.huaguo_entrance"), "花果山")
     nav.walker.start_walk.assert_called_once()
     nav.executor.interaction.press_f9.assert_called_once()
     assert [c.args[0].x for c in nav._click_once.call_args_list] == [280, 340]
@@ -681,7 +681,7 @@ def test_no_tab_exit_retries_only_before_press(sent):
     nav._target = Mock(side_effect=[Box(400, 344, 98, 60), Box(402, 344, 98, 60)])
     nav._click_once = Mock()
     nav._wait = Mock()
-    edge = next(e for e in WORLD.links["guild"] if e["from"] == "guild.changan_exit")
+    edge = next(e for e in WORLD.links["guild"] if e["from"] == "guild.changan_entrance")
     if sent:
         nav._wait.side_effect = InteractionTimeout("未确认过图")
         with pytest.raises(InteractionTimeout):
@@ -741,7 +741,7 @@ def test_chat_notice_blocks_only_covered_region():
 
     frame = shot("win1_20261221_202729_161.png")
     assert chat_top(frame) == 337
-    point = WORLD.points["yandong.donghai_exit"]
+    point = WORLD.points["yandong.donghai_entrance"]
     with pytest.raises(TargetChanged, match="聊天"):
         npc_box(Box(4, 376, 69, 58), point, frame=frame)
     visible = npc_box(Box(240, 376, 100, 58), point, frame=frame)
@@ -761,7 +761,7 @@ def test_clipped_portal_waits_for_full_ring(monkeypatch):
     nav._npc = Mock(side_effect=[partial, partial, full, full])
     nav.wait_until = lambda check, **kw: check() or check() or check() or check()
     monkeypatch.setattr("mhxy.core.npc.portal_glow_matches", lambda *a: True)
-    assert nav._target("yandong.donghai_exit", portal_destination="东海湾") is full
+    assert nav._target("yandong.donghai_entrance", portal_destination="东海湾") is full
 
 
 def test_beiju_transfer_dialog_and_return():
@@ -796,7 +796,7 @@ def test_walk_portal_timeout_rechecks_current_scene(state):
     nav._target = Mock(side_effect=[Box(2, 373, 90, 65), second])
     nav.click_target = Mock()
     nav._wait = Mock(side_effect=[InteractionTimeout("未确认过图"), True])
-    edge = next(e for e in WORLD.links["yandong"] if e["from"] == "yandong.donghai_exit")
+    edge = next(e for e in WORLD.links["yandong"] if e["from"] == "yandong.donghai_entrance")
     if state in ("moving", "missing"):
         with pytest.raises(InteractionTimeout):
             nav._transfer(edge, "东海湾")

@@ -4,6 +4,7 @@ import numpy as np
 
 
 def _font(rows, width):
+    """将压缩字模展开为指定宽度的二值像素。"""
     raw = np.frombuffer(bytes.fromhex(rows), np.uint8).reshape(10, -1, 1)
     return np.unpackbits(raw, axis=2)[:, :, :width]
 
@@ -24,6 +25,7 @@ _MASK = np.stack([cv2.dilate(d, np.ones((3, 3), np.uint8)) for d in _STOCK])
 
 
 def amount(crop):
+    """识别交易窗内裁出的金额数字，无法可靠匹配时返回 None。"""
     red = crop[3:-3, 4:-4, 2]
     # 六位绿色总额的细笔画较浅，保留字形差距校验，避免把 8 读成 3。
     ink = red < np.median(red)*.60
@@ -45,6 +47,7 @@ def amount(crop):
 
 
 def stock_count(crop):
+    """读取货架数量，超出库存上限的读数作未知处理。"""
     white = (crop.min(axis=2) > 145).astype(np.uint8)
     if white.shape != (21, 37):
         return None

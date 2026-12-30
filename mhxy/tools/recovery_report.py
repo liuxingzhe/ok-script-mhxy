@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 def summarize(folder):
+    """按异常记录汇总故障和恢复情况。"""
     events = {}
     for path in sorted(folder.glob("????-??-??.jsonl")):
         with path.open(encoding="utf8") as rows:

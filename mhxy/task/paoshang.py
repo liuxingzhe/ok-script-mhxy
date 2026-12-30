@@ -33,9 +33,9 @@ from mhxy.core.shop_digits import amount, stock_count
 from mhxy.core.diagnostics import Incident, monitor_run, save_timeout
 
 
-TICKET_TEXT = re.compile(r"白虎(?:堂)?任务|为帮派赚够")
-VAULT = WORLD.interactions[人物.白虎堂总管]
-MERCHANTS = {p["name"]: pid for pid, p in WORLD.points.items() if is_merchant(p)}
+TICKET_TEXT = re.compile(r"白虎(?:堂)?任务|为帮派赚够")  # 任务追踪中用于确认白虎任务的文字
+VAULT = WORLD.interactions[人物.白虎堂总管]  # 白虎堂总管的领票、申请和回执配置
+MERCHANTS = {p["name"]: pid for pid, p in WORLD.points.items() if is_merchant(p)}  # 对话标题到商人 ID 的反查表
 MERCHANT_TITLE = re.compile("^(?:" + "|".join(map(re.escape, MERCHANTS)) + ")$")
 
 
@@ -49,6 +49,7 @@ def merchant_option(boxes, pid=None, button=None):
 
 
 def record_price(ticket, pid, item, price, selling=False, *, since=None):
+    """记录实读单价。since 为采价开始时间，跨刷新时丢弃旧窗口报价。"""
     if isinstance(ticket, str) and pid:
         now = time()
         if since is not None and not quote_valid(since, now, SECOND_REFRESH):
@@ -84,6 +85,7 @@ def order_quantity(frame, origin, price, *, selling=False):
 
 
 def shop_numbers(boxes, stock, frame=None, vision=None, *, origin=None):
+    """读取交易窗银票和可辨认的库存数量，漏读的数量不填零。"""
     origin = origin or shop_origin(boxes)
     if origin is None:
         return None
@@ -137,10 +139,11 @@ def cargo_slots(frame, boxes, vision, *, target=None, origin=None):
 
 
 def holdings(cargo):
+    """从行囊中去掉格子编号，保留商品名和可能未知的数量。"""
     return {item: quantity for item, (_, quantity) in cargo.items()}
 
 
-RETURN_MARKETS = {"傲来国", "长寿村"}
+RETURN_MARKETS = {"傲来国", "长寿村"}  # 返程采购涉及的地图名
 
 
 def after_beiju(now, book):
@@ -170,6 +173,7 @@ def purchase_route(scene):
 
 
 def sale_market(cargo):
+    """根据持货品种决定下一处卖货地图，返回地图 ID。"""
     for source, destination in SELL_TO.items():
         if cargo.keys() & REFERENCE_PRICES[source].keys():
             return WORLD.scene(destination)["id"]
@@ -178,10 +182,12 @@ def sale_market(cargo):
 
 def price_covered(frame, dx, dy):
     # 商品说明会使单价栏的浅色底变暗。
+    """根据单价栏底色判断物品提示是否遮住数字。"""
     return (frame[dy+312:dy+324, dx+202:dx+295] > 130).mean() < .6
 
 
 def selected_price(frame, boxes, slot, *, selling=False, origin=None):
+    """核对唯一金色选中框和目标格，再读取对应买入或卖出单价。"""
     origin = origin or shop_origin(boxes)
     if origin is None:
         return None
@@ -226,7 +232,7 @@ def refresh_wait(now):
 
 
 class Task(WindowActions, Navigator, BaseTask):
-    carrying_ticket = True  # 全程使用禁飞路线，包括领票前。
+    carrying_ticket = True  # 全程使用禁飞路线，包括领票前。  # 限制导航只走跑商允许的路线
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -235,6 +241,7 @@ class Task(WindowActions, Navigator, BaseTask):
 
     @property
     def frame(self):
+        """获取当前任务帧，供本轮识别和监控复用。"""
         frame = super().frame
         if frame is None:
             error = RuntimeError("HDMI 取帧超时，请检查采集信号，并确保画面中只有一个完整的游戏窗口")
@@ -248,6 +255,7 @@ class Task(WindowActions, Navigator, BaseTask):
 
     def ocr(self, *args, **kwargs):
         # 仅复用同一决策帧的全图结果，带区域或过滤条件的调用独立识别。
+        """带区域参数时按指定范围识别，同一帧的默认全图结果可复用。"""
         if args or kwargs or getattr(self, "npc_vision", None) is None:
             return super().ocr(*args, **kwargs)
         frame = self.frame
@@ -258,11 +266,13 @@ class Task(WindowActions, Navigator, BaseTask):
         return self._frame_ocr[2]
 
     def bind_hdmi(self, capture, interaction):
+        """让寻路与 NPC 识别共用当前 HDMI 设备。"""
         self.walker = Walker(capture, interaction)
         self.npc_vision = capture.bot.vision
 
     @monitor_run
     def run(self):
+        """恢复当前票，按银票和持货选择交票、卖货或采购。"""
         state = self._resume()
         self._resume_window(state)
         self._set_tracker(True)
@@ -325,12 +335,13 @@ class Task(WindowActions, Navigator, BaseTask):
             state, replanned = updated, False
 
     def _resume(self):
+        """恢复票号及本地交易进度，供启动时核对。"""
         if self.npc_vision is None:
             raise RuntimeError("跑商需要绑定 HDMI，请从 HDMI 页或后台启动")
         now = time()
         state = resume_trade(data_folder(ROOT, "trades"), now)
         cycle_prices(data_folder(ROOT, "prices"), period(now))
-        self.ticket_id = state.get("票号") or uuid4().hex
+        self.ticket_id = state.get("票号") or uuid4().hex  # 同一票的成交和过图记录共用此编号
         return state
 
     def _resume_window(self, state):
@@ -355,6 +366,7 @@ class Task(WindowActions, Navigator, BaseTask):
             raise RuntimeError(f"续跑时无法安全关闭{name}，未发送操作")
 
     def _sell_goods(self, scene, cargo):
+        """先记录持货和下一站，再前往卖货市场核对回收价。"""
         market = sale_market(cargo)
         target = WORLD.scene(market)["name"]
         self.log_info(f"{scene} 持货 {cargo}，前往{target}核对并卖出")
@@ -365,6 +377,7 @@ class Task(WindowActions, Navigator, BaseTask):
         self._market(market, None)
 
     def _buy_goods(self, scene):
+        """依次尝试采购路线，所有市场都无合适商品时返回 False。"""
         for market, destination in purchase_route(scene):
             if scene == "北俱芦洲":
                 self.log_info(f"北俱已售清，距大刷 {until_refresh(time()):.0f} 秒，去{WORLD.scene(market)['name']}采购")
@@ -382,6 +395,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return False
 
     def _submit_ticket(self):
+        """向总管提交任务，确认任务结束后再记录交票。"""
         located = self.goto(人物.白虎堂总管)
         self._set_tracker(True)
         if not self.in_map(地图.金库) or not self._has_ticket():
@@ -412,6 +426,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return status == "有票"
 
     def _read_ticket(self, *, after_submit):
+        """从右侧任务追踪判断有票或无票，画面不可靠时返回 None。"""
         if self.npc_vision.captcha(self.frame):
             self.sleep(.4)
             return None
@@ -430,6 +445,7 @@ class Task(WindowActions, Navigator, BaseTask):
         pass
 
     def verify_start_state(self):
+        """检查任务追踪或当前地图能否提供启动依据。"""
         return self._has_ticket() or self.current_map() is not None
 
     def _unique(self, text, **roi):
@@ -438,15 +454,18 @@ class Task(WindowActions, Navigator, BaseTask):
         return boxes[0] if len(boxes) == 1 else None
 
     def _has_ticket(self):
+        """只检查追踪区域是否出现白虎任务，未命中也可能是遮挡。"""
         return bool(self.ocr(x=.75, y=.10, to_x=.999, to_y=.50,
                              match=TICKET_TEXT))
 
     def _ticket_received(self):
+        """匹配领票回执，供领票流程确认结果。"""
         return self._has_ticket() or self._unique(
             re.compile(re.escape(VAULT["receipt"])), **dialog_roi("menu")
         ) is not None
 
     def _dialog(self, text):
+        """在对话菜单内定位唯一匹配的选项。"""
         vision = getattr(self, "npc_vision", None)
         if vision is not None:
             option = text if isinstance(text, str) else text.pattern.strip("^$")
@@ -459,6 +478,7 @@ class Task(WindowActions, Navigator, BaseTask):
 
     def _merchant_menu(self):
         # 两种身份都有领票选项，必须同时核对商人身份。
+        """识别总管菜单中的申请商人和领取任务选项。"""
         receive = self._dialog(VAULT["receive"])
         if receive is None:
             return None
@@ -469,6 +489,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return apply, receive
 
     def _receive_ticket(self):
+        """通过总管菜单申请或领取任务，成功后启用新票号。"""
         apply, receive = self.interact(人物.白虎堂总管, self._merchant_menu, "未确认领票选项和商人身份")
         if apply is not None:
             reopened = False
@@ -507,6 +528,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return True
 
     def _transfer(self, edge, destination):
+        """执行一段过图，成功后记录目的地和出发点 ID。"""
         if edge["from"] == 传送点.花果山入口:
             self._sample_aolai()
         Navigator._transfer(self, edge, destination)
@@ -557,6 +579,7 @@ class Task(WindowActions, Navigator, BaseTask):
             self._close_shop()
 
     def _market(self, key, destination, *, retry=True, opened=None):
+        """destination 指定买货后的去向，传 None 表示卖货。opened 用于复用已打开的交易窗。"""
         def requote():
             if not retry:
                 raise RuntimeError("报价再次变化或跨刷新，已停止提交")
@@ -741,6 +764,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return prices
 
     def _sell(self, active, shops, sales, cash, *, quoted_at=None, cargo=None, observed=None, slots=None):
+        """按回收报价安排卖出，优先处理当前窗口内的商品，成交后核对余额。"""
         if not sales:
             self._close_shop()
             raise RuntimeError("未取得两家收购价")
@@ -854,6 +878,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return cash, bought, {item: 2 * bids[item] for item in prices}
 
     def _purchase(self, scene, observed, cash, cargo, quoted_at, active=None, slots=None):
+        """按报价选择可负担商品，换店时核对行囊，每笔成交后更新可用银票。"""
         purchased = sum(qty or 0 for _, qty in cargo.values())
         offers = buy_offers(scene, {pid: data[0] for pid, data in observed.items()}, active, cargo,
                             cash=cash, remaining=CAPACITY - purchased)
@@ -938,6 +963,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return cash
 
     def _buy(self, pid, item, slots, cash, price, quoted_at, *, quantity=None, capacity=CAPACITY):
+        """提交一次买入。quantity 指定试买件数，正常采购使用最大数量。"""
         if not can_buy(WORLD.point_scene[pid]["name"], item, price) or price > cash:
             return None
         origin = shop_origin(frame=self.frame)
@@ -986,6 +1012,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return balance
 
     def _balance(self, pid, before=None, *, selling=False, item=None):
+        """核对成交后的银票变化，恢复时只复核结果，避免再次提交。"""
         dismissed = False
         attempts = 0
 
@@ -1021,6 +1048,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return recover(f"成交核对 {pid}", balance, attempts=1, verify=reconcile)
 
     def _check_merchant_notice(self, boxes):
+        """检查商人资格异常提示，命中后保存现场并停止交易。"""
         notice = text_at(boxes, r"没有业务往来|不再是商人|商人(?:资格|身份).{0,6}取消|不是本帮商人",
                          DIALOG["notice"])
         if notice:
@@ -1032,6 +1060,7 @@ class Task(WindowActions, Navigator, BaseTask):
             raise RuntimeError(reason)
 
     def _stock(self, *, origin=None, target=None):
+        """返回商品到货架格号的映射。指定 target 时只复核该商品。"""
         origin = origin or shop_origin(frame=self.frame)
         if origin is None:
             self._check_merchant_notice(self.ocr(**dialog_roi("notice")))
@@ -1054,6 +1083,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return items if items else None
 
     def _open_shop(self, pid):
+        """与指定商人对话，等交易窗货架稳定后返回格号。"""
         option = WORLD.interactions[pid]["option"]
 
         def trade():
@@ -1105,6 +1135,7 @@ class Task(WindowActions, Navigator, BaseTask):
 
     def _shop(self, pid, cached=None, *, selling=False, slots=None, initial=None, supplement=False,
               since=None, by_shelf=False):
+        """返回买价、银票、库存、行囊、回收价和货架格号，缺价时才补采。"""
         started = time() if since is None else since
         stock = self._open_shop(pid) if slots is None else slots
 
@@ -1151,6 +1182,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return recover(f"采价 {pid}", quote, prepare=reopen, errors=(InteractionTimeout, TargetChanged))
 
     def _quote(self, item, slot, *, selling=False, origin=None):
+        """读取指定格的稳定单价，提示遮住价格时移开光标。"""
         origin = origin or shop_origin(frame=self.frame)
         if origin is None:
             raise InteractionTimeout("无法确认货商窗口位置")
@@ -1189,6 +1221,7 @@ class Task(WindowActions, Navigator, BaseTask):
         return self._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
 
     def _quotes(self, stock, pid=None, *, since=None):
+        """复用本轮已读货架价，逐项补齐缺价并保存，便于中断后继续。"""
         origin = shop_origin(frame=self.frame)
         if origin is None:
             raise InteractionTimeout("无法确认货商窗口位置")

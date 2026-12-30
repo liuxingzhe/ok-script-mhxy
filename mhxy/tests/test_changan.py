@@ -250,7 +250,7 @@ def test_station_destination(prompt, allowed):
     ("长安城", "vault.manager", ["changan.guild_manager", "guild.driver"], "changan.guild_manager"),
     ("帮派", "vault.manager", ["guild.driver"], None),
     ("无名城", "vault.manager", [], None),
-    ("无名城", "changan.goods_merchant", ["vault.automaton", "guild.changan_exit"], "changan.goods_merchant"),
+    ("无名城", "changan.goods_merchant", ["vault.automaton", "guild.changan_entrance"], "changan.goods_merchant"),
     ("长安城", "guojing", ["changan.station"], "changan.station"),
 ])
 def test_goto_uses_current_map(start, target, transfers, walk):
@@ -387,7 +387,7 @@ def test_shop_missing_stock_still_collects_prices():
 def test_walk_interruption_does_not_trigger_battle_ocr_or_escape():
     task = Task.__new__(Task)
     task.npc_vision = Mock()
-    edge = {"from": "guojing.diyu_exit", "action": "walk_exit"}
+    edge = {"from": "guojing.diyu_entrance", "action": "walk_to_entrance"}
     with patch("mhxy.core.navigator.Navigator._transfer", side_effect=RuntimeError("中断")) as walk:
         with pytest.raises(RuntimeError, match="中断"):
             task._transfer(edge, "地府")

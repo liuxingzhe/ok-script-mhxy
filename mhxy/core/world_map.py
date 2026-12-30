@@ -7,6 +7,7 @@ from mhxy.core.click import check_ratio
 
 
 def is_merchant(point):
+    """用交易用途区分商人和外形相同的帮派车夫。"""
     return point["yolo_class"] == "商人" and "trade" in point["uses"]
 
 
@@ -14,16 +15,16 @@ class WorldMap:
     def __init__(self, data):
         if data["schema_version"] != 1:
             raise ValueError("不支持的地图版本")
-        self.click = data["click_defaults"]
+        self.click = data["click_defaults"]  # 各地图共用的点击范围，可由具体地点覆盖
         check_ratio(self.click["portal_click_ratio"])
         check_ratio(self.click["npc_click_ratio"])
         defaults = data["interaction_defaults"]
-        self.interactions = {}
-        self.maps = {}
-        self.names = {}
-        self.points = {}
-        self.point_scene = {}
-        self.links = defaultdict(list)
+        self.interactions = {}  # 地点 ID 到合并后的交互参数
+        self.maps = {}  # 地图 ID 到地图配置
+        self.names = {}  # 地图名称、别名和 ID 到标准 ID
+        self.points = {}  # 地点 ID 到 NPC 或传送点配置
+        self.point_scene = {}  # 地点 ID 到所属地图，区别于传送目的地
+        self.links = defaultdict(list)  # 按出发地图 ID 分组的有向路线
         for scene in data["maps"]:
             key = scene["id"]
             if key in self.maps:
@@ -71,16 +72,18 @@ class WorldMap:
             if link["action"] == "talk_transfer":
                 if not link.get("option_text") or link.get("option_match") not in {"exact", "contains"}:
                     raise ValueError(f"传送对话缺少匹配规则 {lid}")
-            elif link["action"] != "walk_exit":
+            elif link["action"] != "walk_to_entrance":
                 raise ValueError(f"未知传送方式 {lid}")
             self.links[self.point_scene[link["from"]]["id"]].append(link)
 
     def scene(self, name):
+        """按地图 ID、游戏名称或别名取得地图配置。"""
         if name not in self.names:
             raise ValueError(f"未知地图 {name}")
         return self.maps[self.names[name]]
 
     def map_radius(self, scene, target):
+        """按已标定坐标查横纵容差，未单独配置时使用默认地图格数。"""
         for point in self.scene(scene)["points"]:
             if point["position"] == list(target) and point["position_status"] == "verified":
                 return point.get("map_click_radius", self.click["map_click_radius"])
@@ -92,6 +95,7 @@ class WorldMap:
         return tuple(f"{scene['id']}.{role}" for role in scene["market_order"])
 
     def navigation(self, pid):
+        """按地点所在地图选择直接找目标、TAB 寻路或坐标寻路。"""
         scene = self.point_scene[pid]
         if not scene["supports_tab_map"]:
             return "visible"
@@ -101,19 +105,21 @@ class WorldMap:
         return mode
 
     def position(self, pid):
+        """只返回已经核实的游戏坐标，未标定时拒绝自动寻路。"""
         point = self.points[pid]
         if point["position_status"] != "verified":
             raise ValueError(f"地点坐标未确认 {pid}")
         return tuple(point["position"])
 
     def outgoing(self, key, carrying_ticket):
+        """枚举可用出发路线，持票时只允许明确开放的步行或对话传送。"""
         for link in self.links.get(key, ()):
             if link["status"] == "pending":
                 continue
             if carrying_ticket and (link.get("trading_allowed") is not True
-                                    or link["action"] not in ("walk_exit", "talk_transfer")):
+                                    or link["action"] not in ("walk_to_entrance", "talk_transfer")):
                 continue
-            if link["action"] == "walk_exit" and self.points[link["from"]]["position_status"] != "verified":
+            if link["action"] == "walk_to_entrance" and self.points[link["from"]]["position_status"] != "verified":
                 continue
             yield link
 

@@ -3,8 +3,8 @@ import re
 from pathlib import Path
 
 
-ROOT = Path(__file__).resolve().parents[2]
-default_window_title = re.compile(r"^梦幻西游\s*ONLINE\b", re.IGNORECASE)
+ROOT = Path(__file__).resolve().parents[2]  # 项目根目录，启动目录变化时仍指向同一份配置
+default_window_title = re.compile(r"^梦幻西游\s*ONLINE\b", re.IGNORECASE)  # 本机窗口匹配规则，可由 MHXY_WINDOW_TITLE 覆盖
 
 SAVE_INTERACTIONS = "all"  # all 全部，error 仅失败，off 关闭交互和传送截图
 if SAVE_INTERACTIONS not in ("all", "error", "off"):

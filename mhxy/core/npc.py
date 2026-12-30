@@ -17,11 +17,13 @@ from mhxy.core.recovery import InteractionTimeout, recover
 
 
 def trace_task(task, pid, name, attempt=0, box=None):
+    """将 NPC、尝试序号和目标框关联到本次交互记录。"""
     capture = getattr(getattr(task, "executor", None), "method", None)
     return trace_interaction(capture, pid, name, attempt, box)
 
 
 def npc_box(box, point, retry=False, *, frame=None):
+    """根据识别框和地点配置计算落点范围，重试时可收紧范围。"""
     if not isinstance(box, Box):
         return box
     key = "portal_click_ratio" if point["type"] == "portal" or box.name == "传送点" else "npc_click_ratio"
@@ -92,9 +94,10 @@ def nearby_ground(frame, box, hits, avoid=None, side=None):
 
 
 class NpcInteraction:
-    f9_used = False
+    f9_used = False  # 记录已使用的隐藏玩家操作，避免重复切换
 
     def _walk_to(self, pid):
+        """按地点配置接近 NPC，必要时处理其他玩家遮挡。"""
         scene = WORLD.point_scene[pid]["id"]
         x, y = WORLD.position(pid)
         point = WORLD.points[pid]
@@ -114,10 +117,12 @@ class NpcInteraction:
             self._hide_players()
 
     def _hide_players(self):
+        """发送隐藏玩家快捷键并标记本次操作。"""
         self.executor.interaction.press_f9()
         self.f9_used = True
 
     def _overlaps_player(self, box):
+        """根据目标框与画面中央角色的相对位置估计是否重叠。"""
         h, w = self.frame.shape[:2]
         x, y = box.center()
         return abs(x-w//2) <= 24 and h//2-80 <= y <= h//2
@@ -128,6 +133,7 @@ class NpcInteraction:
         return self._walk_beside(Box(w//2-24, h//2-80, 48, 80), side)
 
     def _walk_beside(self, box, side=None):
+        """选择目标侧面的地面落点，让角色与 NPC 错开。"""
         before = self.frame
         point = None
         for attempt in range(2):
@@ -147,6 +153,7 @@ class NpcInteraction:
                     raise
 
     def _prepare_retry(self, pid, box, *, hide=False):
+        """重新观察现场，按遮挡或重叠情况准备下一次交互。"""
         scene = WORLD.point_scene[pid]["id"]
         point = WORLD.points[pid]
         if not self.in_map(scene) or self.npc_vision.captcha(self.frame):
@@ -246,6 +253,7 @@ class NpcInteraction:
                        prepare=prepare, errors=(InteractionTimeout, TargetChanged))
 
     def _wait(self, condition, reason, timeout=8):
+        """在限定秒数内等待识别结果，超时保留失败原因。"""
         result = self.wait_until(condition, time_out=timeout, settle_time=0)
         if not result:
             capture = getattr(getattr(self, "executor", None), "method", None)
@@ -325,6 +333,7 @@ class NpcInteraction:
         return Box(x1, y1, x2 - x1, y2 - y1, name=hit["name"], confidence=hit["confidence"])
 
     def _target(self, pid, *, portal_destination=None, retry=False, probe=False, walking=False):
+        """按地点 ID 定位可交互目标，传送入口可额外指定目的地。"""
         scene = WORLD.point_scene[pid]["id"]
         point = WORLD.points[pid]
         previous = None

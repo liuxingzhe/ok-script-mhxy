@@ -31,6 +31,7 @@ class HdmiPreviewTab(CustomTab):
         self.timer.timeout.connect(self.show_result)
 
     def toggle_task(self):
+        """从 HDMI 页启动或停止正式任务。"""
         if self.job is not None:
             self.job.cancel()
             self.run_button.setEnabled(False)
@@ -68,6 +69,7 @@ class HdmiPreviewTab(CustomTab):
         self.timer.start()
 
     def read_frame(self):
+        """读取单次预览图像，返回独立副本并释放设备。"""
         capture = open_hdmi(self.executor.exit_event)
         try:
             frame = capture.get_frame()
@@ -82,6 +84,7 @@ class HdmiPreviewTab(CustomTab):
             capture.bot.close()
 
     def show_result(self):
+        """将后台读取结果或失败原因显示到页面。"""
         if not self.job.future.done():
             return
         self.timer.stop()

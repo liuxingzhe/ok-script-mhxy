@@ -466,7 +466,7 @@ def test_close_click_uses_full_region_in_hardware(edge):
 
 
 @pytest.mark.parametrize("pid", ["donghai.boatman", "changan.merchant", "vault.manager",
-                                 "guild.driver", "aolai.huaguo_exit"])
+                                 "guild.driver", "aolai.huaguo_entrance"])
 def test_world_click_accepts_background_animation(pid):
     from ok.feature.Box import Box
     from mhxy.core.npc import npc_box, WORLD

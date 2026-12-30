@@ -19,19 +19,21 @@ from mhxy.core.recovery import InteractionTimeout, TargetChanged, recover
 
 @dataclass(frozen=True)
 class TabMap:
-    scene: str
+    scene: str  # 当前展开地图的名称
     # 左下角游戏坐标原点在画面中的位置，Y 轴向上。
     origin: tuple[float, float]
-    bounds: tuple[int, int, int, int]
-    scale: tuple[float, float]
-    body: np.ndarray | None = field(default=None, compare=False, repr=False)
+    bounds: tuple[int, int, int, int]  # 地图内容在游戏画面中的左、上、右、下像素边界
+    scale: tuple[float, float]  # 横纵方向每个地图坐标单位对应的像素数
+    body: np.ndarray | None = field(default=None, compare=False, repr=False)  # 用于比较地图是否变化的采样图，不参与对象相等判断
 
     def sample(self, frame):
         # 避开标题、路径和滚动公告。保留原像素位置，地图拖动后必须重新定位。
+        """抽样地图主体的灰度像素，供后续画面核验。"""
         l, t, r, b = self.bounds
         return cv2.cvtColor(frame[t+(b-t)//4:b:3, l:r:3], cv2.COLOR_BGR2GRAY)
 
     def close_areas(self):
+        """根据地图布局和实时边界计算允许关闭的区域。"""
         left, top, right, bottom = self.bounds
         layout = "bottom_bar" if self.scene in ("长安城", "东海岩洞") else "side_bar"
         cross = close_box(CLOSE["map_cross"][layout], (right, top))
@@ -44,11 +46,13 @@ class TabMap:
         return close_areas(title, cross, *lower)
 
     def close_box_at(self, x, y, button):
+        """按鼠标按键和落点查找命中的关闭区域。"""
         for box, key in self.close_areas():
             if key == button and box.x <= x < box.x+box.width and box.y <= y < box.y+box.height:
                 return box
 
     def project(self, x, y):
+        """将游戏地图坐标投影到当前窗口，地图向上为正，画面向下为正。"""
         u = round(self.origin[0] + self.scale[0] * x)
         v = round(self.origin[1] - self.scale[1] * y)
         left, top, right, bottom = self.bounds
@@ -58,6 +62,7 @@ class TabMap:
 
 
 def changan_panel(left=48, top=110):
+    """按长安城地图内容左上角构造投影参数。"""
     right, bottom = left + 545, top + 276
     return TabMap("长安城", (left + .074, bottom - 2.436), (left, top, right, bottom), (.99216, .97797))
 
@@ -82,6 +87,7 @@ TAB_TITLES = {scene: template(f"maps/titles/{scene}.png") > 127 for scene in PAN
 
 
 def _border_panel(frame):
+    """从边框推断地图范围，仅接受唯一候选。"""
     bright = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) > 135
     # 所有标定窗口都跨过画面中部。边框外可能有亮色地形或交易窗口。
     rows = bright[:, 230:420].mean(axis=1) >= .85  # 允许光标遮住约 28 像素，仍核对两侧边框、标题和路径
@@ -131,6 +137,7 @@ def locate_tab(frame, expected=None):
 
 def _identify_tab(frame):
     # 长安城截图中标题与当前地图路径末项重复，两个锚点必须同时出现。
+    """核对地图标题和布局，返回当前地图的标定信息。"""
     hits = locations(frame, "maps/titles/长安城.png")
     if not hits:
         return _border_panel(frame)
@@ -194,6 +201,7 @@ class Walker:
         self.origin = None
 
     def frame(self):
+        """读取寻路使用的游戏画面。"""
         frame = self.capture.get_frame()
         if frame is None and not self.capture.exit_event.is_set():
             frame = self.capture.get_frame(busy_wait=1)
@@ -206,6 +214,7 @@ class Walker:
         return frame
 
     def wait(self, check, timeout, reason):
+        """在 timeout 秒内反复读取画面，失败时保留寻路原因。"""
         deadline = monotonic() + timeout
         frame = None
         while monotonic() < deadline:
@@ -239,6 +248,7 @@ class Walker:
         return self._wait_arrival(scene, x, y, tolerance, timeout=90)
 
     def _wait_arrival(self, scene, x, y, tolerance, timeout):
+        """有坐标时核对目标距离，无坐标时使用画面反馈判断。"""
         last = None
         stopped_at = monotonic()
         retried = False
@@ -274,6 +284,7 @@ class Walker:
 
     def _wait_for_map(self, scene):
         # TAB 是开关。仅在连续两帧确认仍在原场景且没有窗口时补按一次。
+        """等待目标地图面板可识别，取得实时投影参数。"""
         retry_at = monotonic() + 2
         clear = 0
 
@@ -311,6 +322,7 @@ class Walker:
         raise RuntimeError("连续多帧无法确认地图窗口")
 
     def _check_panel(self, frame, panel, scene):
+        """点击前检查地图身份、位置和遮挡。"""
         if panel is None or panel.scene != scene:
             raise RuntimeError("地图发生变化")
         if self.vision.captcha(frame) or has_window(
@@ -353,6 +365,7 @@ class Walker:
         self.close_map(recover(f"{scene}地图选点", submit, errors=TargetChanged))
 
     def close_map(self, panel):
+        """关闭当前地图后等待场景地名重新可读。"""
         def attempt(box, key, retry):
             if self._panel_frame(panel, allow_closed=True) is None:
                 return False
@@ -366,5 +379,6 @@ class Walker:
 
     @staticmethod
     def arrived(position, scene, x, y, tolerance):
+        """核对地图名称和两轴坐标偏差是否都在允许范围内。"""
         return (position is not None and position[0] == scene
                 and max(abs(position[1]-x), abs(position[2]-y)) <= tolerance)

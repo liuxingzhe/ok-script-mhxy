@@ -232,7 +232,7 @@ def test_pass_aolai_read_only_then_go_changshou(logs):
     task._open_shop.return_value = {"盐": 0, "酒": 1}
     task._quotes.return_value = {"盐": 6500, "酒": 4200}
     with patch.object(ps.Navigator, "_transfer") as move:
-        ps.Task._transfer(task, {"from": "aolai.huaguo_exit"}, "花果山")
+        ps.Task._transfer(task, {"from": "aolai.huaguo_entrance"}, "花果山")
         move.assert_called_once()
     ps.Task._sample_aolai(task)
     task._open_shop.assert_called_once_with("aolai.merchant")

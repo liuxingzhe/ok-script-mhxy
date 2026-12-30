@@ -23,6 +23,7 @@ def single_window(vision, full, *, rescan=False):
 
 
 def locations(frame, name, threshold=.94, *, rows=None, cols=None):
+    """返回超过阈值的模板峰值位置，支持限制搜索行列。"""
     image = template(name)[:rows, :cols]
     h, w = image.shape[:2]
     if frame.shape[0] < h or frame.shape[1] < w:
@@ -46,6 +47,7 @@ class _FrameResult:
         self.frame = None
 
     def get(self, frame, compute):
+        """仅在同一只读原帧和同一裁剪区域内复用计算结果。"""
         if frame.flags.writeable:
             return compute(frame)
         root = frame if frame.base is None else frame.base
@@ -61,14 +63,15 @@ class _FrameResult:
 
 @dataclass(frozen=True)
 class TerrainOverlay:
-    origin: tuple
-    stamp: float
-    number: int
-    name: str
-    matches: tuple
-    center: tuple | None
+    origin: tuple  # 识别时游戏窗口的全屏原点
+    stamp: float  # 采样时刻，使用单调时钟秒数
+    number: int  # 对应的 HDMI 帧号
+    name: str  # 本次定位的入口名称
+    matches: tuple  # 各地形模板的匹配分数和命中区域
+    center: tuple | None  # 由地形推算的光圈中心，无法确认时为 None
 
     def visible(self, origin, number, now):
+        """窗口移动或识别结果过期时隐藏旧的地形标记。"""
         return self.origin == origin and self.number <= number and 0 <= now-self.stamp <= .35
 
 
@@ -195,20 +198,24 @@ class Vision:
 
     @cached_property
     def model(self):
+        """延迟加载本地 NPC 检测权重。"""
         from ultralytics import YOLO
         return YOLO(str(ASSETS / "models" / "best.pt"))
 
     def warmup_yolo(self):
+        """用空白游戏帧完成首次推理初始化。"""
         with self._predict_lock:
             self.model.predict(np.zeros((480, 640, 3), np.uint8), verbose=False)
 
     def detect(self, frame, *, windows_only=False):
+        """按需只检测窗口，返回检测结果副本以免改动缓存。"""
         hits = self._panels.get(frame, window_hits)
         if not hits and not windows_only:
             hits = self._hits.get(frame, self._detect)
         return [hit.copy() for hit in hits]
 
     def _detect(self, frame):
+        """推理场景目标，排除由模板单独处理的光标和窗口。"""
         with self._predict_lock:
             result = self.model.predict(frame, conf=.5, verbose=False)[0]
         return [dict(name=name, confidence=float(score),
@@ -217,6 +224,7 @@ class Vision:
                 if (name := result.names[int(label)].strip()) != "光标" and not name.endswith("窗口")]
 
     def draw_debug(self, frame, data):
+        """在副本上绘制识别结果，避免标记影响下一次识别。"""
         image = frame.copy()
         for hit in data["hits"].values():
             x, y, right, bottom = hit["xyxy"]
@@ -234,6 +242,7 @@ class Vision:
         return self._window.get(full, self._find_windows)
 
     def _find_windows(self, full, rescan=False):
+        """优先核对上次标题位置，必要时重新搜索完整窗口。"""
         name = "window_tab_logo.png"
         if self._last_title is not None and not rescan:
             x, y = self._last_title
@@ -257,6 +266,7 @@ class Vision:
 
     @staticmethod
     def _window_at(full, x, y):
+        """用标题图标偏移计算内容区，拒绝超出全屏的裁剪。"""
         width, height = WINDOW
         left, top = x + TITLE_OFFSET[0], y + TITLE_OFFSET[1]
         if left < 0 or top < 0 or left + width > full.shape[1] or top + height > full.shape[0]:
@@ -275,6 +285,7 @@ class Vision:
         return dict(left=left, top=top, width=width, height=height, frame=crop)
 
     def goods_icon(self, frame, item):
+        """仅在商品图标唯一匹配时返回裁剪区域内的中心点。"""
         from mhxy.config.goods import REFERENCE_PRICES
         if not any(item in items for items in REFERENCE_PRICES.values()):
             return None
@@ -293,6 +304,7 @@ class Vision:
         return hits[0][0] + w//2, hits[0][1] + h//2
 
     def dialog_box(self, frame, option):
+        """在对话选项区域匹配模板，返回游戏画面内的文字框。"""
         from ok.feature.Box import Box
         fixed = {
             "送我到赤水洲": "to_chishui_640x480_80_270",
@@ -325,10 +337,12 @@ class Vision:
 
     def is_battle_scene(self, frame):
         # 右侧战斗菜单有展开和精简两种布局。
+        """根据战斗菜单文字判断当前场景。"""
         menu = "".join(self.texts(frame[:, 505:])).replace(" ", "")
         return "逃跑" in menu or ("捕捉" in menu and "自动" in menu)
 
     def escape_button(self, frame):
+        """通过相邻战斗选项核对逃跑按钮位置。"""
         result = self.reader(frame[:, 505:], use_det=True, use_cls=False, use_rec=True)
         if getattr(result, "boxes", None) is None:
             return None
@@ -342,6 +356,7 @@ class Vision:
 
     @cached_property
     def reader(self):
+        """延迟初始化本地 OCR 引擎。"""
         from rapidocr import RapidOCR
         # 默认把短边放大到 736，40×238 的提示条会变成万像素宽。
         return RapidOCR(params={"Det.limit_side_len": 224,
@@ -349,9 +364,11 @@ class Vision:
                                 "EngineConfig.onnxruntime.inter_op_num_threads": 1})
 
     def texts(self, frame):
+        """读取指定图像的文字列表，同帧同区域复用结果。"""
         return list(self._text_cache.get(frame, self._texts))
 
     def _texts(self, frame):
+        """执行 OCR 并过滤低置信度文字。"""
         result = self.reader(frame, use_det=True, use_cls=False, use_rec=True)
         if not result.txts:
             return []
@@ -359,10 +376,12 @@ class Vision:
 
     @cached_property
     def map_font(self):
+        """从地图名称模板构建用于匹配的字形表。"""
         return {key: (image > 127).astype(np.uint8)
                 for key, image in template_group("maps/names").items()}
 
     def read_location(self, frame):
+        """返回地图名和可选坐标，未确认地图时返回 None。"""
         return self._location.get(frame, self._read_location)
 
     def _read_map_label(self, frame):
@@ -386,6 +405,7 @@ class Vision:
         return name, 55-width//2-x
 
     def _read_location(self, frame):
+        """在左上角区域识别地图名和坐标，允许仅显示地名。"""
         header = self._map_label.get(frame, self._read_map_label)
         if not header or header[1] is None:
             return header
@@ -405,10 +425,12 @@ class Vision:
         return name, (int(a), int(b))
 
     def read_scene(self, frame):
+        """只取当前地图名，不要求画面含坐标。"""
         header = self._map_label.get(frame, self._read_map_label)
         return header[0] if header else None
 
     def read_position(self, frame):
+        """仅在坐标可读时返回地图名、X 和 Y。"""
         location = self.read_location(frame)
         if location and location[1] is not None:
             return (location[0], *location[1])
@@ -425,5 +447,6 @@ class Vision:
         return values[0] if len(values) >= 2 and len(set(values)) == 1 else None
 
     def captcha(self, frame):
+        """检查是否出现需要人工处理的验证提示。"""
         return (bool(locations(frame, "paoshang/captcha_buttons.png", .80))
                 or any("请鼠标点选移动着的" in s for s in self.texts(frame[129:169, 134:372])))

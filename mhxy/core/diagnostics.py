@@ -20,6 +20,7 @@ from mhxy.core.ui_windows import shop_origin
 
 
 def _screenshot_folder(label, directory="screenshots"):
+    """用时间和事件名称创建本次采集目录。"""
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     folder = ROOT / "mhxy/logs" / directory / f"{stamp}_{label}"
     folder.mkdir(parents=True)
@@ -27,6 +28,7 @@ def _screenshot_folder(label, directory="screenshots"):
 
 
 def save_timeout(frame, reason, vision):
+    """保留超时画面及原因，采集失败时保留原异常。"""
     if not isinstance(frame, np.ndarray):
         return
     try:
@@ -76,11 +78,13 @@ class InteractionTrace:
             self.target(box)
 
     def target(self, box, capture=None):
+        """记录目标框的游戏画面坐标和识别置信度。"""
         if capture is not None and capture.decision_frame is not self.frames.get("before"):
             self.snapshot("before", capture)
         self.data.update(检测框xywh=[box.x, box.y, box.width, box.height], 置信度=box.confidence)
 
     def snapshot(self, stage, capture):
+        """记录指定交互阶段的画面和相对耗时。"""
         frame = capture.decision_frame
         if not isinstance(frame, np.ndarray) or frame.shape[:2] != WINDOW[::-1]:
             return
@@ -90,6 +94,7 @@ class InteractionTrace:
                                "记录时间ms": round((monotonic()-self.start)*1000)}
 
     def save(self, capture, error):
+        """按截图策略写入交互结果及现场信息。"""
         if capture.decision_frame is not self.frames.get("before"):
             self.snapshot("result", capture)
         status = "成功" if error is None else "失败"
@@ -119,6 +124,7 @@ class InteractionTrace:
 
 @contextmanager
 def trace_interaction(capture, pid, name, attempt=0, box=None):
+    """将同一次 NPC 或传送交互的多个阶段归入同一记录。"""
     if SAVE_INTERACTIONS == "off" or not isinstance(getattr(capture, "decision_frame", None), np.ndarray):
         yield
         return
@@ -146,6 +152,7 @@ _running = ContextVar("mhxy_task", default=None)
 
 
 def monitor_run(run):
+    """关联当前任务上下文，供异常采集获取运行现场。"""
     @wraps(run)
     def monitored(task, *args, **kwargs):
         token = _running.set(task if getattr(task, "npc_vision", None) is not None else None)
@@ -171,6 +178,7 @@ class Incident:
         self.path = None
 
     def _write(self, status, **fields):
+        """按事件编号追加异常或恢复结果，供后续统计。"""
         now = datetime.now()
         row = dict(时间=now.isoformat(" ", timespec="milliseconds"), 编号=self.uid,
                    操作=self.label, 结果=status, 失败次数=self.count, **fields)
@@ -178,6 +186,7 @@ class Incident:
             out.write(json.dumps(row, ensure_ascii=False, default=str) + "\n")
 
     def failure(self, error):
+        """在恢复动作前保留异常原因和现场。"""
         task = _running.get()
         if task is None:
             return
@@ -224,6 +233,7 @@ class Incident:
             logging.exception("记录异常现场失败")
 
     def finish(self, status, error=None):
+        """记录恢复结果，关联到先前的异常事件。"""
         if self.path:
             try:
                 self._write(status, 耗时ms=round((monotonic()-self.start)*1000),
