@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from mhxy.core.records import latest_trade, migrate_records, price_book, save_trade
+from mhxy.core.records import latest_trade, local_time, migrate_records, price_book, save_trade
 from mhxy.task import paoshang as ps
 
 
@@ -268,12 +268,13 @@ def test_data_migration_and_history_fallback(tmp_path):
     assert latest_trade(folder)["持货"] == {"纸钱": None}
 
 
-def test_comparisons_keep_other_maps(logs):
+def test_latest_keeps_other_maps_in_same_cycle(logs):
     folder = logs / "prices"
-    for key, price in [("diyu", 3000), ("changan", 6100), ("diyu", 2800)]:
-        ps.save_comparison(folder, key, {"单价": price})
-    assert json.loads((folder / "comparison.json").read_text("utf8")) == {
-        "diyu": {"单价": 2800}, "changan": {"单价": 6100}}
+    for key, scene, item, price in [("diyu", "地府", "纸钱", 3000), ("changan", "长安城", "佛珠", 6100),
+                                    ("diyu", "地府", "纸钱", 2800)]:
+        ps.save_price(folder, 120, "test", key + ".merchant", scene, scene + "商人", item, price, False, None)
+    assert ps.shelf_prices(folder, "diyu.merchant", 120) == {"纸钱": 2800}
+    assert ps.shelf_prices(folder, "changan.merchant", 120) == {"佛珠": 6100}
 
 
 def test_price_cycle_migrates_old_snapshot_and_expires(logs):
@@ -307,16 +308,16 @@ def test_grouped_snapshot_keeps_sell_only_goods_out_of_shelf(logs):
     folder.mkdir(parents=True)
     pid = "diyu.merchant"
     old = {ps.period(120): {"地府": {"地府商人": {
-        "商人ID": pid, "买价": {"纸钱": {"单价": 2800, "记录时间": ps.local_time(100)}},
-        "卖价": {"香油": {"单价": 4300, "记录时间": ps.local_time(110)}}}}}}
+        "商人ID": pid, "买价": {"纸钱": {"单价": 2800, "记录时间": local_time(100)}},
+        "卖价": {"香油": {"单价": 4300, "记录时间": local_time(110)}}}}}}
     path = folder / "latest.json"
     path.write_text(json.dumps(old), encoding="utf8")
     ps.record_price("test", pid, "纸钱", 2300, True)
     items = json.loads(path.read_text("utf8"))[ps.period(120)]["地府"]["地府商人"]["商品"]
-    assert items["香油"]["单价"] is None
+    assert "单价" not in items["香油"]
     assert items["香油"]["回收价"]["时间未知"]["价格"] == 4300
-    assert items["纸钱"]["单价时间"] == ps.local_time(100)
-    assert items["纸钱"]["回收价"]["二刷后"]["记录时间"] == ps.local_time(120)
+    assert "单价时间" not in items["纸钱"]
+    assert items["纸钱"]["回收价"]["二刷后"]["价格"] == 2300
     assert ps.shelf_prices(folder, pid, 120) == {"纸钱": 2800}
 
 
@@ -478,7 +479,10 @@ def test_complete_shelf_after_restart(logs):
     with patch.object(records, "_daily_prices", side_effect=AssertionError):
         shop = price_book(folder, 120, ps.SECOND_REFRESH)["diyu.merchant"]
         assert shop["买价"] == {"纸钱": 2800}
-        assert shop["库存"] == {"纸钱": 40}
+        assert "库存" not in shop
+        latest = records.cycle_prices(folder, ps.period(120))["地府"]["地府商人"]
+        assert set(latest) == {"商人ID", "商品"}
+        assert latest["商品"]["纸钱"] == {"单价": 2800}
         assert shop["卖价"] == {"布": 4000}
         assert not price_book(folder, 120, "05:00", selling=True)
 
@@ -570,11 +574,91 @@ def test_sale_price_drop_requotes_before_submit(logs):
     assert price_book(logs / "prices", 120, ps.SECOND_REFRESH, selling=True)[pid]["卖价"]["纸钱"] == 3100
 
 
-@pytest.mark.parametrize("start,end,selling", [(609, 611, False), (82, 84, True)])
+@pytest.mark.parametrize("selling", [False, True])
+@pytest.mark.parametrize("start,end", [(609, 611), (82, 84)])
 def test_stale_window_does_not_seed_new_prices(logs, start, end, selling):
     with patch.object(ps, "time", return_value=end):
         ps.record_price("test", "diyu.merchant", "纸钱", 2800, selling, since=start)
     assert not (logs / "prices/latest.json").exists()
+
+
+@pytest.mark.parametrize("start,end", [(590, 612), (60, 85)])
+def test_refresh_during_dialog_reopens_before_reading(logs, monkeypatch, start, end):
+    task = Mock(ticket_id="test")
+    task._shop.side_effect = lambda *a, **kw: ps.Task._shop(task, *a, **kw)
+    task._open_shop.return_value = {"佛珠": 0}
+    task._quotes.side_effect = [{"佛珠": 6100}, {"佛珠": 6200}]
+    task._purchase.return_value = 42000
+    monkeypatch.setattr(ps, "SECOND_REFRESH", "01:23")
+    monkeypatch.setattr(ps, "time", lambda: start)
+
+    def state(pid):
+        monkeypatch.setattr(ps, "time", lambda: end)
+        return 42000, {}
+
+    task._shop_state.side_effect = state
+    ps.Task._market(task, "changan", "地府")
+    visits = [call.args[0] for call in task._open_shop.call_args_list]
+    assert visits == ["changan.goods_merchant", "changan.goods_merchant", "changan.merchant"]
+    assert task._close_shop.call_count == 2
+    assert task._quotes.call_count == 2
+    assert all(call.kwargs["since"] == end for call in task._quotes.call_args_list)
+    assert price_book(logs / "prices", end, ps.SECOND_REFRESH)["changan.goods_merchant"]["买价"] == {"佛珠": 6100}
+
+
+@pytest.mark.parametrize("start,end", [(590, 612), (60, 85)])
+def test_refresh_before_buy_confirm_requotes_without_old_click(logs, monkeypatch, start, end):
+    task = Mock(ticket_id="test")
+    task._market.side_effect = lambda *a, **kw: ps.Task._market(task, *a, **kw)
+    task._purchase.side_effect = lambda *a: ps.Task._purchase(task, *a)
+    task._shop.return_value = ({"纸钱": 2800}, 42000, {}, {}, {}, {"纸钱": 0})
+    task._quote.return_value = 2800
+    monkeypatch.setattr(ps, "SECOND_REFRESH", "01:23")
+    monkeypatch.setattr(ps, "time", lambda: start)
+
+    def prepare(*args, **kwargs):
+        monkeypatch.setattr(ps, "time", lambda: end)
+        return True
+
+    task.wait_until.side_effect = prepare
+    task._buy_max.side_effect = lambda *a: ps.Task._buy_max(task, *a) if task._buy_max.call_count == 1 else 0
+    with patch.object(ps, "shop_origin", return_value=(0, 0)), patch.object(ps, "select_max"):
+        task._market("diyu", "北俱芦洲")
+    assert task._market.call_count == 2
+    assert [call.args[-1] for call in task._buy_max.call_args_list] == [start, end]
+    task._click_once.assert_not_called()
+
+
+@pytest.mark.parametrize("start", [73, 600])
+@pytest.mark.parametrize("cash,price", [(1000, 3750), (145000, 2500)])
+def test_rush_sells_only_high_or_finishing_cargo(logs, monkeypatch, start, cash, price):
+    monkeypatch.setattr(ps, "time", lambda: start)
+    monkeypatch.setattr(ps, "SECOND_REFRESH", "01:23")
+    task = Mock(ticket_id="test")
+    cargo = {"纸钱": (1, 2), "夜明珠": (2, 1)}
+    task._shop.return_value = {}, cash, {}, cargo, {"纸钱": price, "夜明珠": 4000}, {}
+    ps.Task._market(task, "beiju", None)
+    task.sleep.assert_not_called()
+    task._shop.assert_called_once()
+    task._sell.assert_called_once()
+    assert task._sell.call_args.args[2] == {"纸钱": {"商人": "北俱货商", "单价": price}}
+
+
+@pytest.mark.parametrize("start", [73, 600])
+def test_low_bid_waits_then_reopens_and_compares(logs, monkeypatch, start):
+    monkeypatch.setattr(ps, "time", lambda: start)
+    monkeypatch.setattr(ps, "SECOND_REFRESH", "01:23")
+    task = Mock(ticket_id="test")
+    task.sleep.side_effect = lambda seconds: monkeypatch.setattr(ps, "time", lambda: start + seconds)
+    task._shop.side_effect = [({}, 1000, {}, {"纸钱": (1, 2)}, {"纸钱": p}, {})
+                              for p in (3749, 4500, 4900)]
+    ps.Task._market(task, "beiju", None)
+    task.sleep.assert_called_once_with(12)
+    assert [c.args[0] for c in task._shop.call_args_list] == [
+        "beiju.goods_merchant", "beiju.goods_merchant", "beiju.merchant"]
+    assert task._close_shop.call_count == 2
+    task._sell.assert_called_once()
+    assert task._sell.call_args.args[2]["纸钱"]["单价"] == 4900
 
 
 def test_reuse_selected_item(logs):

@@ -1,7 +1,8 @@
 """交易决策只依赖报价和时间，不操作游戏。金额单位为两。"""
 from dataclasses import dataclass
 
-from mhxy.config.goods import BONUS_PERCENT, CAPACITY, REFERENCE_PRICES, TRAVEL_SECONDS, can_buy
+from mhxy.config.goods import (BONUS_PERCENT, CAPACITY, REFERENCE_PRICES, RUSH_SELL_PERCENT,
+                               TICKET_GOAL, TRAVEL_SECONDS, can_buy)
 
 
 def market_cycle(timestamp):
@@ -24,10 +25,10 @@ def phase(timestamp, seconds, second_refresh):
     return "跨二刷" if elapsed + seconds >= refresh else "二刷前"
 
 
-def quote_valid(start, now, second_refresh, *, selling=False):
-    """买价只看大刷，回收价还要处在同一二刷阶段。"""
+def quote_valid(start, now, second_refresh):
+    """已开的交易窗口不会跟随大刷或二刷更新。"""
     return (market_cycle(start) == market_cycle(now)
-            and (not selling or phase(start, now-start, second_refresh) != "跨二刷"))
+            and phase(start, 0, second_refresh) == phase(now, 0, second_refresh))
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,16 @@ class Order:
     @property
     def total(self):
         return self.price * self.quantity if self.quantity is not None else None
+
+
+def rush_sale(item, price, quantity, cash):
+    """刷新前只抢卖能交票或达到高价线的货物。"""
+    if not price or price <= 0:
+        return False
+    if quantity and cash + quantity * price >= TICKET_GOAL:
+        return True
+    base = next((goods[item] for goods in REFERENCE_PRICES.values() if item in goods), None)
+    return base is not None and price * 100 >= base * RUSH_SELL_PERCENT
 
 
 def best_sale(quotes, item, quantity):

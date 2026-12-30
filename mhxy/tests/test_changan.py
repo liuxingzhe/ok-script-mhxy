@@ -7,6 +7,7 @@ import pytest
 
 from mhxy.core.world_map import WORLD
 from mhxy.core.npc import InteractionTimeout
+from mhxy.core.records import latest_trade, period, price_book
 from mhxy.task.paoshang import Task, compare_prices, selected_price, select_max
 from ok.feature.Box import Box
 
@@ -155,8 +156,6 @@ def test_refresh_restarts_at_current_merchant(tmp_path):
 
 
 def test_second_shop_timeout_keeps_first_quote(tmp_path):
-    from mhxy.core.records import price_book
-
     task = Mock(ticket_id=None)
     history = tmp_path / "mhxy/data/prices"
 
@@ -179,12 +178,13 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
     restarted._shop.return_value = ({"佛珠": 6700}, 40000, {"佛珠": 90}, {}, {}, {"佛珠": 0})
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.time", return_value=594):
         prices = Task._market(restarted, "changan", "地府")
-    restarted._shop.assert_called_once_with("changan.merchant", None, selling=False, slots=None)
+    restarted._shop.assert_called_once_with("changan.merchant", None, selling=False, since=594, slots=None)
     assert prices["佛珠"]["低价方"] == "长安货商"
-    report = json.loads((history / "comparison.json").read_text(encoding="utf8"))["changan"]
-    assert report["银票"] == 40000
-    assert report["长安货商库存时间"] != report["长安商人库存时间"]
-    assert report["行囊高价方"] == {}
+    assert list(history.glob("*.json")) == [history / "latest.json"]
+    assert latest_trade(history.parent / "trades")["银票"] == 40000
+    book = price_book(history, 594, None)
+    assert book["changan.goods_merchant"]["买价"] == {"佛珠": 6500}
+    assert book["changan.merchant"]["买价"] == {"佛珠": 6700}
     assert restarted._purchase.call_args.args[2] == 40000
 
 
@@ -203,8 +203,8 @@ def test_route_order_and_no_repeat_ticket(tmp_path):
             task._resume.side_effect = lambda: Task._resume(task)
             task._buy_goods.side_effect = lambda scene: Task._buy_goods(task, scene)
             Task.run(task)
-            report = json.loads((tmp_path / "mhxy/data/prices/comparison.json").read_text("utf8"))["diyu"]
-            assert report["比价"]["纸钱"]["低价方"] == "地府货商"
+            book = price_book(tmp_path / "mhxy/data/prices", 100, None)
+            assert book["diyu.goods_merchant"]["买价"]["纸钱"] < book["diyu.merchant"]["买价"]["纸钱"]
             if has_ticket:
                 task._receive_ticket.assert_not_called()
             else:
@@ -304,7 +304,7 @@ def test_talk_orders_navigation_dialog_and_confirmation():
 
 
 @pytest.mark.parametrize("refresh, later, visits", [
-    ("05:10", 309, 1), ("05:10", 310, 1), ("05:10", 610, 2), (None, 200, 1),
+    ("05:10", 294, 1), ("05:10", 310, 1), ("05:10", 610, 2), (None, 200, 1),
 ])
 def test_price_history(tmp_path, refresh, later, visits):
     with patch("mhxy.task.paoshang.ROOT", tmp_path), patch("mhxy.task.paoshang.SECOND_REFRESH", refresh):
@@ -324,9 +324,9 @@ def test_price_history(tmp_path, refresh, later, visits):
             assert entry["买价"] == {"佛珠": 6200}
             assert entry["卖价"] == {}
         files = list((tmp_path / "mhxy/data/prices/history").glob("*.jsonl"))
-        report = json.loads((tmp_path / "mhxy/data/prices/comparison.json").read_text(encoding="utf8"))["changan"]
-        assert report["报价时间"] == datetime.fromtimestamp(later).strftime("%Y-%m-%d %H:%M:%S")
-        assert report["长安商人库存时间"] == datetime.fromtimestamp(100 if visits == 1 else later).strftime("%Y-%m-%d %H:%M:%S")
+        latest = json.loads((tmp_path / "mhxy/data/prices/latest.json").read_text("utf8"))
+        assert list(latest) == [period(later)]
+        assert len(latest[period(later)]["长安城"]) == 2
         assert len(files) == 1
         rows = [json.loads(line) for line in files[0].read_text(encoding="utf8").splitlines()]
         assert len(rows) == 2 + visits
@@ -595,13 +595,13 @@ def test_sale_clicks_right_side_once(tmp_path):
     assert len(next((folder / "history").glob("*.jsonl")).read_text(encoding="utf8").splitlines()) == 1
 
 
-@pytest.mark.parametrize("instant, selling, expected", [
-    (595, False, 17), (594, False, 0), (80, True, 5), (80, False, 0),
+@pytest.mark.parametrize("instant, expected", [
+    (595, 17), (594, 0), (80, 5),
 ])
-def test_refresh_wait(instant, selling, expected):
+def test_refresh_wait(instant, expected):
     from mhxy.task.paoshang import refresh_wait
     with patch("mhxy.task.paoshang.SECOND_REFRESH", "01:23"):
-        assert refresh_wait(instant, selling) == expected
+        assert refresh_wait(instant) == expected
 
 
 def test_near_refresh_closes_before_wait_and_reopens(tmp_path):

@@ -178,16 +178,9 @@ def save_trade(folder, now, ticket, action, **fields):
     append_record(folder, now, **state)
 
 
-def save_comparison(folder, key, report):
-    path = folder / "comparison.json"
-    reports = _read_snapshot(path)
-    reports[key] = report
-    write_latest(folder, reports, path.name)
-
-
-def write_latest(folder, data, filename="latest.json"):
+def write_latest(folder, data):
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / filename
+    target = folder / "latest.json"
     temp = target.with_suffix(".tmp")
     temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
     temp.replace(target)
@@ -195,17 +188,15 @@ def write_latest(folder, data, filename="latest.json"):
 
 
 def _update_item(shop, item, side, observation):
-    row = shop["商品"].setdefault(item, {
-        "单价": None, "单价时间": None, "回收价": {"二刷前": None, "二刷后": None},
-    })
+    row = shop["商品"].setdefault(item, {})
     if side == "买价":
+        if "单价" not in row:
+            shop["待补采"] = True
         row["单价"] = observation["单价"]
-        row["单价时间"] = observation.get("记录时间")
         return
     stage = observation.get("阶段") or "时间未知"
-    row["回收价"][stage] = {
-        "价格": observation["单价"], "记录时间": observation.get("记录时间"),
-        "二刷设置": observation.get("二刷设置"),
+    row.setdefault("回收价", {})[stage] = {
+        "价格": observation["单价"], "二刷设置": observation.get("二刷设置"),
     }
 
 
@@ -219,6 +210,18 @@ def cycle_prices(folder, cycle):
     for shops in maps.values():
         for name, shop in list(shops.items()):
             if "商品" in shop:
+                if "库存" in shop or any("单价时间" in data for data in shop["商品"].values()):
+                    # 旧版没有货架的零散报价只能补采，不能直接用于整店比价。
+                    converted = {"商人ID": shop["商人ID"], "商品": {}}
+                    for item, data in shop["商品"].items():
+                        if data.get("单价") is not None:
+                            _update_item(converted, item, "买价", data)
+                        for stage, quote in data.get("回收价", {}).items():
+                            if quote:
+                                _update_item(converted, item, "卖价", dict(quote, 阶段=stage, 单价=quote["价格"]))
+                    if shop.get("货架"):
+                        converted.pop("待补采", None)
+                    shops[name] = converted
                 continue
             converted = {"商人ID": shop["商人ID"], "商品": {}}
             for side in ("买价", "卖价"):
@@ -236,16 +239,19 @@ def shelf_prices(folder, pid, now):
     for shops in cycle_prices(folder, period(now)).values():
         for shop in shops.values():
             if shop["商人ID"] == pid:
-                return {item: row["单价"] for item, row in shop["商品"].items() if row["单价"] is not None}
+                return _buy_prices(shop)
     return {}
+
+
+def _buy_prices(shop):
+    return {item: row["单价"] for item, row in shop["商品"].items() if "单价" in row}
 
 
 def save_price(folder, now, ticket, pid, scene, name, item, price, selling, refresh):
     """最新行情按大刷、地图、商人分组。历史逐笔追加。"""
     cycle = period(now)
     side = "卖价" if selling else "买价"
-    observation = dict(单价=int(price), 记录时间=local_time(now),
-                       阶段=phase(now, 0, refresh), 二刷设置=refresh)
+    observation = dict(单价=int(price), 阶段=phase(now, 0, refresh), 二刷设置=refresh)
     append_record(folder, now, 来源="实读", 票号=ticket, 大刷=cycle, 商人ID=pid, 地图=scene,
                   商人=name, 商品=item, 方向=side, **observation)
     maps = cycle_prices(folder, cycle)
@@ -255,19 +261,23 @@ def save_price(folder, now, ticket, pid, scene, name, item, price, selling, refr
 
 
 def save_shop(folder, now, **row):
-    """整店采价完成后才标记货架，零散报价只能用来补采。"""
+    """整店采价完成后才参与比价。"""
+    row.pop("库存", None)
     append_record(folder, now, 来源="整店", **row)
     maps = cycle_prices(folder, row["大刷"])
     shop = maps.setdefault(row["地图"], {}).setdefault(
         row["商人"], {"商人ID": row["商人ID"], "商品": {}})
-    stamp = local_time(now)
+    if row["买价"]:
+        for item in shop["商品"].keys() - row["买价"].keys():
+            data = shop["商品"][item]
+            data.pop("单价", None)
+            if not data:
+                del shop["商品"][item]
     for side in ("买价", "卖价"):
         for item, price in row[side].items():
-            _update_item(shop, item, side, dict(单价=price, 记录时间=stamp,
-                         阶段=row["阶段"], 二刷设置=row["二刷设置"]))
+            _update_item(shop, item, side, dict(单价=price, 阶段=row["阶段"], 二刷设置=row["二刷设置"]))
     if row["买价"]:
-        shop["货架"] = list(row["买价"])
-    shop.update(库存=row["库存"], 记录时间=stamp)
+        shop.pop("待补采", None)
     write_latest(folder, {row["大刷"]: maps})
 
 
@@ -309,16 +319,14 @@ def price_book(folder, start, refresh, *, selling=False):
         for shops in maps.values():
             for shop in shops.values():
                 items = shop["商品"]
-                buy = {k: items[k]["单价"] for k in shop.get("货架", ()) if items.get(k, {}).get("单价")}
+                buy = {} if shop.get("待补采") else _buy_prices(shop)
                 sell = {}
-                stamp = shop.get("记录时间") or ""
                 for item, data in items.items():
-                    quote = data["回收价"].get(stage)
+                    quote = data.get("回收价", {}).get(stage)
                     if refresh and quote and quote["二刷设置"] == refresh:
                         sell[item] = quote["价格"]
-                        stamp = max(stamp, quote["记录时间"] or "")
                 if (selling and sell) or (not selling and buy):
-                    book[shop["商人ID"]] = dict(买价=buy, 卖价=sell, 库存=shop.get("库存", {}), 记录时间=stamp)
+                    book[shop["商人ID"]] = dict(买价=buy, 卖价=sell)
         return book
     # 旧版本只有流水时兜底。午夜前一轮延续到次日 00:00:10。
     for day in dict.fromkeys((cycle[:10], local_time(start)[:10])):
@@ -326,16 +334,13 @@ def price_book(folder, start, refresh, *, selling=False):
         for row in _daily_prices(path).get(cycle, ()):
             if selling and (not refresh or row["二刷设置"] != refresh or row["阶段"] != stage):
                 continue
-            entry = book.setdefault(row["商人ID"], {"卖价": {}, "买价": {}, "库存": {}})
+            entry = book.setdefault(row["商人ID"], {"卖价": {}, "买价": {}})
             if row.get("来源") == "实读":
                 if selling and row["方向"] == "卖价":
                     entry["卖价"][row["商品"]] = row["单价"]
-                    entry["记录时间"] = row["记录时间"]
                 elif row["方向"] == "买价" and row["商品"] in entry["买价"]:
                     entry["买价"][row["商品"]] = row["单价"]
                 continue
-            entry["库存"] = row["库存"].copy()
-            entry["记录时间"] = row["记录时间"]
             if row["买价"]:
                 entry["买价"] = row["买价"].copy()
             if refresh and row["二刷设置"] == refresh and row["阶段"] == stage:
