@@ -1,11 +1,13 @@
 import re
 from collections import deque
 
+from ok.feature.Box import Box
+
 from mhxy.config.ids import 传送点
-from mhxy.core.world_map import WORLD
+from mhxy.core.world_map import WORLD, is_merchant
 from mhxy.core.click import DIALOG, dialog_roi
 from mhxy.core.mouse import TargetChanged
-from mhxy.core.vision import diyu_entrance_visible
+from mhxy.core.vision import diyu_entrance_visible, terrain_portal
 from mhxy.core.npc import NpcInteraction, trace_task
 from mhxy.core.diagnostics import Incident
 from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, recover
@@ -60,6 +62,39 @@ class Navigator(NpcInteraction):
         return self.current_map() or self._wait(
             stable(self.current_map), "未确认起点地图，请检查左上角地图名称", timeout=3)
 
+    def _visible_npc(self, pid):
+        """同类商人先核对姓名。屏幕边缘的目标也可用，但不能沿用移动前的框。"""
+        if self.npc_vision is None or WORLD.points[pid]["type"] != "npc":
+            return None
+        self.next_frame()
+        point = WORLD.points[pid]
+        scene = WORLD.point_scene[pid]["id"]
+        if not self.in_map(scene):
+            return None
+        label = point["yolo_class"]
+        first = self._npc(point["name"], label) if is_merchant(point) else self._npc(label)
+        if not isinstance(first, Box):
+            return None
+        self.sleep(.2)
+        self.next_frame()
+        current = self._npc(label) if self.in_map(scene) else None
+        if current and max(abs(a-b) for a, b in zip(first.center(), current.center())) <= 4:
+            return current
+        return None
+
+    def _near_portal(self, pid):
+        """光圈外观相同，先用地形或人物位置排除其他出口。"""
+        scene = WORLD.point_scene[pid]
+        self.next_frame()
+        if not self.in_map(scene["id"]):
+            return False
+        terrain = WORLD.points[pid].get("terrain")
+        if terrain and terrain_portal(self.frame, terrain) is not None:
+            return True
+        pos = self.npc_vision.read_position(self.frame) if self.npc_vision else None
+        return (isinstance(pos, tuple) and pos[0] == scene["name"]
+                and max(abs(a-b) for a, b in zip(pos[1:], WORLD.position(pid))) <= 12)
+
     def _approach(self, pid):
         scene = WORLD.point_scene[pid]["id"]
         mode = WORLD.navigation(pid)
@@ -67,6 +102,8 @@ class Navigator(NpcInteraction):
             return self._target(pid)
 
         def approach(attempt):
+            if visible := self._visible_npc(pid):
+                return visible
             if attempt == 0 and mode == "coordinate":
                 located = self._walk_to(pid)
                 return located if located is not None else self._target(pid)
@@ -126,17 +163,6 @@ class Navigator(NpcInteraction):
             else:
                 break
         if point:
-            if not route and WORLD.navigation(target) == "tab" and "trade" in point["uses"]:
-                self.next_frame()
-                nearby = self._npc(point["name"], point["yolo_class"]) if self.in_map(goal) else None
-                if nearby:
-                    x, y = nearby.center()
-                    h, w = self.frame.shape[:2]
-                    if abs(x-w//2) <= w//5 and abs(y-h//2) <= h//4:
-                        try:
-                            return self._target(target)
-                        except InteractionTimeout:
-                            pass  # 近处目标丢失，恢复正常寻路。
             return self._approach(target)
 
     def talk(self, target, option, *, confirm, find=None):
@@ -178,6 +204,8 @@ class Navigator(NpcInteraction):
                     elif probe and not attempt:
                         box = self._target(pid, portal_destination=destination, probe=True)
                         probe = diyu_entrance_visible(self.frame)
+                    elif click and tab and not attempt and self._near_portal(pid):
+                        box = self._target(pid, portal_destination=destination, probe=True)
                     if tab and not box and not probe and not relocate:
                         if trace:
                             self.executor.method.bot.hardware.trace = None
@@ -221,11 +249,7 @@ class Navigator(NpcInteraction):
 
         located = None
         if WORLD.scene(source)["supports_tab_map"] and getattr(self, "walker", None) is not None:
-            self.next_frame()
-            if self._npc(WORLD.points[pid]["yolo_class"]):
-                located = self._target(pid, walking=True)
-            else:
-                located = self._approach(pid)
+            located = self._approach(pid)
         label = edge["option_text"]
 
         def option():

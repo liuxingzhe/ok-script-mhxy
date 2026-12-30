@@ -270,6 +270,43 @@ def test_wrong_map_replans_from_confirmed_scene():
     assert [call.args[1] for call in nav._transfer.call_args_list] == ["帮派", "地府"]
 
 
+@pytest.mark.parametrize("pid,start", [
+    ("changan.merchant", "changan"), ("changan.station", "changan"),
+    ("aolai.goods_merchant", "aolai"), ("diyu.merchant", "guojing"),
+])
+def test_visible_target_skips_map_even_at_edge_or_after_transfer(pid, start):
+    from ok.feature.Box import Box
+    nav = Navigator()
+    nav.next_frame = nav.sleep = nav._transfer = Mock()
+    nav.in_map = Mock(return_value=True)
+    nav.walker = Mock()
+    nav.npc_vision = Mock()
+    box = Box(105, 90, 45, 76)
+    nav._npc = Mock(return_value=box)
+    assert nav.goto(pid, start=start) is box
+    assert not nav.walker.mock_calls
+    if WORLD.points[pid]["yolo_class"] == "商人":
+        nav._npc.assert_any_call(WORLD.points[pid]["name"], "商人")
+
+
+@pytest.mark.parametrize("x,skip", [(158, True), (60, False)])
+def test_portal_checks_position_before_opening_map(x, skip):
+    from ok.feature.Box import Box
+    nav = Navigator()
+    nav.next_frame = nav.click_target = nav._wait = Mock()
+    nav.frame = np.zeros((480, 640, 3), np.uint8)
+    nav.executor = Mock()
+    nav.walker = Mock()
+    nav.in_map = lambda key: key == "jiaowai"
+    nav.npc_vision = Mock()
+    nav.npc_vision.read_position.return_value = ("长寿郊外", x, 166)
+    nav._target = Mock(return_value=Box(280, 150, 90, 50))
+    edge = next(e for e in WORLD.links["jiaowai"] if e["from"] == "jiaowai.changshou_exit")
+    nav._transfer(edge, "长寿村")
+    assert nav.walker.start_walk.call_count == int(not skip)
+    assert nav._target.call_args.kwargs.get("probe", False) == skip
+
+
 def test_missing_merchant_rewalks_once_only_on_clear_scene():
     from mhxy.core.npc import InteractionTimeout
     nav = Navigator()
@@ -278,6 +315,7 @@ def test_missing_merchant_rewalks_once_only_on_clear_scene():
     nav.walker = Mock()
     nav.in_map = Mock(return_value=True)
     nav.npc_vision = Mock()
+    nav.npc_vision.detect.return_value = []
     nav.npc_vision.captcha.return_value = False
     nav._target = Mock(side_effect=[InteractionTimeout("停错位置"), "货商"])
     assert nav._approach("diyu.goods_merchant") == "货商"
