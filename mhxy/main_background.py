@@ -8,13 +8,14 @@ RUN_PORT = "COM4"  # 家里 COM4
 RUN_CAMERA = 0  # 采集设备序号，按本机连接情况设置
 
 if __name__ == "__main__":
+    # prepare_project 迁移记录时会间接加载设备配置，必须先设置串口和采集卡。
+    os.environ["MHXY_PORT"] = RUN_PORT
+    os.environ["MHXY_CAMERA"] = str(RUN_CAMERA)
     if __package__:
         from .main_gui import prepare_project
     else:
         from main_gui import prepare_project
     prepare_project()
-    os.environ["MHXY_PORT"] = RUN_PORT
-    os.environ["MHXY_CAMERA"] = str(RUN_CAMERA)
 
 from importlib import import_module
 from types import SimpleNamespace
@@ -22,6 +23,7 @@ from ok.task.TaskExecutor import TaskExecutor
 from ok.util.GlobalConfig import GlobalConfig
 
 from mhxy.config.mhxy_config import ROOT, TASKS, config
+from mhxy.config.device import CAMERA, PORT
 from mhxy.core.device.ch9329 import CH9329Interaction
 from mhxy.core.device.hdmi import open_hdmi, submit_hdmi
 
@@ -56,7 +58,7 @@ def main():
     logger.setLevel(logging.INFO)
     logger.addHandler(handler)
     try:
-        logger.info("启动 %s，采集卡 %s，串口 %s", RUN_TASK, RUN_CAMERA, RUN_PORT)
+        logger.info("启动 %s，采集卡 %s，串口 %s", RUN_TASK, CAMERA, PORT)
         capture = open_hdmi(Event())
         try:
             monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))

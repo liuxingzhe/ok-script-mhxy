@@ -1,6 +1,9 @@
 """模拟采集、识别和输入；不会打开设备。"""
-import unittest
+import os
 import re
+import runpy
+import sys
+import unittest
 from threading import Event
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -16,6 +19,16 @@ from ok.feature.Box import Box
 
 
 class TestHdmi(unittest.TestCase):
+    def test_background_sets_devices_before_project_imports(self):
+        launcher = Mock()
+        launcher.prepare_project.side_effect = SystemExit
+        with patch.dict(os.environ, MHXY_PORT="old", MHXY_CAMERA="99"), patch.dict(sys.modules, main_gui=launcher):
+            with self.assertRaises(SystemExit):
+                runpy.run_path(main_background.__file__, run_name="__main__")
+            launcher.prepare_project.assert_called_once()
+            self.assertEqual(os.environ["MHXY_PORT"], main_background.RUN_PORT)
+            self.assertEqual(os.environ["MHXY_CAMERA"], str(main_background.RUN_CAMERA))
+
     def setUp(self):
         self.full = np.zeros((960, 1280, 3), np.uint8)
         self.frame = self.full[:480, :640].copy()
