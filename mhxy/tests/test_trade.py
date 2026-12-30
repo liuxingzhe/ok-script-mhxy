@@ -1,13 +1,17 @@
+from itertools import product
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pytest
 
-from mhxy.core.trade import (best_sale, buy_offers, market_cycle, phase, plan_buy, preferred_seller,
-                             purchase_basket, trial_items)
-from mhxy.core.vision import Vision
-from mhxy.task.paoshang import cargo_slots, selected_price, shop_numbers
+from mhxy.core.vision.detector import Vision
+from mhxy.task.business.clock import market_cycle, phase
+from mhxy.task.business.shop import cargo_slots, selected_price, shop_numbers
+from mhxy.task.business.strategy import (
+    best_basket, best_sale, buy_offers, preferred_seller, purchase_basket, trial_items,
+)
+from mhxy.tools.trade_replay import plan_buy
 from ok.feature.Box import Box
 
 
@@ -80,6 +84,31 @@ def test_basket_uses_profit_before_spend_and_rechecks_estimates():
     assert (order.item, order.total) == ("武器", 7400)
     order, = purchase_basket("长安城", offers, 7400, 2, {"扇子": 4000})
     assert (order.item, order.total) == ("扇子", 7000)
+
+
+def test_purchase_keeps_current_shop_on_tie_and_skips_unprofitable_trial():
+    offers = [(5200, "乙", "盐"), (5200, "甲", "盐"), (3400, "甲", "酒")]
+    order, = purchase_basket("傲来国", offers, 10400, 2)
+    assert (order.merchant, order.item, order.quantity) == ("乙", "盐", 2)
+    # 即使有目的地加成，试买估值不超过实价也不再追加。
+    order, = purchase_basket("傲来国", offers, 10400, 2, {"盐": 5200})
+    assert (order.item, order.quantity) == ("酒", 2)
+
+
+def test_best_basket_matches_exhaustive_quantity_profit_and_spend():
+    prices = (9, 6, 4, 2)
+    gains = (5, 4, 4, 1)
+    limits = (1, 2, 2, 4)
+    rows = [dict(商人="店", 商品=str(i), 单价=p, 数量上限=limits[i], 参考差价=gains[i])
+            for i, p in enumerate(prices)]
+    scores = [(sum(q), sum(n*g for n, g in zip(q, gains)), sum(n*p for n, p in zip(q, prices)))
+              for q in product(*(range(limit+1) for limit in limits))]
+    for cash, capacity in product(range(30), range(6)):
+        orders = best_basket(rows, cash, capacity)
+        assert all(0 < o.quantity <= limits[int(o.item)] for o in orders)
+        actual = (sum(o.quantity for o in orders), sum(o.quantity*gains[int(o.item)] for o in orders),
+                  sum(o.total for o in orders))
+        assert actual == max(s for s in scores if s[0] <= capacity and s[2] <= cash)
 
 
 def test_trial_requires_same_shop_time_and_cash_to_add_more():
@@ -193,8 +222,8 @@ def test_paper_trade_frames():
 
 @pytest.mark.parametrize("stamp,price", [("185155_460", 5762), ("185628_398", 6938)])
 def test_six_digit_green_order_total(stamp, price):
-    from mhxy.core.ui_windows import shop_origin
-    from mhxy.task.paoshang import order_quantity
+    from mhxy.core.vision.window import shop_origin
+    from mhxy.task.business.trade import order_quantity
 
     root = Path(__file__).parent / "image/debug/paoshang_shots/地府跑北俱"
     frame = cv2.imdecode(np.fromfile(root / f"win1_20261212_{stamp}.png", np.uint8), 1)
@@ -208,8 +237,9 @@ def test_shop_glyphs_and_timeout_snapshot(tmp_path, monkeypatch, mode):
     monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", mode)
     import json
     from unittest.mock import Mock, patch
-    from mhxy.core.npc import InteractionTimeout, NpcInteraction
-    from mhxy.core.shop_digits import amount, stock_count
+    from mhxy.core.recovery import InteractionTimeout
+    from mhxy.core.interaction.npc import NpcInteraction
+    from mhxy.core.vision.digits import amount, stock_count
 
     image = Path(__file__).parent / "image/debug/paoshang_shots/win1_20261221_202840_439.png"
     frame = cv2.imdecode(np.frombuffer(image.read_bytes(), np.uint8), 1)

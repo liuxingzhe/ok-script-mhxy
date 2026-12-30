@@ -6,13 +6,16 @@ import cv2
 import numpy as np
 import pytest
 
-from mhxy.core.calibration import check_grid
-from mhxy.core.tab_map import Walker, changan_panel, map_area, locate_tab
-from mhxy.core.vision import Vision, template
-from mhxy.core.hover import read_hover
-from mhxy.core.mouse import cursor_tip, name_highlight
-from mhxy.core.navigator import Navigator
-from mhxy.core.world_map import WORLD
+from mhxy.core.device.calibration import check_grid
+from mhxy.core.device.mouse import cursor_tip
+from mhxy.core.navigation.hover import read_hover
+from mhxy.core.navigation.navigator import Navigator
+from mhxy.core.navigation.tab_map import changan_panel, locate_tab, map_area
+from mhxy.core.navigation.walker import Walker
+from mhxy.core.navigation.world import WORLD
+from mhxy.core.vision.detector import Vision
+from mhxy.core.vision.scene import name_highlight
+from mhxy.core.vision.templates import template
 
 
 def shot(name):
@@ -118,7 +121,7 @@ def test_wrong_tab_never_clicks():
 
 @pytest.mark.parametrize("retry", [True, False])
 def test_only_relocate_before_submission(retry):
-    from mhxy.core.mouse import TargetChanged
+    from mhxy.core.recovery import TargetChanged
 
     capture = Mock(origin=(0, 0), exit_event=Event())
     capture.bot.vision.reader.return_value.boxes = None
@@ -142,7 +145,7 @@ def test_only_relocate_before_submission(retry):
 
 
 def test_map_recomputes_area_when_dragged_before_click():
-    from mhxy.core.mouse import TargetChanged
+    from mhxy.core.recovery import TargetChanged
 
     capture = Mock(origin=(0, 0), exit_event=Event())
     vision = capture.bot.vision
@@ -198,7 +201,7 @@ def test_local_label_search(scene, pos, label):
 
 def test_ticket_walk_exit_and_merchant(monkeypatch):
     from itertools import count
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=count(0, .5)))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=count(0, .5)))
     nav = Navigator()
     nav.carrying_ticket = True
     nav.next_frame = Mock()
@@ -260,10 +263,10 @@ def test_walk_clicks_once_and_confirms_twice(mode):
     ]
     panels = [None] + [changan_panel()] * (2 if mode == "auto" else 3) + [None]
     if mode == "left":
-        from mhxy.core.mouse import TargetChanged
+        from mhxy.core.recovery import TargetChanged
         interaction.click.side_effect = [None, TargetChanged(), TargetChanged(), None]
         panels[-1:-1] = [changan_panel(), changan_panel()]
-    with patch("mhxy.core.tab_map.locate_tab", side_effect=panels):
+    with patch("mhxy.core.navigation.walker.locate_tab", side_effect=panels):
         assert Walker(capture, interaction).walk("长安城", 385, 268) == ("长安城", 386, 268)
     click = interaction.click.call_args_list[0]
     assert click.kwargs["map_target"] == (385, 268)
@@ -288,13 +291,13 @@ def test_walk_retries_stopped_character_once():
     arrived = ("长安城", (399, 172))
     walker.vision.read_location.side_effect = [stuck, stuck, arrived, arrived]
     walker.wait = lambda check, *_: check(None) or check(None) or check(None)
-    with patch("mhxy.core.tab_map.monotonic", side_effect=[0, 1, 6]):
+    with patch("mhxy.core.navigation.walker.monotonic", side_effect=[0, 1, 6]):
         assert walker._wait_arrival("长安城", 396, 172, 7, 90) == ("长安城", 399, 172)
     walker.start_walk.assert_called_once_with("长安城", 396, 172)
 
 
 def test_wrong_map_replans_from_confirmed_scene():
-    from mhxy.core.npc import InteractionTimeout
+    from mhxy.core.recovery import InteractionTimeout
     nav = Navigator()
     nav.frame = Mock()
     nav.npc_vision = Mock()
@@ -344,7 +347,7 @@ def test_portal_checks_position_before_opening_map(x, skip):
 
 
 def test_missing_merchant_rewalks_once_only_on_clear_scene():
-    from mhxy.core.npc import InteractionTimeout
+    from mhxy.core.recovery import InteractionTimeout
     nav = Navigator()
     nav.frame = Mock()
     nav.next_frame = Mock()
@@ -363,12 +366,14 @@ def test_missing_merchant_rewalks_once_only_on_clear_scene():
     assert nav.walker.start_walk.call_count == 3
 
 
-def test_reject_unmapped_scene_and_changed_origin():
+@pytest.mark.parametrize("method", ["walk", "start_walk"])
+def test_reject_unmapped_scene_and_changed_origin(method):
     capture = Mock(origin=(100, 50), exit_event=Event())
     interaction = Mock()
     walker = Walker(capture, interaction)
     with pytest.raises(ValueError):
-        walker.walk("帮派", 100, 100)
+        getattr(walker, method)("帮派", 100, 100)
+    capture.get_frame.assert_not_called()
     walker.frame()
     capture.origin = (120, 50)
     with pytest.raises(RuntimeError, match="位置改变"):
@@ -381,7 +386,7 @@ def test_grid_only_moves(tmp_path):
     mouse = capture.bot.hardware
     mouse.move_verified.side_effect = lambda x, y: ((x, y), None)
     mouse.errors = [(0, 0)]
-    with patch("mhxy.core.calibration.ROOT", tmp_path):
+    with patch("mhxy.core.device.calibration.ROOT", tmp_path):
         rows = check_grid(capture)
     assert len(rows) == 9
     assert rows[4]["actual"] == [320, 240]
@@ -390,10 +395,10 @@ def test_grid_only_moves(tmp_path):
 
 @pytest.mark.parametrize("scene", [m["name"] for m in WORLD.maps.values()])
 def test_map_only_label(scene):
-    from mhxy.core.vision import Vision
+    from mhxy.core.vision.detector import Vision
 
     vision = Vision()
-    from mhxy.core.world_map import WORLD
+    from mhxy.core.navigation.world import WORLD
     glyph = vision.map_font[WORLD.scene(scene)["id"]]
     frame = np.zeros((480, 640, 3), np.uint8)
     assert vision.read_scene(frame) is None
@@ -460,7 +465,7 @@ def test_walking_loses_coordinates_without_resubmitting():
 
 @pytest.mark.parametrize("arrived", [True, False])
 def test_transfer_timeout_rechecks_without_resubmitting(arrived):
-    from mhxy.core.npc import InteractionTimeout
+    from mhxy.core.recovery import InteractionTimeout
 
     nav = Navigator()
     nav._transfer = Mock(side_effect=InteractionTimeout("过图超时"))
@@ -528,8 +533,8 @@ def test_walk_exit_clicks_only_stable_nearby_portal():
     nav.npc_vision.captcha.return_value = False
     nav.sleep = Mock()
     nav.f9_used = True  # 前面的 NPC 已经用过 F9
-    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1.3, 2, 3.3, 4]), patch(
-            "mhxy.core.npc.scene_still", side_effect=[False, True]):
+    with patch("mhxy.core.interaction.npc.monotonic", side_effect=[0, 1.3, 2, 3.3, 4]), patch(
+            "mhxy.core.interaction.npc.scene_still", side_effect=[False, True]):
         nav._npc.side_effect = [far, far, None, None, None, moving, near, near]
         nav.goto("diyu", start="guojing")
     nav._step_aside.assert_called_once()
@@ -563,7 +568,7 @@ def test_diyu_entrance_hides_while_moving_but_steps_only_after_stop():
         return True
 
     nav.wait_until = wait
-    with patch("mhxy.core.npc.monotonic", side_effect=[0, 1.3, 2, 3.3]):
+    with patch("mhxy.core.interaction.npc.monotonic", side_effect=[0, 1.3, 2, 3.3]):
         nav._target("guojing.diyu_exit", portal_destination="地府")
 
 
@@ -618,8 +623,8 @@ def test_tab_retry_only_on_clear_scene(window, repeats):
     walker.vision.captcha.return_value = False
     panel = Mock()
     walker.wait = lambda check, *_: check(None) or check(None) or check(None) or check(None)
-    with patch("mhxy.core.tab_map.locate_tab", side_effect=[None, None, None, panel]), patch(
-            "mhxy.core.tab_map.monotonic", side_effect=[0, 2, 3, 4]):
+    with patch("mhxy.core.navigation.walker.locate_tab", side_effect=[None, None, None, panel]), patch(
+            "mhxy.core.navigation.walker.monotonic", side_effect=[0, 2, 3, 4]):
         assert walker._wait_for_map("地府") is panel
     assert interaction.press_tab.call_count == repeats
 
@@ -644,7 +649,7 @@ def test_tab_with_broadcast_over_path():
 
 
 def test_portal_relocate_before_press_does_not_reopen_map():
-    from mhxy.core.mouse import TargetChanged
+    from mhxy.core.recovery import TargetChanged
     from ok.feature.Box import Box
 
     nav = Navigator()
@@ -667,8 +672,8 @@ def test_portal_relocate_before_press_does_not_reopen_map():
 
 @pytest.mark.parametrize("sent", [True, False])
 def test_no_tab_exit_retries_only_before_press(sent):
-    from mhxy.core.mouse import TargetChanged
-    from mhxy.core.npc import InteractionTimeout
+    from mhxy.core.recovery import TargetChanged
+    from mhxy.core.recovery import InteractionTimeout
     from ok.feature.Box import Box
 
     nav = Navigator()
@@ -691,6 +696,30 @@ def test_no_tab_exit_retries_only_before_press(sent):
         nav._click_once.side_effect = [TargetChanged("尚未发送"), None]
         nav._transfer(edge, "长安城")
         assert [c.args[0].x for c in nav._click_once.call_args_list] == [400, 402]
+
+
+@pytest.mark.parametrize("same_scene, captcha", [(False, False), (True, True)])
+def test_portal_relocation_cancelled_when_scene_unsafe(same_scene, captcha):
+    from mhxy.core.recovery import TargetChanged
+    from ok.feature.Box import Box
+
+    nav = Navigator()
+    nav.frame = np.zeros((480, 640, 3), np.uint8)
+    nav.npc_vision = Mock()
+    nav.npc_vision.captcha.return_value = captcha
+    nav.in_map = Mock(return_value=same_scene)
+    nav.next_frame = nav.sleep = Mock()
+    nav._near_portal = Mock(return_value=True)
+    nav._target = Mock(return_value=Box(280, 150, 90, 50))
+    nav._click_once = Mock(side_effect=TargetChanged("点击前目标改变"))
+    nav.executor, nav.walker = Mock(), Mock()
+    edge = next(e for e in WORLD.links["aolai"] if e["from"] == "aolai.huaguo_exit")
+    with pytest.raises(TargetChanged):
+        nav._transfer(edge, "花果山")
+    nav._click_once.assert_called_once()
+    nav._target.assert_called_once()
+    nav.walker.start_walk.assert_not_called()
+    nav.executor.interaction.press_f9.assert_not_called()
 
 
 def test_narrow_map_close_spans_title_and_accepts_partial_occlusion():
@@ -736,8 +765,10 @@ def test_map_close_rectangles_follow_panel(left, top):
 
 def test_chat_notice_blocks_only_covered_region():
     from ok.feature.Box import Box
-    from mhxy.core.npc import npc_box, box_bounds, TargetChanged
-    from mhxy.core.vision import chat_top
+    from mhxy.core.interaction.click import npc_box
+    from mhxy.core.interaction.click import box_bounds
+    from mhxy.core.recovery import TargetChanged
+    from mhxy.core.vision.scene import chat_top
 
     frame = shot("win1_20261221_202729_161.png")
     assert chat_top(frame) == 337
@@ -760,12 +791,12 @@ def test_clipped_portal_waits_for_full_ring(monkeypatch):
     full = Box(244, 380, 106, 50)
     nav._npc = Mock(side_effect=[partial, partial, full, full])
     nav.wait_until = lambda check, **kw: check() or check() or check() or check()
-    monkeypatch.setattr("mhxy.core.npc.portal_glow_matches", lambda *a: True)
+    monkeypatch.setattr("mhxy.core.interaction.npc.portal_glow_matches", lambda *a: True)
     assert nav._target("yandong.donghai_exit", portal_destination="东海湾") is full
 
 
 def test_beiju_transfer_dialog_and_return():
-    from mhxy.core.navigator import plan_route
+    from mhxy.core.navigation.navigator import plan_route
     for start, end, npc, prompt in [
         ("北俱芦洲", "长寿村", "地遁鬼", "西牛贺洲"),
         ("长寿村", "北俱芦洲", "驿站老板", "北俱芦洲"),

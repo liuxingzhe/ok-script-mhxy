@@ -1,5 +1,5 @@
-from mhxy.core.navigator import plan_route
-from mhxy.core.world_map import WORLD
+from mhxy.core.navigation.navigator import plan_route
+from mhxy.core.navigation.world import WORLD
 
 
 def test_pending_exits_and_aliases():
@@ -34,7 +34,7 @@ def test_no_flight_even_before_ticket(monkeypatch):
 
 def test_named_ids_cover_world_map():
     from mhxy.config.ids import 人物, 地图, 传送点
-    from mhxy.core.world_map import WORLD
+    from mhxy.core.navigation.world import WORLD
 
     def ids(group):
         return {value for name, value in vars(group).items() if not name.startswith("_")}

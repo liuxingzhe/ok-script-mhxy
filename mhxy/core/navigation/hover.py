@@ -4,7 +4,7 @@ from functools import lru_cache
 import cv2
 import numpy as np
 
-from mhxy.core.templates import template
+from mhxy.core.vision.templates import template
 
 
 def _features(gray):

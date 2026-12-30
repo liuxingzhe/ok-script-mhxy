@@ -2,10 +2,11 @@ from unittest.mock import Mock
 
 import numpy as np
 import pytest
-from ok.feature.Box import Box
 
-from mhxy.core.npc import InteractionTimeout, NpcInteraction
-from mhxy.core.world_map import WORLD
+from mhxy.core.interaction.npc import NpcInteraction
+from mhxy.core.navigation.world import WORLD
+from mhxy.core.recovery import InteractionTimeout
+from ok.feature.Box import Box
 
 
 @pytest.fixture
@@ -123,7 +124,7 @@ def test_late_dialog_never_reclicks(npc):
 
 @pytest.mark.parametrize("width,height", [(14, 14), (44, 80), (72, 16), (41, 41)])
 def test_all_click_boxes_use_same_area(npc, width, height):
-    from mhxy.core.ch9329 import CH9329Interaction
+    from mhxy.core.device.ch9329 import CH9329Interaction
 
     interaction = Mock(spec=CH9329Interaction)
     npc.executor.interaction = interaction
@@ -135,7 +136,7 @@ def test_all_click_boxes_use_same_area(npc, width, height):
 
 
 def test_merchant_retry_waits_for_walk_to_stop(npc, monkeypatch):
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0., .5, 1., 1.5]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0., .5, 1., 1.5]))
     del npc._target
     npc._npc = Mock(return_value=Box(280, 130, 38, 77))
     npc.npc_vision.read_position.side_effect = [("长安城", x, 114) for x in (299, 300, 301, 301)]
@@ -155,9 +156,9 @@ def test_stationary_merchant_miss_does_not_click_ground(npc):
 
 
 def test_merchant_moves_before_press(npc):
-    from mhxy.core.mouse import MerchantMoved
+    from mhxy.core.recovery import TargetChanged
     npc._target.return_value = Box(280, 130, 38, 77)
-    npc.click_box.side_effect = [MerchantMoved(), True]
+    npc.click_box.side_effect = [TargetChanged(), True]
     assert npc.interact("changan.merchant", lambda: None, "未打开对话") == "我要交易"
     assert npc._target.call_count == 2
     npc.click.assert_not_called()
@@ -181,7 +182,7 @@ def test_stopped_without_portal_does_not_wait_full_timeout(npc, monkeypatch):
     npc.npc_vision.is_battle_scene.return_value = False
     npc.frame = np.random.default_rng(8).integers(0, 255, npc.frame.shape, dtype=np.uint8)
     npc.wait_until.side_effect = lambda check, **kw: check() or check()
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[1, 6]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[1, 6]))
     with pytest.raises(InteractionTimeout, match="停步后未找到"):
         npc._target("diyu.guojing_exit", portal_destination="大唐国境")
     npc.click_box.assert_not_called()
@@ -193,7 +194,7 @@ def test_driver_approach_relocates_partial_merchant_once(npc, monkeypatch):
     npc.frame = np.random.default_rng(1).integers(0, 255, npc.frame.shape, dtype=np.uint8)
     small, visible = Box(146, 38, 23, 30), Box(129, 95, 60, 73)
     npc._npc = Mock(side_effect=[small, small, visible, visible])
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .5, 2, 2.5]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, .5, 2, 2.5]))
     npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or check()
     assert npc._target("aolai.goods_merchant", walking=True) is visible
     npc.click_box.assert_called_once()
@@ -203,7 +204,7 @@ def test_walking_merchant_requires_stable_background(npc, monkeypatch):
     del npc._target
     npc._npc = Mock(return_value=Box(260, 130, 38, 77))
     npc.npc_vision.read_position.return_value = None
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0., .02, .5, 1.]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0., .02, .5, 1.]))
     background = np.random.default_rng(7).integers(0, 255, npc.frame.shape, dtype=np.uint8)
     moved = np.roll(background, 10, axis=1)
 
@@ -222,8 +223,8 @@ def test_walking_merchant_requires_stable_background(npc, monkeypatch):
 
 @pytest.mark.parametrize("repeat", [True, False])
 def test_ground_changed_reselects_once(npc, monkeypatch, repeat):
-    from mhxy.core.mouse import TargetChanged
-    import mhxy.core.npc as module
+    from mhxy.core.recovery import TargetChanged
+    import mhxy.core.interaction.npc as module
 
     save = Mock()
     monkeypatch.setattr(module, "save_timeout", save)
@@ -242,8 +243,8 @@ def test_ground_changed_reselects_once(npc, monkeypatch, repeat):
 
 
 def test_ground_changed_stops_on_new_map(npc, monkeypatch):
-    from mhxy.core.mouse import TargetChanged
-    monkeypatch.setattr("mhxy.core.npc.save_timeout", Mock())
+    from mhxy.core.recovery import TargetChanged
+    monkeypatch.setattr("mhxy.core.interaction.npc.save_timeout", Mock())
     npc.click.side_effect = TargetChanged()
     npc.in_map.return_value = False
     with pytest.raises(TargetChanged):
@@ -261,7 +262,7 @@ def test_tab_walk_steps_aside_once_then_relocates(npc, monkeypatch, hidden):
     exposed = Box(220, 160, 40, 80)
     npc._npc = Mock(side_effect=[covered, covered, exposed, exposed])
     npc._walk_beside = Mock(return_value=True)
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 2.6]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 2.6]))
 
     def wait(check, **kwargs):
         assert check() is None
@@ -281,7 +282,7 @@ def test_no_step_while_walking(npc, monkeypatch):
     npc.f9_used = True
     npc.npc_vision.read_position.return_value = None
     npc._walk_beside = Mock()
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, 1.3]))
 
     def wait(check, **kwargs):
         assert check() is None
@@ -302,7 +303,7 @@ def test_diyu_step_then_f9_only_if_still_hidden(npc, monkeypatch):
     npc._step_aside = Mock(return_value=True)
     visible = Box(210, 160, 40, 80)
     npc._npc = Mock(side_effect=[None]*6 + [visible, visible])
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 2.1, 2.2, 2.3, 3, 3.5]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 2.1, 2.2, 2.3, 3, 3.5]))
 
     def wait(check, **kwargs):
         assert check() is None
@@ -368,8 +369,8 @@ def test_station_hidden_by_stalls_then_players(npc, monkeypatch):
     npc.f9_used = True
     target = Box(210, 160, 40, 80)
     npc._npc = Mock(side_effect=[None]*6 + [target, target])
-    monkeypatch.setattr("mhxy.core.npc.stalls_visible", lambda frame: True)
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1, 2.3, 3, 4, 5, 6, 6.5]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.stalls_visible", lambda frame: True)
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, 1, 2.3, 3, 4, 5, 6, 6.5]))
 
     def wait(check, **kwargs):
         for _ in range(7):
@@ -389,7 +390,7 @@ def test_guard_keeps_walking_then_steps_and_hides_players(npc, monkeypatch):
     early = Box(300, 65, 40, 80)
     exposed = Box(380, 160, 40, 80)
     npc._npc = Mock(side_effect=[early, early, None, None, None, None, None, exposed, exposed])
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .1, .2, 1.5, 2, 2.3, 3, 3.1, 3.6]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, .1, .2, 1.5, 2, 2.3, 3, 3.1, 3.6]))
 
     def wait(check, **kwargs):
         for _ in range(8):
@@ -411,7 +412,7 @@ def test_missing_world_target_steps_before_f9(npc, monkeypatch, pid):
     npc.in_map.side_effect = lambda scene: scene == pid.split(".")[0]
     actions = npc.executor.interaction
     npc._step_aside = actions.step
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=range(0, 20, 2)))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=range(0, 20, 2)))
 
     def wait(check, **kwargs):
         for _ in range(3):
@@ -428,7 +429,7 @@ def test_missing_world_target_steps_before_f9(npc, monkeypatch, pid):
 
 def test_interaction_override_only_changes_one_merchant(npc, monkeypatch):
     import json
-    from mhxy.core.world_map import MAP_FILE, WORLD, WorldMap
+    from mhxy.core.navigation.world import MAP_FILE, WORLD, WorldMap
 
     data = json.loads(MAP_FILE.read_text(encoding="utf-8-sig"))
     point = next(p for m in data["maps"] for p in m["points"] if p["id"] == "diyu.merchant")
@@ -446,8 +447,8 @@ def test_interaction_override_only_changes_one_merchant(npc, monkeypatch):
 
 
 def test_configured_trade_requires_unique_matching_title(monkeypatch):
-    from mhxy.core.world_map import WORLD
-    from mhxy.task.paoshang import merchant_option
+    from mhxy.core.navigation.world import WORLD
+    from mhxy.task.business.shop import merchant_option
 
     pid = "aolai.goods_merchant"
     monkeypatch.setitem(WORLD.interactions[pid], "option", "买卖(货物)")
@@ -471,7 +472,7 @@ def test_boatman_relocates_after_missed_dialog(npc):
 
 
 def test_portal_side_is_only_a_direction_hint():
-    from mhxy.core.vision import portal_side
+    from mhxy.core.vision.scene import portal_side
     frame = np.zeros((480, 640, 3), np.uint8)
     frame[19:25, 450:510] = (240, 140, 30)
     assert portal_side(frame) is None
@@ -482,15 +483,15 @@ def test_portal_side_is_only_a_direction_hint():
 
 
 def test_tracker_overlaps_portal_hide_once_and_click_visible_strip(npc, monkeypatch):
-    from mhxy.core.npc import npc_box, box_bounds
+    from mhxy.core.interaction.click import npc_box, box_bounds
 
     del npc._target
     npc.in_map.side_effect = lambda scene: scene == "aolai"
     npc.npc_vision.is_battle_scene.return_value = False
     portal = Box(444, 86, 95, 56, name="传送点")
     npc._npc = Mock(return_value=portal)
-    monkeypatch.setattr("mhxy.core.npc.stalls_visible", lambda frame: True)
-    monkeypatch.setattr("mhxy.core.npc.portal_glow_matches", lambda *args: True)
+    monkeypatch.setattr("mhxy.core.interaction.npc.stalls_visible", lambda frame: True)
+    monkeypatch.setattr("mhxy.core.interaction.npc.portal_glow_matches", lambda *args: True)
     npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or check()
     box = npc._target("aolai.huaguo_exit", portal_destination="花果山")
     assert [c[0] for c in npc.executor.interaction.method_calls] == ["press_alt_h", "press_f9"]
@@ -509,7 +510,7 @@ def test_crowded_target_hides_once_without_ground_click(npc, monkeypatch, pid, d
     npc._npc = Mock(return_value=None)
     npc._step_aside = Mock()
     npc.npc_vision.is_battle_scene.return_value = False
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 3.4]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, 1.3, 2, 3.4]))
 
     def wait(check, **kwargs):
         for _ in range(4):
@@ -539,7 +540,8 @@ def test_scattered_terrain_visible_between_players():
 
 
 def test_portal_behind_tracker_requires_both_arcs_and_fresh_frames(npc):
-    from mhxy.core.npc import CLICK, box_bounds, npc_box, tracker_portal
+    from mhxy.core.interaction.click import CLICK, box_bounds, npc_box
+    from mhxy.core.vision.scene import tracker_portal
     del npc._target
     npc.in_map.side_effect = lambda scene: scene == "aolai"
     npc._npc = Mock(return_value=None)
@@ -560,7 +562,7 @@ def test_portal_behind_tracker_requires_both_arcs_and_fresh_frames(npc):
 @pytest.fixture
 def bound_device(npc):
     from ok.task.task import BaseTask
-    from mhxy.core.ch9329 import CH9329Interaction
+    from mhxy.core.device.ch9329 import CH9329Interaction
 
     npc.executor.interaction = Mock(spec=CH9329Interaction)
     npc.click = BaseTask.click.__get__(npc)
@@ -597,8 +599,8 @@ def test_uncertain_input_never_falls_back(npc, bound_device):
 def test_terrain_uses_two_landmarks_and_only_clicks_ring(npc, sample, pid, expected):
     from pathlib import Path
     import cv2
-    from mhxy.core.vision import terrain_portal
-    from mhxy.core.npc import npc_box, box_bounds
+    from mhxy.core.vision.scene import terrain_portal
+    from mhxy.core.interaction.click import npc_box, box_bounds
     path = Path(__file__).parents[1] / f"train/annotation/npc-v3/capture_{sample:04d}.png"
     frame = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
     point = WORLD.points[pid]
@@ -629,8 +631,8 @@ def test_hidden_ghost_f9_then_relocate(npc, monkeypatch):
     npc._step_aside = Mock()
     ghost = Box(230, 242, 32, 79, name="地遁鬼")
     npc._npc = Mock(side_effect=[None, None, None, ghost, ghost])
-    monkeypatch.setattr("mhxy.core.npc.monotonic", Mock(side_effect=[0, .1, .2, .5, 1.1]))
-    monkeypatch.setattr("mhxy.core.npc.scene_still", lambda *args: True)
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, .1, .2, .5, 1.1]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.scene_still", lambda *args: True)
     npc.wait_until.side_effect = lambda check, **kw: next(filter(None, (check() for _ in range(5))))
     assert npc._target("beiju.jiaowai_exit", walking=True) is ghost
     npc.executor.interaction.press_f9.assert_called_once()

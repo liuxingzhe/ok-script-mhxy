@@ -4,10 +4,10 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 
-from mhxy.core.templates import template
-from mhxy.core.hover import read_hover
-from mhxy.core.mouse import Mouse
-from mhxy.core.tab_map import changan_panel
+from mhxy.core.device.mouse import Mouse
+from mhxy.core.navigation.hover import read_hover
+from mhxy.core.navigation.tab_map import changan_panel
+from mhxy.core.vision.templates import template
 
 
 @pytest.mark.parametrize("stuck", [True, False])
@@ -24,8 +24,8 @@ def test_small_move_reports_stationary_tip_for_bounded_correction(stuck):
     mouse._click_button = Mock()
     from itertools import count
     samples = [prior]*3 + [prior if stuck else (146, 94)]*12
-    with patch("mhxy.core.mouse.cursor_tip", side_effect=samples), patch(
-            "mhxy.core.mouse.monotonic", side_effect=count(0, .05)):
+    with patch("mhxy.core.device.mouse.cursor_tip", side_effect=samples), patch(
+            "mhxy.core.device.mouse.monotonic", side_effect=count(0, .05)):
         if stuck:
             with pytest.raises(RuntimeError, match="修正三次"):
                 mouse.move_verified(146, 94, tolerance=1)
@@ -68,7 +68,7 @@ def test_map_click_uses_confirmed_hover_without_extra_frame():
     mouse._aim_map = Mock(return_value=(tip, mouse.reference, point))
     mouse.vision.captcha.return_value = False
     mouse._click_button = Mock()
-    with patch("mhxy.core.mouse.locate_tab", return_value=panel):
+    with patch("mhxy.core.device.mouse.locate_tab", return_value=panel):
         assert mouse.mouse_click(*tip, map_target=point) == tip
     mouse.camera.capture_hdmi.assert_not_called()
     mouse._click_button.assert_called_once_with("left")
@@ -97,7 +97,7 @@ def test_click_ignores_animated_background():
     ([(381, 227)]*3, True, 1),
     ([(380, 224)]*6, False, 3),  # 下一次修正超过 8 像素
 ])
-@patch("mhxy.core.mouse.save_timeout")
+@patch("mhxy.core.navigation.map_aim.save_timeout")
 def test_click_requires_stable_hover(save, samples, success, moves):
     panel = changan_panel()
     frame = np.zeros((480, 640, 3), np.uint8)
@@ -110,9 +110,11 @@ def test_click_requires_stable_hover(save, samples, success, moves):
     mouse._send = Mock()
     mouse.move_verified = Mock(side_effect=lambda x, y, **kw: ((x, y), frame))
     u, v = panel.project(384, 224)
-    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
-        "mhxy.core.mouse.cursor_tip", side_effect=lambda *_: mouse.move_verified.call_args.args
-    ), patch("mhxy.core.mouse.read_hover", side_effect=samples):
+    with patch("mhxy.core.device.mouse.locate_tab", return_value=panel), patch(
+        "mhxy.core.navigation.map_aim.locate_tab", return_value=panel
+    ), patch(
+        "mhxy.core.device.mouse.cursor_tip", side_effect=lambda *_: mouse.move_verified.call_args.args
+    ), patch("mhxy.core.navigation.map_aim.read_hover", side_effect=samples):
         if success:
             tip = mouse.mouse_click(u+100, v+50, map_target=(384, 224))
             assert tip == ((u+104, v+48) if moves == 2 else (u+100, v+50))
@@ -138,8 +140,8 @@ def test_map_hover_reacquires_without_moving(offsets, success):
     mouse.move_verified = Mock(return_value=((100+u, 50+v), frame))
     mouse._cursor_frame = Mock(side_effect=[
         (None if d is None else (100+u+d, 50+v), frame) for d in offsets])
-    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
-            "mhxy.core.mouse.read_hover", return_value=target), patch("mhxy.core.mouse.save_timeout") as save:
+    with patch("mhxy.core.navigation.map_aim.locate_tab", return_value=panel), patch(
+            "mhxy.core.navigation.map_aim.read_hover", return_value=target), patch("mhxy.core.navigation.map_aim.save_timeout") as save:
         if success:
             tip, _, actual = mouse._aim_map(panel, target)
             assert tip == (100+u+offsets[-1], 50+v) and actual == target
@@ -160,7 +162,7 @@ def test_map_hover_reacquires_without_moving(offsets, success):
     ([4, 0, 0], True), ([4]*5, False),
     ([0, 0], True),
 ])
-@patch("mhxy.core.mouse.save_timeout")
+@patch("mhxy.core.navigation.map_aim.save_timeout")
 def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):
     panel = changan_panel()
     point = (299, 114)
@@ -175,8 +177,10 @@ def test_hover_recovers_only_after_two_stable_samples(save, offsets, success):
         (None if dx is None else (x+dx, y), frame) for dx in offsets])
     mouse._click_button = Mock()
     mouse._recover_cursor = Mock()
-    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
-        "mhxy.core.mouse.read_hover", return_value=point
+    with patch("mhxy.core.device.mouse.locate_tab", return_value=panel), patch(
+        "mhxy.core.navigation.map_aim.locate_tab", return_value=panel
+    ), patch(
+        "mhxy.core.navigation.map_aim.read_hover", return_value=point
     ):
         if success:
             assert mouse.mouse_click(x, y, map_target=point) == (x+offsets[-1], y)
@@ -200,8 +204,8 @@ def test_label_offset_does_not_expand_hover_tolerance():
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse.move_verified = Mock(return_value=(aim, frame))
     mouse._cursor_frame = Mock(return_value=(aim, frame))
-    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
-            "mhxy.core.mouse.read_hover", side_effect=[(402, 172)]*2 + [goal]*2):
+    with patch("mhxy.core.navigation.map_aim.locate_tab", return_value=panel), patch(
+            "mhxy.core.navigation.map_aim.read_hover", side_effect=[(402, 172)]*2 + [goal]*2):
         assert mouse._aim_map(panel, goal, aim)[2] == goal
     assert mouse.move_verified.call_count == 2
 
@@ -217,8 +221,8 @@ def test_map_cursor_outside_area_rechecks_even_when_hover_matches():
     outside, inside = ((x+3, y), frame), ((x+1, y), frame)
     mouse.move_verified = Mock(side_effect=[outside, inside])
     mouse._cursor_frame = Mock(side_effect=[outside, outside, inside, inside])
-    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
-            "mhxy.core.mouse.read_hover", return_value=goal):
+    with patch("mhxy.core.navigation.map_aim.locate_tab", return_value=panel), patch(
+            "mhxy.core.navigation.map_aim.read_hover", return_value=goal):
         assert mouse._aim_map(panel, goal, (x+2, y), area)[0] == inside[0]
     assert mouse.move_verified.call_count == 2
 
@@ -233,7 +237,7 @@ def test_missing_hover_at_map_edge_moves_inward_before_confirmation():
     outside, inside = ((x, y-5), frame), ((x, y), frame)
     mouse.move_verified = Mock(side_effect=[outside, inside])
     mouse._cursor_frame = Mock(side_effect=[outside]*5 + [inside]*2)
-    with patch("mhxy.core.mouse.locate_tab", return_value=panel), patch(
-            "mhxy.core.mouse.read_hover", side_effect=[None]*5 + [goal]*2):
+    with patch("mhxy.core.navigation.map_aim.locate_tab", return_value=panel), patch(
+            "mhxy.core.navigation.map_aim.read_hover", side_effect=[None]*5 + [goal]*2):
         assert mouse._aim_map(panel, goal, (x, y-2), (x-2, y-2, x+2, y+2))[2] == goal
     assert mouse.move_verified.call_args.args == (x, y)

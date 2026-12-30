@@ -1,9 +1,9 @@
 """梦幻地图、地点、连接的统一索引。"""
 import json
 from collections import defaultdict
-from pathlib import Path
 
-from mhxy.core.click import check_ratio
+from mhxy.config.device import ASSETS
+from mhxy.core.checks import check_ratio
 
 
 def is_merchant(point):
@@ -118,5 +118,5 @@ class WorldMap:
             yield link
 
 
-MAP_FILE = Path(__file__).resolve().parents[1] / "assets" / "world_map.json"
+MAP_FILE = ASSETS / "world_map.json"
 WORLD = WorldMap(json.loads(MAP_FILE.read_text(encoding="utf-8-sig")))

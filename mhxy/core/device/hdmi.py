@@ -1,11 +1,10 @@
 from time import monotonic
 
-from ok.device.capture_methods.base import BaseCaptureMethod
-
 from mhxy.config.device import WINDOW
-from mhxy.core.camera import Camera
-from mhxy.core.mouse import Mouse
-from mhxy.core.vision import Vision, single_window
+from mhxy.core.device.camera import Camera
+from mhxy.core.device.mouse import Mouse
+from mhxy.core.vision.detector import Vision, single_window
+from ok.device.capture_methods.base import BaseCaptureMethod
 
 
 class Devices:
@@ -83,7 +82,7 @@ def open_hdmi(exit_event):
 
 def submit_hdmi(executor, capture, interaction, task_type):
     """仅在任务执行期间覆盖框架的采集和输入设备。"""
-    from mhxy.core.ch9329 import CH9329Interaction
+    from mhxy.core.device.ch9329 import CH9329Interaction
     if (not isinstance(capture, HdmiCapture) or not capture.connected()
             or not isinstance(interaction, CH9329Interaction)
             or interaction.capture is not capture or not interaction.enabled):

@@ -4,10 +4,11 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 
-from mhxy.core.mouse import Mouse, cursor_tip
-from mhxy.core.navigator import plan_route
-from mhxy.core.vision import Vision, template
 from mhxy.config.goods import REFERENCE_PRICES
+from mhxy.core.device.mouse import Mouse, cursor_tip
+from mhxy.core.navigation.navigator import plan_route
+from mhxy.core.vision.detector import Vision
+from mhxy.core.vision.templates import template
 
 
 def test_enter_quantity_replaces_digits_without_submitting():
@@ -47,6 +48,28 @@ def test_masked_tip_and_duplicates():
         assert cursor_tip(frame) == ((11, 21) if x == 10 else None)
 
 
+@pytest.mark.parametrize("shifted", [False, True])
+def test_map_click_cancels_bad_projection_or_moved_panel(shifted):
+    from mhxy.core.navigation.tab_map import changan_panel
+    from mhxy.core.recovery import TargetChanged
+
+    panel = changan_panel()
+    goal = (396, 172)
+    x, y = panel.project(*goal)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (90, 50)
+    mouse.reference = np.zeros((480, 640, 3), np.uint8)
+    mouse.move_verified = Mock(return_value=((90+x, 50+y), mouse.reference))
+    mouse._send = Mock()
+    with patch("mhxy.core.device.mouse.locate_tab", return_value=panel), patch(
+        "mhxy.core.navigation.map_aim.locate_tab", return_value=changan_panel(left=62)
+    ), pytest.raises(TargetChanged if shifted else RuntimeError, match="地图已变化" if shifted else "投影"):
+        mouse.mouse_click(90+x+(0 if shifted else 10), 50+y, map_target=goal, expected_panel=panel)
+    assert mouse.move_verified.call_count == int(shifted)
+    mouse._send.assert_not_called()
+    mouse.close()
+
+
 def test_all_item_templates():
     vision = Vision()
     for items in REFERENCE_PRICES.values():
@@ -83,7 +106,7 @@ def test_cursor_recovery_only_moves(tips, moves):
     frame = np.zeros((480, 640, 3), np.uint8)
     mouse._cursor_frame = Mock(side_effect=[(tip, frame) for tip in tips])
     if tips[-1] is None:
-        with patch("mhxy.core.mouse.save_timeout") as save, pytest.raises(RuntimeError, match="归位"):
+        with patch("mhxy.core.device.mouse.save_timeout") as save, pytest.raises(RuntimeError, match="归位"):
             mouse.move_verified(420, 290)
         save.assert_called_once()
     else:
@@ -101,7 +124,7 @@ def test_cursor_recovery_stops_when_window_moves():
     mouse.vision.extract_windows.side_effect = [
         [dict(left=x, top=50, frame=frame)] for x in (100, 120)]
     try:
-        with patch("mhxy.core.mouse.cursor_tip", return_value=None), pytest.raises(RuntimeError, match="窗口"):
+        with patch("mhxy.core.device.mouse.cursor_tip", return_value=None), pytest.raises(RuntimeError, match="窗口"):
             mouse.move_verified(420, 290)
         mouse._send.assert_not_called()
     finally:
@@ -109,7 +132,7 @@ def test_cursor_recovery_stops_when_window_moves():
 
 
 @pytest.mark.parametrize("moved,arrow", [(False, True), (True, True), (False, False)])
-@patch("mhxy.core.mouse.choice", return_value=2*376+300)
+@patch("mhxy.core.device.mouse.choice", return_value=2*376+300)
 def test_focus_checks_window_and_title_cursor(random_offset, moved, arrow):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse._send = Mock()
@@ -128,7 +151,7 @@ def test_focus_checks_window_and_title_cursor(random_offset, moved, arrow):
         assert [c.args[0] for c in mouse._send.call_args_list] == [4, 5, 5, 4]
 
 
-@patch("mhxy.core.mouse.randint", return_value=100)
+@patch("mhxy.core.device.mouse.randint", return_value=100)
 def test_mouse_corrections(random_target):
     camera, vision = Mock(), Mock()
     frame = np.zeros((480, 640, 3), np.uint8)
@@ -140,14 +163,14 @@ def test_mouse_corrections(random_target):
     mouse.reference = frame
     mouse._send = Mock()
     mouse._move = Mock()
-    with patch("mhxy.core.mouse.cursor_tip", side_effect=[(5, 5), (5, 5), (95, 98), (95, 98),
+    with patch("mhxy.core.device.mouse.cursor_tip", side_effect=[(5, 5), (5, 5), (95, 98), (95, 98),
                                                          (100, 100), (100, 100), (100, 100)]):
         assert mouse.mouse_click(100, 100) == (100, 100)
     mouse._move.assert_called_with(103, 100)
     assert mouse._send.call_count == 2
     mouse._send.reset_mock()
     mouse._move.reset_mock()
-    with patch("mhxy.core.mouse.cursor_tip", return_value=(5, 5)):
+    with patch("mhxy.core.device.mouse.cursor_tip", return_value=(5, 5)):
         mouse._settled = Mock(return_value=((90, 90), frame))
         with pytest.raises(RuntimeError, match="超差"):
             mouse.mouse_click(100, 100)
@@ -173,7 +196,7 @@ def test_calibration_only_sends_absolute_move():
     mouse = Mouse(camera, vision, Event())
     mouse.origin = (20, 30)
     mouse._send = Mock()
-    with patch("mhxy.core.mouse.cursor_tip", side_effect=[(25, 35), (340, 270), (340, 270)]):
+    with patch("mhxy.core.device.mouse.cursor_tip", side_effect=[(25, 35), (340, 270), (340, 270)]):
         tip, _ = mouse.move_verified(340, 270)
     assert tip == (340, 270)
     with pytest.raises(ValueError):
@@ -188,8 +211,8 @@ def test_glide_varies_curve_and_duration_without_changing_endpoint():
     mouse.exit_event.wait.return_value = False
     for bend, interval in [(.10, .014), (.18, .018)]:
         mouse._move = Mock()
-        with patch("mhxy.core.mouse.uniform", side_effect=[bend, interval]), patch(
-                "mhxy.core.mouse.monotonic", return_value=0):
+        with patch("mhxy.core.device.mouse.uniform", side_effect=[bend, interval]), patch(
+                "mhxy.core.device.mouse.monotonic", return_value=0):
             mouse._glide((100, 100), 340, 100)
         points = [call.args for call in mouse._move.call_args_list]
         assert points[6] == (220, round(100 + 120*bend))
@@ -264,7 +287,7 @@ def test_dialog_accepts_off_center_tip_without_correction():
     mouse._verified_frame = Mock(return_value=((202, 370), frame))
     mouse._click_button = Mock()
     box = Box(80, 312, 70, 16, name="送我回路口")
-    with patch("mhxy.core.mouse.randint", side_effect=[230, 371]):
+    with patch("mhxy.core.device.mouse.randint", side_effect=[230, 371]):
         assert mouse.mouse_click(215, 370, option_box=box) == (202, 370)
     mouse._glide.assert_called_once()
     mouse._move.assert_not_called()
@@ -319,7 +342,7 @@ def test_random_click_reaches_both_sides_of_safe_area(size, edge):
     x, y = box.center() if box else (100, 100)
     mouse._settled = Mock(side_effect=lambda _: (mouse._glide.call_args.args[1:], frame))
     mouse._verified_frame = Mock(side_effect=lambda tip, bounds: (tip, frame))
-    with patch("mhxy.core.mouse.randint", side_effect=lambda lo, hi: (lo, hi)[edge]):
+    with patch("mhxy.core.device.mouse.randint", side_effect=lambda lo, hi: (lo, hi)[edge]):
         u, v = mouse.mouse_click(x, y, option_box=box)
     assert (u < x and v < y) if edge == 0 else (u > x and v > y)
     if size:
@@ -353,7 +376,7 @@ def test_battle_escape_rechecks_button_before_click(changed):
 
 @pytest.mark.parametrize("stale", [None, (200, 410), (610, 150)])
 def test_recenter_and_resume_before_single_click(stale):
-    from mhxy.core.mouse import CursorLost
+    from mhxy.core.recovery import CursorLost
 
     mouse = Mouse(Mock(), Mock(), Event())
     mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
@@ -374,8 +397,8 @@ def test_recenter_and_resume_before_single_click(stale):
     mouse._click_button.assert_called_once_with("left")
 
 def test_lost_twice_recenters_before_next_close_area():
-    from mhxy.core.mouse import CursorLost
-    from mhxy.core.window_close import close_areas, close_window
+    from mhxy.core.recovery import CursorLost
+    from mhxy.core.interaction.window import close_areas, close_window
 
     mouse = Mouse(Mock(), Mock(), Event())
     mouse._recovery_points = Mock(return_value=[(420, 290), (372, 258), (476, 300)])
@@ -392,9 +415,9 @@ def test_lost_twice_recenters_before_next_close_area():
         x, y = box.center()
         return mouse.mouse_click(100+x, 50+y, button=key, option_box=box)
 
-    from mhxy.core.window_close import close_box
-    from mhxy.core.click import CLOSE
-    with patch("mhxy.core.window_close.choices", side_effect=lambda items, **kw: items[:1]):
+    from mhxy.core.interaction.window import close_box
+    from mhxy.core.interaction.click import CLOSE
+    with patch("mhxy.core.interaction.window.choices", side_effect=lambda items, **kw: items[:1]):
         close_window(close_areas(close_box(CLOSE["shop_title"]), close_box(CLOSE["shop_cross"]),
                                  close_box(CLOSE["shop_footer"])), attempt)
     assert [call.args for call in mouse._move.call_args_list] == [(420, 290)] * 2
@@ -409,8 +432,8 @@ def test_random_recovery_points_stay_central_and_separated():
         assert len(points) == 3
         assert all(abs(x-420) <= 72 and abs(y-290) <= 48 for x, y in points)
         assert all(b[0]-a[0] >= 24 for a, b in zip(points, points[1:]))
-    with patch("mhxy.core.mouse.sample", return_value=[56, -56, 0]), patch(
-            "mhxy.core.mouse.randint", side_effect=[12, 23, -3, 14, 9, -10]):
+    with patch("mhxy.core.device.mouse.sample", return_value=[56, -56, 0]), patch(
+            "mhxy.core.device.mouse.randint", side_effect=[12, 23, -3, 14, 9, -10]):
         assert list(mouse._recovery_points()) == [(488, 313), (361, 304), (429, 280)]
 
 
@@ -442,9 +465,9 @@ def test_game_clips_cursor_at_map_footer(x):
 
 @pytest.mark.parametrize("edge", [0, 1])
 def test_close_click_uses_full_region_in_hardware(edge):
-    from mhxy.core.click import CLOSE, box_bounds
-    from mhxy.core.tab_map import changan_panel
-    from mhxy.core.window_close import close_box
+    from mhxy.core.interaction.click import CLOSE, box_bounds
+    from mhxy.core.navigation.tab_map import changan_panel
+    from mhxy.core.interaction.window import close_box
 
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (0, 0)
@@ -452,13 +475,13 @@ def test_close_click_uses_full_region_in_hardware(edge):
     mouse._start_cursor = Mock(return_value=((320, 230), frame))
     mouse._glide, mouse._click_button = Mock(), Mock()
     mouse._settled = Mock(side_effect=lambda _: (mouse._glide.call_args.args[1:], frame))
-    with patch("mhxy.core.mouse.randint", side_effect=lambda lo, hi: (lo, hi)[edge]):
+    with patch("mhxy.core.device.mouse.randint", side_effect=lambda lo, hi: (lo, hi)[edge]):
         for rect in [CLOSE["shop_title"], CLOSE["shop_footer"], *CLOSE["shop_dark"]]:
             box = close_box(rect)
             tip = mouse.mouse_click(*box.center(), button="right", option_box=box)
             assert tip == box_bounds(box)[edge*2:edge*2+2]
         panel = changan_panel()
-        with patch("mhxy.core.mouse.locate_tab", return_value=panel):
+        with patch("mhxy.core.device.mouse.locate_tab", return_value=panel):
             for box, button in panel.close_areas():
                 tip = mouse.mouse_click(*box.center(), button=button, expected_panel=panel)
                 assert tip == box_bounds(box)[edge*2:edge*2+2]
@@ -469,7 +492,8 @@ def test_close_click_uses_full_region_in_hardware(edge):
                                  "guild.driver", "aolai.huaguo_exit"])
 def test_world_click_accepts_background_animation(pid):
     from ok.feature.Box import Box
-    from mhxy.core.npc import npc_box, WORLD
+    from mhxy.core.interaction.click import npc_box
+    from mhxy.core.navigation.world import WORLD
 
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (0, 0)
@@ -491,7 +515,7 @@ def test_title_waits_for_hdmi_before_single_press():
     after[258:277, 1111:1123] = 0
     mouse.camera.capture_hdmi.side_effect = [(before, 1, 0), (after, 2, 0)]
     mouse.vision.extract_windows.return_value = [dict(left=692, top=300)]
-    with patch("mhxy.core.mouse.choice", return_value=2*376+300):
+    with patch("mhxy.core.device.mouse.choice", return_value=2*376+300):
         mouse.focus_window((692, 300), before)
     mouse._click_button.assert_called_once_with("left")
     mouse.close()
@@ -516,7 +540,7 @@ def test_focus_spans_blank_title_and_skips_text(pick):
 
     mouse.camera.capture_hdmi.side_effect = moved
     mouse.vision.extract_windows.return_value = [dict(left=692, top=300)]
-    with patch("mhxy.core.mouse.choice", side_effect=choose):
+    with patch("mhxy.core.device.mouse.choice", side_effect=choose):
         mouse.focus_window((692, 300), before)
     assert mouse._move.call_args_list[0].args == ((812, 256) if pick == min else (1187, 260))
     mouse._click_button.assert_called_once_with("left")
@@ -526,7 +550,7 @@ def test_focus_spans_blank_title_and_skips_text(pick):
 @pytest.mark.parametrize("window", ["对话窗口", "交易窗口"])
 @pytest.mark.parametrize("shift", [None, 2, 12])
 def test_window_disappears_or_moves_before_press(window, shift):
-    from mhxy.core.mouse import TargetChanged
+    from mhxy.core.recovery import TargetChanged
 
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin = (0, 0)
@@ -535,7 +559,7 @@ def test_window_disappears_or_moves_before_press(window, shift):
     mouse._click_button = Mock()
     def hits(dx):
         return [] if dx is None else [dict(name=window, xyxy=(50+dx, 50, 590+dx, 420))]
-    with patch("mhxy.core.ui_windows.window_hits", side_effect=[hits(0), hits(shift)]):
+    with patch("mhxy.core.vision.window.window_hits", side_effect=[hits(0), hits(shift)]):
         if shift == 2:
             mouse.mouse_click(208, 199)
             mouse._click_button.assert_called_once()

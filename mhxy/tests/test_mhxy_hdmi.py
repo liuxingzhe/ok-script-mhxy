@@ -7,8 +7,8 @@ from unittest.mock import Mock, patch
 
 import numpy as np
 
-from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.hdmi import HdmiCapture, submit_hdmi
+from mhxy.core.device.ch9329 import CH9329Interaction
+from mhxy.core.device.hdmi import HdmiCapture, submit_hdmi
 from mhxy.config.ids import 人物
 from mhxy import main_background
 from mhxy.task.paoshang import Task
@@ -187,6 +187,6 @@ class TestHdmi(unittest.TestCase):
         ]
         task.wait_until = lambda check, **kwargs: check() or check()
         task.click_box = Mock()
-        with patch("mhxy.core.npc.save_timeout"), self.assertRaisesRegex(RuntimeError, "未稳定识别"):
+        with patch("mhxy.core.interaction.npc.save_timeout"), self.assertRaisesRegex(RuntimeError, "未稳定识别"):
             task.interact(人物.帮派主管, Mock(), "未打开对话")
         task.click_box.assert_not_called()

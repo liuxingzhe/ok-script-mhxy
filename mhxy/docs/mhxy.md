@@ -2,15 +2,37 @@
 
 启动脚本统一放在 `mhxy/` 下。`main_gui.py` 启动桌面界面，`main_background.py` 启动双机任务，`start_mcp.py` 启动开发服务。任务和预览页由 `config/mhxy_config.py` 注册。跑商逻辑在 `task/paoshang.py`，HDMI 预览页在 `ui/hdmi_preview.py`。
 
-用 mhxy_ok 环境直接运行 `mhxy/main_gui.py` 打开界面。左侧“HDMI 跑商”页可启动或停止完整跑商。“读取一帧”仅预览，不发送输入。
+用仓库虚拟环境运行 `mhxy/main_gui.py` 打开界面。左侧“HDMI 跑商”页可启动或停止完整跑商。“读取一帧”仅预览，不发送输入。
 
 后台通过文件顶部的 `RUN_TASK` 选择任务，目前仅有 `paoshang`。新增任务时在 `mhxy/task/` 下创建包含 `Task` 类的模块，将模块名加入 `config/mhxy_config.py` 的 `TASKS`，实现 `bind_hdmi(self, capture, interaction)`。
 
-直接运行 `mhxy/main_background.py` 会打开实时监控，定位到游戏窗口后自动跑商。任务会向被控机发送真实输入，从长安出发领票、比价，经驿站到大唐国境。绿框标注 YOLO 目标，青圈标注游戏光标尖端，红十字显示最近 3 秒的移动目标。坐标相对游戏画面，关闭监视窗口请求停止任务。串口 RUN_PORT 本机为 COM3，家里为 COM4。采集卡索引 RUN_CAMERA 默认 0。
+直接运行 `mhxy/main_background.py` 会打开实时监控，定位到游戏窗口后自动跑商。任务会向被控机发送真实输入，先核对票号、任务追踪和遗留窗口，再根据持货与银票决定领票、买卖或交票。绿框标注 YOLO 目标，青圈标注游戏光标尖端，红十字显示最近 3 秒的移动目标。坐标相对游戏画面，关闭监视窗口请求停止任务。串口 RUN_PORT 本机为 COM3，家里为 COM4。采集卡索引 RUN_CAMERA 默认 0。
 
 真机测试直接使用正式跑商入口。模型路径为 mhxy/assets/models/best.pt，换机时需单独复制。
 
-离线回归：`& $py -m unittest discover -s mhxy/tests -p 'test_mhxy_*.py' -v`。所需依赖为 ok-script、一个 OpenCV 变体、pyserial、RapidOCR、ONNX Runtime、onnxocr-ppocrv6、Ultralytics 和匹配的 PyTorch/torchvision。当前环境使用 `opencv-python-headless`，不要同时安装 `opencv-python`。
+在仓库根目录运行 `& .\.venv\Scripts\python.exe -X utf8 -m pytest mhxy/tests` 做完整离线回归。所需依赖为 ok-script、一个 OpenCV 变体、pyserial、RapidOCR、ONNX Runtime、onnxocr-ppocrv6、Ultralytics 和匹配的 PyTorch/torchvision。当前环境使用 `opencv-python-headless`，不要同时安装 `opencv-python`。
+
+## 按功能查代码
+
+从 [主流程](../task/paoshang.py) 的 `Task.run` 开始。任务保持顺序执行，每次交易后读取本票最新记录。业务模块在 `task/business/`，通用识别和操作在 `core/`。
+
+| 要修改的行为 | 入口 |
+| --- | --- |
+| 申请商人、领票、交票和任务追踪核对 | [ticket.py](../task/business/ticket.py) |
+| 持货去哪里卖、空仓下一站 | [route.py](../task/business/route.py) |
+| 选店、采价、换店、卖完接着买 | [market.py](../task/business/market.py) 的 `Market.run` |
+| 商人身份、交易窗、格子、行囊和单价 | [shop.py](../task/business/shop.py) 的 `Shop` |
+| 选货、试买和组合配货 | [strategy.py](../task/business/strategy.py) 的 `purchase_basket` 与 `best_basket` |
+| 填数量、下单、确认扣款或入账 | [trade.py](../task/business/trade.py) 的 `Trade` |
+| 报价有效期和等待刷新 | [clock.py](../task/business/clock.py)，二刷时间在 [goods.py](../config/goods.py) |
+| 行情、流水、断点和旧文件迁移 | [records.py](../task/business/records.py) |
+| 摄像头、HDMI、串口、鼠标校准 | `core/device/` |
+| YOLO、OCR、数字、场景和窗口识别 | `core/vision/` |
+| 路线、过图、地图定位、坐标校验和到达确认 | `core/navigation/` 下的 `navigator.py`、`tab_map.py`、`map_aim.py`、`walker.py` |
+| 点击范围、避开遮挡、交互和关窗 | `core/interaction/` 下的 `click.py`、`npc.py`、`dialog.py`、`window.py` |
+| 局部恢复和异常现场 | [recovery.py](../core/recovery.py) 与 [diagnostics.py](../core/diagnostics.py) |
+
+`ShopSnapshot` 只在当前交易流程里传递。换店后重新确认行囊和银票，跨刷新后关闭旧窗再对话。交易确认已发送但结果不明时只复核，不重复提交。历史攻略的 `plan_buy` 保留在 [trade_replay.py](../tools/trade_replay.py) 供离线分析。
 
 
 ### HDMI 实时监控

@@ -10,7 +10,7 @@ def prepare_project():
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     os.chdir(root)
-    from mhxy.core.records import migrate_records
+    from mhxy.task.business.records import migrate_records
     for kind in ("prices", "trades"):
         migrate_records(root, kind)
     return root

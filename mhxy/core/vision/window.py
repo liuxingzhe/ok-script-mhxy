@@ -1,8 +1,8 @@
 """640×480 游戏画面中的固定界面特征。窗口用于定位及避让，地图投影仍由 tab_map 校验。"""
 import cv2
 
-from mhxy.core.templates import template
 from mhxy.core.checks import text_at
+from mhxy.core.vision.templates import template
 
 
 def _match(gray, key, roi, threshold=.84):

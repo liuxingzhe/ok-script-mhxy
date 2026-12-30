@@ -1,9 +1,9 @@
 from ok.feature.Box import Box
 
-from mhxy.core.click import SHOP, box_bounds, shop_box
-from mhxy.core.mouse import within_map_target
-from mhxy.core.npc import npc_box
-from mhxy.core.world_map import WORLD
+from mhxy.core.interaction.click import SHOP, box_bounds, shop_box
+from mhxy.core.navigation.map_aim import within_map_target
+from mhxy.core.interaction.click import npc_box
+from mhxy.core.navigation.world import WORLD
 
 
 def test_map_radius_per_axis(monkeypatch):

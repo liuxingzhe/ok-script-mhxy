@@ -50,3 +50,9 @@ def stable(check):
         return value if matched else None
 
     return confirm
+
+
+def check_ratio(values):
+    l, t, r, b = values
+    if not (0 <= l < r <= 1 and 0 <= t < b <= 1):
+        raise ValueError(f"点击比例无效 {values}")

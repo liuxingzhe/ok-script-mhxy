@@ -5,8 +5,8 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pytest
 
-from mhxy.core.camera import Camera, FrameRate
-from mhxy.core.vision import Vision
+from mhxy.core.device.camera import Camera, FrameRate
+from mhxy.core.vision.detector import Vision
 
 
 def test_empty_frame_recovers_without_reusing_old_frame():
@@ -20,7 +20,7 @@ def test_empty_frame_recovers_without_reusing_old_frame():
         camera.stop.set()
         yield True, frame
 
-    with patch("mhxy.core.camera.cv2.VideoCapture") as device:
+    with patch("mhxy.core.device.camera.cv2.VideoCapture") as device:
         device.return_value.read.side_effect = samples()
         camera._read()
     assert camera.error is None and camera.latest[0] is frame
@@ -32,8 +32,8 @@ def test_empty_frame_recovers_without_reusing_old_frame():
 ])
 def test_capture_failure_reason(sample, reason):
     camera = Camera()
-    with patch("mhxy.core.camera.cv2.VideoCapture") as device, patch(
-            "mhxy.core.camera.monotonic", side_effect=[0., 1.]*3):
+    with patch("mhxy.core.device.camera.cv2.VideoCapture") as device, patch(
+            "mhxy.core.device.camera.monotonic", side_effect=[0., 1.]*3):
         device.return_value.read.return_value = sample
         with patch.object(camera.stop, "wait"):
             camera._read()
@@ -107,7 +107,7 @@ def test_roi_and_window_cache():
 def test_disconnect_releases_device_before_retry():
     camera = Camera()
     camera.latest = (object(), 12, 1.)
-    with patch("mhxy.core.camera.cv2.VideoCapture") as device, patch.object(camera.stop, "wait"):
+    with patch("mhxy.core.device.camera.cv2.VideoCapture") as device, patch.object(camera.stop, "wait"):
         device.return_value.isOpened.side_effect = [False, True]
 
         def fresh():

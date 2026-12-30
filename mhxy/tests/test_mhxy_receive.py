@@ -3,24 +3,26 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from mhxy.core.navigation.world import WORLD
+from mhxy.task.business.ticket import Ticket
 from mhxy.task.paoshang import Task
-from mhxy.core.world_map import WORLD
 
 
 def receive(task):
     task.next_frame()
-    if task._has_ticket():
+    if task.ticket.visible():
         return True
     task.goto("vault", start=task.require_map())
-    return task._receive_ticket()
+    return task.ticket.receive()
 
 
 class TestReceiveFlow(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("mhxy.task.paoshang.save_trade"))
+        self.enterContext(patch("mhxy.task.business.ticket.save_trade"))
 
     def make_task(self, screens):
         task = Task.__new__(Task)
+        task.ticket = Ticket(task)
         index = 0
         current = ()
 
@@ -150,6 +152,6 @@ class TestReceiveFlow(unittest.TestCase):
         task = self.make_task([("雄厚的资金是帮派强大的根本，给你银票，你去多为帮里赚些钱回来吧。",),
                                ("我要交还银票取消任务",)])
         task.next_frame()
-        self.assertTrue(task._ticket_received())
+        self.assertTrue(task.ticket.received())
         task.next_frame()
-        self.assertFalse(task._ticket_received())
+        self.assertFalse(task.ticket.received())

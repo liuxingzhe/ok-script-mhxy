@@ -22,8 +22,8 @@ from ok.task.TaskExecutor import TaskExecutor
 from ok.util.GlobalConfig import GlobalConfig
 
 from mhxy.config.mhxy_config import ROOT, TASKS, config
-from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.hdmi import open_hdmi, submit_hdmi
+from mhxy.core.device.ch9329 import CH9329Interaction
+from mhxy.core.device.hdmi import open_hdmi, submit_hdmi
 
 
 def run_task(capture, interaction, task_type):

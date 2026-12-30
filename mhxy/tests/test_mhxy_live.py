@@ -4,7 +4,7 @@ from unittest.mock import Mock
 import numpy as np
 
 from mhxy.ui.live import read_view, preview_tip
-from mhxy.core.mouse import Mouse
+from mhxy.core.device.mouse import Mouse
 
 
 class LiveViewTest(TestCase):
@@ -85,7 +85,7 @@ def test_terrain_overlay_reuses_matches_and_expires(monkeypatch):
     import cv2
     from pathlib import Path
     from PySide6.QtWidgets import QApplication
-    from mhxy.core.vision import terrain_portal, TerrainOverlay, WORLD
+    from mhxy.core.vision.scene import terrain_portal, TerrainOverlay, WORLD
     from mhxy.ui.live import render, TERRAIN, PORTAL
 
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")

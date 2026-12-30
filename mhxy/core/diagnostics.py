@@ -3,8 +3,8 @@ import json
 import logging
 from contextlib import contextmanager
 from contextvars import ContextVar
-from functools import wraps
 from datetime import datetime
+from functools import wraps
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
@@ -14,9 +14,8 @@ import numpy as np
 
 from mhxy.config.device import WINDOW
 from mhxy.config.mhxy_config import ROOT, SAVE_INTERACTIONS
-from mhxy.core.records import data_folder, latest_trade
-from mhxy.core.shop_digits import amount, stock_count
-from mhxy.core.ui_windows import shop_origin
+from mhxy.core.vision.digits import amount, stock_count
+from mhxy.core.vision.window import shop_origin
 
 
 def _screenshot_folder(label, directory="screenshots"):
@@ -206,11 +205,10 @@ class Incident:
             code = location.tb_frame.f_code if location else None
             ticket = getattr(task, "ticket_id", None)
             state = {}
-            if isinstance(ticket, str):
+            describe = getattr(task, "diagnostic_state", None)
+            if isinstance(ticket, str) and callable(describe):
                 try:
-                    saved = latest_trade(data_folder(ROOT, "trades"))
-                    if saved.get("票号") == ticket:
-                        state = {k: saved[k] for k in ("地图", "当前节点", "下一站", "持货", "银票") if k in saved}
+                    state = describe()
                 except Exception:
                     logging.exception("读取异常前进度失败")
             self._write("首次失败" if self.count == 1 else "再次失败",

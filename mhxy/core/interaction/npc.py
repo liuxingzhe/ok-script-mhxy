@@ -1,19 +1,22 @@
 """复用任务的识别与输入接口。仅在打开 NPC 对话前允许让位。"""
-from random import choice, randint
+from random import randint
 from time import monotonic
 
 import cv2
-from ok.feature.Box import Box
 
-from mhxy.core.world_map import WORLD, is_merchant
-from mhxy.core.click import CLICK, GROUND, box_bounds
-from mhxy.core.ui_windows import has_window, tracker_open
-from mhxy.core.vision import TerrainOverlay, chat_top, portal_glow_matches, portal_side, stalls_visible, terrain_portal, tracker_portal
-from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.diagnostics import Incident, InteractionTrace, save_timeout, trace_interaction
 from mhxy.core.checks import scene_still, stable
-from mhxy.core.mouse import MerchantMoved, TargetChanged
-from mhxy.core.recovery import InteractionTimeout, recover
+from mhxy.core.device.ch9329 import CH9329Interaction
+from mhxy.core.diagnostics import Incident, InteractionTrace, save_timeout, trace_interaction
+from mhxy.core.interaction.click import CLICK, GROUND, behind_tracker, nearby_ground, npc_box, occluded
+from mhxy.core.interaction.dialog import dialog_option
+from mhxy.core.navigation.world import WORLD, is_merchant
+from mhxy.core.recovery import InteractionTimeout, TargetChanged, recover
+from mhxy.core.vision.scene import (
+    TerrainOverlay, portal_glow_matches, portal_side, stalls_visible, terrain_portal,
+    tracker_portal,
+)
+from mhxy.core.vision.window import has_window, tracker_open
+from ok.feature.Box import Box
 
 
 def trace_task(task, pid, name, attempt=0, box=None):
@@ -21,78 +24,22 @@ def trace_task(task, pid, name, attempt=0, box=None):
     return trace_interaction(capture, pid, name, attempt, box)
 
 
-def npc_box(box, point, retry=False, *, frame=None):
-    if not isinstance(box, Box):
-        return box
-    key = "portal_click_ratio" if point["type"] == "portal" or box.name == "传送点" else "npc_click_ratio"
-    box.click_ratio = point.get("npc_click_ratio", WORLD.click[key])
-    if is_merchant(point):
-        if box.width < 10 or box.height < 20:
-            raise RuntimeError("商人检测框过小，取消点击")
-        l, t, r, b = box_bounds(box)
-        w, h = r-l+1, b-t+1
-        if retry:
-            max_w, max_h = WORLD.click["merchant_retry_size"]
-            w, h = min(w, max_w), min(h, max_h)
-        x, y = (l+r+1)//2, (t+b+1)//2
-        box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
-        box.click_ratio = (0, 0, 1, 1)
-    if key == "portal_click_ratio" and tracker_open(frame) is not False:
-        # 任务追踪栏不随 F9 消失，保留较大的可点击矩形。
-        l, t, r, b = box_bounds(box)
-        x, y = CLICK["tracker"]
-        if r >= x and b >= y:
-            if (x-l)*(b-t+1) >= (y-t)*(r-l+1):
-                r = x-1
-            else:
-                b = y-1
-            if r-l < 3 or b-t < 3:
-                raise TargetChanged("任务追踪栏遮住传送点")
-            box = Box(l, t, r-l+1, b-t+1, name="传送点")
-            box.click_ratio = (0, 0, 1, 1)
-    if frame is not None and box.x < 274 and box.y + box.height > 270:
-        # 优先保留聊天框右边或上边的可点击部分，不在频道按钮上按下。
-        l, t, r, b = box_bounds(box)
-        top = chat_top(frame)
-        if top is not None and l < 274 and b >= top:
-            if (r-273)*(b-t+1) > (top-t)*(r-l+1):
-                l = 274
-            else:
-                b = top-1
-        if l < 54:
-            b = min(b, 419)
-        if r-l < 3 or b-t < 3:
-            raise TargetChanged("左下聊天区域遮住目标")
-        box = Box(l, t, r-l+1, b-t+1, name=box.name)
-        box.click_ratio = (0, 0, 1, 1)
-    box.scene_target = True
-    return box
-
-
-def nearby_ground(frame, box, hits, avoid=None, side=None):
-    """在 NPC 脚边两侧采样，避开界面、检测框和纹理复杂的区域。"""
-    height, width = frame.shape[:2]
-    cx, foot = box.center()[0], box.y + box.height
-    radius = max(box.width, box.height // 2)
-    low, high = [round(radius*n) for n in GROUND["side"]]
-    vertical = round(radius*GROUND["vertical"])
-    l, t, r, b = GROUND["screen_ratio"]
-    for _ in range(32):
-        x = cx + (side or choice((-1, 1))) * randint(low, high)
-        y = foot + randint(-vertical, vertical)
-        if avoid and abs(x-avoid[0]) < 24 and abs(y-avoid[1]) < 24:
-            continue
-        if not (width*l < x < width*r and height*t < y < height*b):
-            continue
-        if any(l-10 <= x <= r+10 and t-10 <= y <= b+20 for l, t, r, b in (h["xyxy"] for h in hits)):
-            continue
-        patch = cv2.cvtColor(frame[y-9:y+10, x-9:x+10], cv2.COLOR_BGR2GRAY)
-        if patch.mean() > 25 and patch.std() < 16:
-            return x, y
-
-
 class NpcInteraction:
     f9_used = False
+
+    dialog_ocr = ()
+
+    def _unique(self, text, **roi):
+        """只点击唯一识别到的目标。"""
+        boxes = self.ocr(match=text, **roi)
+        return boxes[0] if len(boxes) == 1 else None
+
+    def _dialog(self, text):
+        return dialog_option(self, text)
+
+    def _can_relocate(self, scene):
+        """重走或让位前必须仍在原场景，且没有验证提示。"""
+        return self.in_map(scene) and not self.npc_vision.captcha(self.frame)
 
     def _walk_to(self, pid):
         scene = WORLD.point_scene[pid]["id"]
@@ -113,9 +60,11 @@ class NpcInteraction:
         if self.in_map(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.captcha(self.frame):
             self._hide_players()
 
-    def _hide_players(self):
+    def _hide_players(self, settle=0):
         self.executor.interaction.press_f9()
         self.f9_used = True
+        if settle:
+            self.sleep(settle)
 
     def _overlaps_player(self, box):
         h, w = self.frame.shape[:2]
@@ -149,7 +98,7 @@ class NpcInteraction:
     def _prepare_retry(self, pid, box, *, hide=False):
         scene = WORLD.point_scene[pid]["id"]
         point = WORLD.points[pid]
-        if not self.in_map(scene) or self.npc_vision.captcha(self.frame):
+        if not self._can_relocate(scene):
             return False
         merchant = is_merchant(point)
         if hide or merchant:
@@ -158,8 +107,7 @@ class NpcInteraction:
                 return False
         if hide:
             if not self.f9_used:
-                self._hide_players()
-                self.sleep(.4)
+                self._hide_players(.4)
             return True
         if merchant:
             if not any(h["name"] == point["yolo_class"] for h in hits) and isinstance(
@@ -175,7 +123,7 @@ class NpcInteraction:
             before = self.frame
             self.sleep(.45)
             self.next_frame()
-            if not self.in_map(scene) or self.npc_vision.captcha(self.frame):
+            if not self._can_relocate(scene):
                 return False
             hits = self.npc_vision.detect(self.frame)
             if has_window(hits):
@@ -239,7 +187,7 @@ class NpcInteraction:
             return option() or None
 
         def prepare(attempt, error):
-            if isinstance(error, (InteractionTimeout, MerchantMoved)):
+            if isinstance(error, InteractionTimeout):
                 return bool(self._prepare_retry(pid, last_box, hide=attempt > 0))
 
         return recover(f"对话 {pid}", open_dialog, attempts=attempts, verify=verify,
@@ -324,6 +272,30 @@ class NpcInteraction:
                 return None
         return Box(x1, y1, x2 - x1, y2 - y1, name=hit["name"], confidence=hit["confidence"])
 
+    def _portal_center(self, point):
+        """用地形锚点反推光圈，保留当前帧的监控标记。"""
+        if not point.get("terrain"):
+            return None
+        matches = []
+        center = terrain_portal(self.frame, point["terrain"], matches)
+        capture = getattr(getattr(self, "executor", None), "method", None)
+        if getattr(capture, "frame_stamp", None) is not None:
+            capture.terrain_overlay = TerrainOverlay(
+                capture.origin, capture.frame_stamp, capture.frame_id, point["name"], tuple(matches), center)
+        return center
+
+    def _approach_partial(self, box):
+        """导航到附近地标后只露出目标头部，向它走一小步。"""
+        h, w = self.frame.shape[:2]
+        x, y = box.center()
+        sx, sy = GROUND["step_ratio"]
+        gw, gh = GROUND["step_size"]
+        gx = w//2 + int((x-w//2)*sx)
+        gy = h//2 + int((y-h//2)*sy)
+        ground = Box(gx-gw//2, gy-gh//2, gw, gh, name="车夫上方空地")
+        self._click_once(ground, ground.name)
+        self.sleep(1.5)
+
     def _target(self, pid, *, portal_destination=None, retry=False, probe=False, walking=False):
         scene = WORLD.point_scene[pid]["id"]
         point = WORLD.points[pid]
@@ -331,7 +303,7 @@ class NpcInteraction:
         misses = 0
         merchant = is_merchant(point)
         arrived = stable(lambda: self.in_map(portal_destination))
-        source_name = WORLD.scene(scene)["name"]
+        source_name = WORLD.point_scene[pid]["name"]
         other_scene = stable(lambda: self.npc_vision.read_scene(self.frame))
         if not retry and not portal_destination and (walking or WORLD.navigation(pid) != "coordinate"):
             self.f9_used = False
@@ -339,6 +311,58 @@ class NpcInteraction:
         hid_stalls = tracker_checked = False
         obstruction = Incident(f"遮挡 {pid}")
         stopped = None
+
+        def on_miss(now):
+            nonlocal misses, stopped, can_step
+            misses += 1
+            if probe:
+                return
+            # 侧移后首次漏检就隐藏玩家，途中找传送 NPC 则等连续三次漏检。
+            if not self.f9_used and (not can_step or (walking and not merchant and misses >= 3)):
+                if not self.npc_vision.captcha(self.frame):
+                    self._hide_players(.25)
+                    stopped = None
+                return
+            if not can_step and not (walking or portal_destination):
+                return
+
+            # 所有场景目标共用一个观察周期。移动中只隐藏玩家，停稳才让位。
+            stamp = now if now is not None else monotonic()
+            if stopped is None:
+                stopped = stamp, self.frame
+            elif stamp - stopped[0] >= (1.2 if can_step else 2.5):
+                if self.npc_vision.captcha(self.frame):
+                    stopped = None
+                    return
+                if scene_still(stopped[1], self.frame):
+                    if not can_step:
+                        raise InteractionTimeout(f"停步后未找到{point['name']}")
+                    can_step = False
+                    misses = 0
+                    obstruction.failure(InteractionTimeout(f"停稳后未识别{point['name']}，准备错位"))
+                    self._step_aside(portal_side(self.frame) if portal_destination else None)
+                elif not self.f9_used:
+                    self._hide_players(.4)
+                stopped = None
+
+        def stationary(box, position, now):
+            """普通目标对比相邻帧。寻路途中还要确认人物坐标或场景已停稳。"""
+            nonlocal previous
+            x, y = box.center()
+            if previous:
+                px, py, pos, since, frame = previous
+                drift = max(abs(px-x), abs(py-y))
+                if not walking and not merchant and drift <= 4:
+                    return True
+                if not walking and merchant and position and position == pos and drift <= 5:
+                    return True
+                if (merchant or walking) and drift <= 2 and not (position and pos and position != pos):
+                    if now - since < .45:
+                        return False
+                    if not walking or (position and pos) or scene_still(frame, self.frame):
+                        return True
+            previous = (x, y, position, now, self.frame if walking else None)
+            return False
 
         def detect():
             nonlocal previous, misses, can_step, stopped, hid_stalls, tracker_checked
@@ -354,15 +378,7 @@ class NpcInteraction:
                 previous = None
                 return None
             position = self.npc_vision.read_position(self.frame) if merchant else None
-            # 已标定入口优先用地形定位光圈，其他情况沿用 YOLO。
-            center = None
-            if portal_destination and point.get("terrain"):
-                matches = []
-                center = terrain_portal(self.frame, point["terrain"], matches)
-                capture = getattr(getattr(self, "executor", None), "method", None)
-                if getattr(capture, "frame_stamp", None) is not None:
-                    capture.terrain_overlay = TerrainOverlay(
-                        capture.origin, capture.frame_stamp, capture.frame_id, point["name"], tuple(matches), center)
+            center = self._portal_center(point) if portal_destination else None
             if center:
                 if has_window(self.npc_vision.detect(self.frame, windows_only=True)):
                     previous = None
@@ -376,20 +392,14 @@ class NpcInteraction:
                 if max(abs(position[1]-x), abs(position[2]-y)) > 7:
                     box = None
             if isinstance(box, Box) and not probe:
-                tx, ty = CLICK["tracker"]
-                if (not tracker_checked and box.x+box.width > tx and box.y+box.height > ty
+                if (not tracker_checked and behind_tracker(box)
                         and tracker_open(self.frame) is True and hasattr(self, "_set_tracker")):
                     tracker_checked = True
                     self._set_tracker(False)
                     previous = stopped = None
                     return None
-                # 刚进入视野的半圈仍随地图滚动。让寻路继续，等光圈进入可点区域。
-                if portal_destination and box.x < 10 and box.y > 300 and box.width < 90:
+                if occluded(self.frame, box, portal_destination):
                     box = None
-                elif box.x+box.width <= 274 and box.y > 270:
-                    top = chat_top(self.frame)
-                    if top is not None and box.y >= top:
-                        box = None
             if (not hid_stalls and not probe and (box is None or portal_destination)
                     and stalls_visible(self.frame) and not self.npc_vision.captcha(self.frame)):
                 self.executor.interaction.press_alt_h()
@@ -403,90 +413,38 @@ class NpcInteraction:
                                    for h in self.npc_vision.detect(self.frame)):
                     box = Box(*arc, name="传送点")
             if box is not None and portal_destination:
+                if (not probe and not self.f9_used and
+                        (hid_stalls or (behind_tracker(box) and tracker_open(self.frame) is not False))):
+                    self._hide_players(.4)
+                    previous = stopped = None
+                    return None
                 # 地图边缘的出口不会居中，直接核对检测框附近的蓝光。
                 h, w = self.frame.shape[:2]
                 x, y = box.center()
-                tx, ty = CLICK["tracker"]
-                if (not probe and not self.f9_used and
-                        (hid_stalls or (box.x+box.width > tx and box.y+box.height > ty and tracker_open(self.frame) is not False))):
-                    self._hide_players()
-                    previous = stopped = None
-                    self.sleep(.4)
-                    return None
                 if not center and (abs(x-w//2) > w//5 or abs(y-h//2) > h//4) and not (
                     portal_glow_matches(self.frame, self.frame, x, y)
                 ):
                     box = None
             if box is None:
                 previous = None
-                misses += 1
-                if probe:
-                    return None
-                # 侧移后首次漏检就隐藏玩家，途中找传送 NPC 则等连续三次漏检。
-                if not self.f9_used and (not can_step or (walking and not merchant and misses >= 3)):
-                    if not self.npc_vision.captcha(self.frame):
-                        self._hide_players()
-                        stopped = None
-                        self.sleep(.25)
-                    return None
-                if not can_step and not (walking or portal_destination):
-                    return None
-
-                # 所有场景目标共用一个观察周期。移动中只隐藏玩家，停稳才让位。
-                stamp = now if now is not None else monotonic()
-                if stopped is None:
-                    stopped = stamp, self.frame
-                elif stamp - stopped[0] >= (1.2 if can_step else 2.5):
-                    if self.npc_vision.captcha(self.frame):
-                        stopped = None
-                        return None
-                    if scene_still(stopped[1], self.frame):
-                        if not can_step:
-                            raise InteractionTimeout(f"停步后未找到{point['name']}")
-                        can_step = False
-                        misses = 0
-                        obstruction.failure(InteractionTimeout(f"停稳后未识别{point['name']}，准备错位"))
-                        self._step_aside(portal_side(self.frame) if portal_destination else None)
-                    elif not self.f9_used:
-                        self._hide_players()
-                        self.sleep(.4)
-                    stopped = None
+                on_miss(now)
                 return None
             stopped = None
             misses = 0
-            x, y = box.center()
-            if previous:
-                px, py, pos, since, frame = previous
-                drift = max(abs(px-x), abs(py-y))
-                if not merchant and not walking and drift <= 4:
-                    return box
-                if merchant and not walking and position and position == pos and drift <= 5:
-                    return box
-                if (merchant or walking) and drift <= 2 and not (position and pos and position != pos):
-                    if now - since < .45:
+            if not stationary(box, position, now):
+                return None
+            if walking and can_step:
+                if point.get("walk_label") and box.center()[1] < self.frame.shape[0]//6 and box.height < 40:
+                    can_step = False
+                    self._approach_partial(box)
+                    previous = None
+                    return None
+                if self._overlaps_player(box):
+                    can_step = False
+                    if self._step_aside():
+                        previous = None
                         return None
-                    if not walking or (position and pos) or scene_still(frame, self.frame):
-                        h, w = self.frame.shape[:2]
-                        if walking and can_step and point.get("walk_label") and y < h//6 and box.height < 40:
-                            # 车夫旁边只露出货商头部时，沿上方空地走一步，随后重新定位。
-                            can_step = False
-                            sx, sy = GROUND["step_ratio"]
-                            gw, gh = GROUND["step_size"]
-                            gx = w//2 + int((x-w//2)*sx)
-                            gy = h//2 + int((y-h//2)*sy)
-                            ground = Box(gx-gw//2, gy-gh//2, gw, gh, name="车夫上方空地")
-                            self._click_once(ground, ground.name)
-                            self.sleep(1.5)
-                            previous = None
-                            return None
-                        if walking and can_step and self._overlaps_player(box):
-                            can_step = False
-                            if self._step_aside():
-                                previous = None
-                                return None
-                        return box
-            previous = (x, y, position, now, self.frame if walking else None)
-            return None
+            return box
 
         if probe:
             return self.wait_until(detect, time_out=5, settle_time=0)

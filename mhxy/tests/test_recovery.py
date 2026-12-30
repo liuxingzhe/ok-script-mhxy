@@ -3,12 +3,13 @@ from types import SimpleNamespace
 from unittest.mock import Mock, call
 
 import numpy as np
-from mhxy.core import diagnostics
-from mhxy.tools.recovery_report import summarize
-
 import pytest
 
+from mhxy.core import diagnostics
 from mhxy.core.recovery import InteractionTimeout, recover
+from mhxy.task.business.market import Market
+from mhxy.tests.business_support import mock_task
+from mhxy.tools.recovery_report import summarize
 
 
 def test_late_confirmation_prevents_another_click():
@@ -114,22 +115,22 @@ def test_log_failure_never_blocks_confirmation(monitored, monkeypatch):
 
 
 def test_shop_can_reopen_only_in_clear_scene():
-    from mhxy.task import paoshang as ps
+    from mhxy.task.business import market, clock
     from unittest.mock import patch
 
-    task = Mock()
+    task = mock_task()
     task.frame = np.zeros((480, 640, 3), np.uint8)
     task.in_map.return_value = True
     task.npc_vision.captcha.return_value = False
     task.npc_vision.detect.return_value = []
-    task._shop_state.side_effect = [InteractionTimeout("关窗"), (20000, {})]
-    task._open_shop.return_value = {"纸钱": 1}
-    task._quotes.return_value = {"纸钱": 2800}
-    with patch.object(ps, "shop_origin", return_value=None), patch.object(ps, "refresh_wait", return_value=0):
-        assert ps.Task._shop(task, "diyu.merchant", slots={"纸钱": 0})[0] == {"纸钱": 2800}
-        task._open_shop.assert_called_once_with("diyu.merchant")
+    task.shop.state.side_effect = [InteractionTimeout("关窗"), (20000, {})]
+    task.shop.open.return_value = {"纸钱": 1}
+    task.shop.quotes.return_value = {"纸钱": 2800}
+    with patch.object(market, "shop_origin", return_value=None), patch.object(clock, "refresh_wait", return_value=0):
+        assert Market.visit(task.market, "diyu.merchant", slots={"纸钱": 0}).buy == {"纸钱": 2800}
+        task.shop.open.assert_called_once_with("diyu.merchant")
         task.npc_vision.detect.return_value = [{"name": "对话窗口"}]
-        task._shop_state.side_effect = InteractionTimeout("遮挡")
+        task.shop.state.side_effect = InteractionTimeout("遮挡")
         with pytest.raises(InteractionTimeout):
-            ps.Task._shop(task, "diyu.merchant", slots={"纸钱": 0})
-        task._open_shop.assert_called_once()
+            Market.visit(task.market, "diyu.merchant", slots={"纸钱": 0})
+        task.shop.open.assert_called_once()

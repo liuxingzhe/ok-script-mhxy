@@ -8,11 +8,11 @@ import numpy as np
 import pytest
 
 from mhxy.core.diagnostics import trace_interaction
-from mhxy.core.ch9329 import CH9329Interaction
-from mhxy.core.navigator import Navigator
-from mhxy.core.hdmi import HdmiCapture
-from mhxy.core.mouse import Mouse
-from mhxy.core.npc import NpcInteraction
+from mhxy.core.device.ch9329 import CH9329Interaction
+from mhxy.core.navigation.navigator import Navigator
+from mhxy.core.device.hdmi import HdmiCapture
+from mhxy.core.device.mouse import Mouse
+from mhxy.core.interaction.npc import NpcInteraction
 from ok.feature.Box import Box
 
 
@@ -71,7 +71,7 @@ def test_failed_key_reraises_without_images(setup_trace):
 def test_real_click_path_records_only_before_and_result(setup_trace):
     capture, mouse, root = setup_trace
     box = Box(100, 100, 40, 80, confidence=.97)
-    with patch("mhxy.core.mouse.cursor_tip", return_value=(140, 170)), pytest.raises(RuntimeError, match="超时"):
+    with patch("mhxy.core.device.mouse.cursor_tip", return_value=(140, 170)), pytest.raises(RuntimeError, match="超时"):
         with trace_interaction(capture, "changan.merchant", "长安商人", 0, box):
             mouse.mouse_click(140, 170, option_box=box)
             capture.get_frame()
@@ -163,7 +163,7 @@ def test_screenshot_modes(setup_trace, monkeypatch, mode, failed):
     capture, mouse, root = setup_trace
     monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", mode)
     box = Box(100, 100, 40, 80)
-    with patch("mhxy.core.mouse.cursor_tip", return_value=(140, 170)):
+    with patch("mhxy.core.device.mouse.cursor_tip", return_value=(140, 170)):
         try:
             with trace_interaction(capture, "changan.merchant", "长安商人", 0, box):
                 mouse.mouse_click(140, 170, option_box=box)

@@ -8,8 +8,9 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QLabel
 
 from mhxy.config.device import WINDOW
-from mhxy.core.camera import FrameRate
-from mhxy.core.vision import TerrainOverlay, single_window
+from mhxy.core.device.camera import FrameRate
+from mhxy.core.vision.scene import TerrainOverlay
+from mhxy.core.vision.detector import single_window
 
 
 logger = logging.getLogger("mhxy.background")

@@ -5,7 +5,7 @@ import cv2
 import numpy as np
 import pytest
 
-from mhxy.core.vision import Vision
+from mhxy.core.vision.detector import Vision
 
 
 @pytest.mark.parametrize("pattern,name,cover", [
