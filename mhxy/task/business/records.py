@@ -1,23 +1,21 @@
 """每天按本地日期追加记录。价格只写本次观测，读取时合并同轮数据。"""
 import json
 from copy import deepcopy
-from datetime import datetime
 from functools import lru_cache
+from datetime import datetime
 
 from mhxy.config.goods import CAPACITY
-from mhxy.config.mhxy_config import ROOT
-from mhxy.core.navigation.world import WORLD
-from mhxy.task.business import clock
-from mhxy.task.business.clock import market_cycle, phase, quote_valid
+from mhxy.core.trade import market_cycle, phase
 
 
-def folder_for(kind, root=None):
-    return (root or ROOT) / "mhxy/data" / kind
+def data_folder(root, kind):
+    """按行情 prices 或个人交易 trades 定位数据目录。"""
+    return root / "mhxy/data" / kind
 
 
 def migrate_records(root, kind):
     """只在程序启动时迁移旧记录，遇到同名文件保留原件。"""
-    folder = folder_for(kind, root)
+    folder = data_folder(root, kind)
     old = root / "mhxy/logs" / kind
     if old.is_dir() and not old.is_symlink():
         for path in old.iterdir():
@@ -38,10 +36,12 @@ def migrate_records(root, kind):
 
 
 def local_time(timestamp):
+    """把时间戳转成本地时间字符串，精确到秒。"""
     return datetime.fromtimestamp(timestamp).isoformat(" ", timespec="seconds")
 
 
 def append_record(folder, timestamp, **data):
+    """向当天 JSONL 流水追加一行，同步已加载的历史索引。"""
     stamp = local_time(timestamp)
     folder = folder / "history"
     folder.mkdir(parents=True, exist_ok=True)
@@ -59,10 +59,12 @@ def append_record(folder, timestamp, **data):
 
 @lru_cache(maxsize=8)
 def _snapshot(path):
+    """按文件路径隔离最新状态缓存。"""
     return {}
 
 
 def _version(path):
+    """用文件标识、大小和修改时间判断磁盘数据是否变化。"""
     try:
         stat = path.stat()
     except FileNotFoundError:
@@ -107,6 +109,7 @@ def latest_trade(folder):
 
 
 def resume_trade(folder, now):
+    """恢复可续跑的交易状态，过期余额和资格不作为当前实测值。"""
     state = latest_trade(folder)
     if not state:
         return {}
@@ -182,6 +185,7 @@ def save_trade(folder, now, ticket, action, **fields):
 
 
 def write_latest(folder, data):
+    """用临时文件替换最新快照，并更新进程内缓存。"""
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / "latest.json"
     temp = target.with_suffix(".tmp")
@@ -191,6 +195,7 @@ def write_latest(folder, data):
 
 
 def _update_item(shop, item, side, observation):
+    """将一次观测合入商品记录，回收价按二刷阶段区分。"""
     row = shop["商品"].setdefault(item, {})
     if side == "买价":
         if "单价" not in row:
@@ -239,6 +244,7 @@ def cycle_prices(folder, cycle):
 
 
 def shelf_prices(folder, pid, now):
+    """取指定商人当前大刷内的货架价，允许只读到部分商品。"""
     for shops in cycle_prices(folder, period(now)).values():
         for shop in shops.values():
             if shop["商人ID"] == pid:
@@ -247,26 +253,8 @@ def shelf_prices(folder, pid, now):
 
 
 def _buy_prices(shop):
+    """从商品明细提取有买入单价的条目。"""
     return {item: row["单价"] for item, row in shop["商品"].items() if "单价" in row}
-
-
-def record_price(ticket, pid, item, price, selling=False, *, since=None):
-    if isinstance(ticket, str) and pid:
-        now = clock.time()
-        if since is not None and not quote_valid(since, now, clock.SECOND_REFRESH):
-            return  # 旧窗口的数字不能写进新一轮行情。
-        save_price(folder_for("prices"), now, ticket, pid,
-                   WORLD.point_scene[pid]["name"], WORLD.points[pid]["name"],
-                   item, price, selling, clock.SECOND_REFRESH)
-
-
-def record_quotes(ticket, now, pid, buy, sell, previous=None):
-    previous = previous or {}
-    save_shop(folder_for("prices"), now, 票号=ticket, 大刷=period(now), 二刷设置=clock.SECOND_REFRESH,
-              阶段=phase(now, 0, clock.SECOND_REFRESH), 地图=WORLD.point_scene[pid]["name"],
-              商人ID=pid, 商人=WORLD.points[pid]["name"],
-              买价={} if previous.get("买价") == buy else buy,
-              卖价={k: v for k, v in sell.items() if k not in previous.get("卖价", {})})
 
 
 def save_price(folder, now, ticket, pid, scene, name, item, price, selling, refresh):
@@ -304,11 +292,13 @@ def save_shop(folder, now, **row):
 
 
 def period(timestamp):
+    """返回当前大刷开始的本地时间，作为行情分组键。"""
     return local_time(market_cycle(timestamp)*600 + 10)
 
 
 @lru_cache(maxsize=2)
 def _history(path):
+    """为每个日流水文件分配独立缓存。"""
     return {}
 
 

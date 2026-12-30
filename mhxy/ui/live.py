@@ -14,9 +14,9 @@ from mhxy.core.vision.detector import single_window
 
 
 logger = logging.getLogger("mhxy.background")
-PREVIEW_FPS = 15
-YOLO_FPS = 5
-STATUS_HEIGHT = 104
+PREVIEW_FPS = 15  # 监控画面的目标刷新率，独立于 HDMI 采集帧率
+YOLO_FPS = 5  # 监控层的目标检测频率
+STATUS_HEIGHT = 104  # 监控窗口下方状态栏高度，单位像素
 TERRAIN = QColor('#76baff')
 PORTAL = QColor('#ef96ff')
 DETECTION, CURSOR, AREA, TARGET = (QColor(c) for c in ("#58ff75", "#00ffff", "#ffdd00", "#ff5050"))
@@ -24,6 +24,7 @@ DETECTION, CURSOR, AREA, TARGET = (QColor(c) for c in ("#58ff75", "#00ffff", "#f
 
 def read_view(bot, after, earliest=0):
     # 先限频再取最新帧，避免排队显示旧图。
+    """取指定帧号后的游戏画面和对应的点击目标。"""
     sleep(max(0, earliest - monotonic()))
     sample = bot.capture.wait_frame(after, timeout=1)
     if sample is None:
@@ -45,6 +46,7 @@ def preview_tip(last, origin, now):
 
 
 def render(frame, number, hits, tip, target, stats, bounds=None, terrain=None):
+    """将识别结果、光标和点击范围绘制到监控画面。"""
     w, h = WINDOW
     pixmap = QPixmap(w, h + STATUS_HEIGHT)
     pixmap.fill(QColor("#131922"))
@@ -118,6 +120,7 @@ def render(frame, number, hits, tip, target, stats, bounds=None, terrain=None):
 
 
 def monitor(capture, task):
+    """显示任务监控窗口，结束时通知预览线程退出。"""
     app = QApplication.instance() or QApplication([])
     view = QLabel("正在连接 HDMI…")
     title = "梦幻西游 · HDMI " + ("任务监视" if task else "只读预览")

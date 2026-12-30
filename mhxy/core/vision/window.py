@@ -6,6 +6,7 @@ from mhxy.core.vision.templates import template
 
 
 def _match(gray, key, roi, threshold=.84):
+    """在指定区域内匹配窗口特征，返回画面坐标和得分。"""
     x, y, r, b = roi
     scores = cv2.matchTemplate(gray[y:b, x:r], template(f"windows/{key}.png"), cv2.TM_CCOEFF_NORMED)
     _, score, _, (dx, dy) = cv2.minMaxLoc(scores)
@@ -36,6 +37,7 @@ def shop_anchor(gray):
 
 
 def shop_origin(boxes=(), *, frame=None):
+    """返回交易控件相对标准布局的像素偏移，未识别时返回 None。"""
     if frame is not None:
         anchor = shop_anchor(cv2.cvtColor(frame[:120], cv2.COLOR_BGR2GRAY))
         if not anchor:
@@ -60,6 +62,7 @@ def has_window(hits):
 
 
 def window_hits(frame):
+    """汇总当前帧的窗口模板命中结果。"""
     if frame.shape[:2] != (480, 640):
         return []
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)

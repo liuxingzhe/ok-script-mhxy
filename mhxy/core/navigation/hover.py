@@ -8,11 +8,13 @@ from mhxy.core.vision.templates import template
 
 
 def _features(gray):
+    """将灰度亮度归一化为悬停数字匹配特征。"""
     return np.clip((gray.astype(np.float32) - 75) / 140, 0, 1)
 
 
 @lru_cache(maxsize=1)
 def _digits():
+    """准备按数字顺序排列的悬停坐标模板。"""
     return _features(np.stack([template(f"digits/{i}.png") for i in range(10)]))
 
 

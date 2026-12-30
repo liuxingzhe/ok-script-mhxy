@@ -14,6 +14,7 @@ class Devices:
         self.hardware = Mouse(self.capture, self.vision, exit_event)
 
     def close(self):
+        """释放 HDMI 设备和关联资源。"""
         self.hardware.close()
         self.capture.close()
 
@@ -34,9 +35,11 @@ class HdmiCapture(BaseCaptureMethod):
         self.decision_frame = None
 
     def connected(self):
+        """检查采集会话是否仍在运行，不代表已经找到游戏窗口。"""
         return not self.exit_event.is_set()
 
     def do_get_frame_wait(self, timeout):
+        """在限定时间内等待可用游戏画面。"""
         deadline = monotonic() + timeout
         while not self.exit_event.is_set():
             frame = self.do_get_frame()
@@ -45,6 +48,7 @@ class HdmiCapture(BaseCaptureMethod):
             self.exit_event.wait(0.016)
 
     def do_get_frame(self):
+        """从 HDMI 全屏画面定位并裁剪游戏窗口。"""
         previous = self.frame_id
         self.origin = self.decision_frame = None
         snapshot = self.bot.capture.capture_hdmi(with_metadata=True)
@@ -77,6 +81,7 @@ class HdmiCapture(BaseCaptureMethod):
 
 
 def open_hdmi(exit_event):
+    """用同一退出信号创建双机采集和输入设备。"""
     return HdmiCapture(Devices(exit_event), exit_event, WINDOW)
 
 

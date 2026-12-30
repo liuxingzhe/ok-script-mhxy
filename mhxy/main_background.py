@@ -5,7 +5,7 @@ from threading import Event
 
 RUN_TASK = "paoshang"  # 任务名，见 config/mhxy_config.py 的 TASKS
 RUN_PORT = "COM4"  # 家里 COM4
-RUN_CAMERA = 0
+RUN_CAMERA = 0  # 采集设备序号，按本机连接情况设置
 
 if __name__ == "__main__":
     if __package__:
@@ -27,6 +27,7 @@ from mhxy.core.device.hdmi import open_hdmi, submit_hdmi
 
 
 def run_task(capture, interaction, task_type):
+    """绑定 HDMI 采集和交互设备，提交任务并等待执行结束。"""
     device = SimpleNamespace(capture_method=None, interaction=None, hwnd_window=None)
     executor = TaskExecutor(device, exit_event=capture.exit_event, global_config=GlobalConfig(None),
                             config={"ocr": config["ocr"]})
@@ -39,6 +40,7 @@ def run_task(capture, interaction, task_type):
 
 
 def main():
+    """根据文件顶部参数启动后台任务和实时监控。"""
     if RUN_TASK not in TASKS:
         raise SystemExit(f"未知任务 {RUN_TASK!r}，可选任务：{', '.join(TASKS)}")
     task_type = import_module(f"mhxy.task.{RUN_TASK}").Task

@@ -2,13 +2,13 @@ from mhxy.core.navigation.navigator import plan_route
 from mhxy.core.navigation.world import WORLD
 
 
-def test_pending_exits_and_aliases():
+def test_pending_entrances_and_aliases():
     assert WORLD.scene("北俱")["id"] == "beiju"
     assert WORLD.scene("无名城")["id"] == "vault"
     assert WORLD.scene("金库")["name"] == "无名城"
     assert plan_route("帮派", "无名城")[0][1]["option_text"] == "金库"
     assert [edge["from"] for _, edge in plan_route("无名城", "长安城", carrying_ticket=True)] == [
-        "vault.automaton", "guild.changan_exit"
+        "vault.automaton", "guild.changan_entrance"
     ]
     assert [edge["from"] for _, edge in plan_route("帮派", "金库")] == ["guild.driver"]
     assert all(edge["status"] != "pending" for key in WORLD.maps for edge in WORLD.outgoing(key, False))
@@ -43,3 +43,10 @@ def test_named_ids_cover_world_map():
     assert ids(人物) | ids(传送点) == set(WORLD.points)
     assert WORLD.market_pair(地图.傲来国) == (人物.傲来商人, 人物.傲来货商)
     assert WORLD.points[人物.白虎堂总管]["name"] == "白虎堂总管"
+
+
+def test_portals_named_by_destination():
+    for source, edges in WORLD.links.items():
+        for edge in edges:
+            if WORLD.points[edge["from"]]["type"] == "portal":
+                assert edge["from"] == f'{source}.{edge["to_map"]}_entrance'

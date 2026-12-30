@@ -1,9 +1,9 @@
 import logging
 
-from mhxy.core.recovery import confirm_window
-from mhxy.core.vision.detector import single_window
-from mhxy.core.vision.window import has_window, shop_origin
 from ok.device.interaction_methods.base import BaseInteraction
+from mhxy.core.recovery import confirm_window
+from mhxy.core.vision import single_window
+from mhxy.core.ui_windows import has_window, shop_origin
 
 
 class CH9329Interaction(BaseInteraction):
@@ -15,6 +15,7 @@ class CH9329Interaction(BaseInteraction):
         self.last_click_frame = None
 
     def click(self, x=-1, y=-1, *, key="left", map_target=None, map_area=None, option_box=None, expected_panel=None, **_):
+        """将游戏内落点交给硬件执行，提交结果不明时禁止重发。"""
         if not self.enabled or self.capture.exit_event.is_set():
             raise RuntimeError("CH9329 输入未启用或已停止")
         origin, frame_id = self.capture.origin, self.capture.frame_id
@@ -48,6 +49,7 @@ class CH9329Interaction(BaseInteraction):
             raise RuntimeError("CH9329 未确认点击，停止且不重复提交")
 
     def press_tab(self, expected_panel=None):
+        """核对当前面板状态后切换地图。"""
         if expected_panel is None:
             full = self._check_keyboard(None)
             self.capture.bot.hardware.focus_window(self.capture.origin, full)
@@ -55,12 +57,15 @@ class CH9329Interaction(BaseInteraction):
         self.capture.bot.hardware.press_tab()
 
     def press_f9(self):
+        """切换玩家显示并记录按键发送情况。"""
         self._hide("F9", self.capture.bot.hardware.press_f9)
 
     def press_alt_h(self):
+        """切换摊位显示并记录按键发送情况。"""
         self._hide("Alt+H", self.capture.bot.hardware.press_alt_h)
 
     def _hide(self, name, send):
+        """处理遮挡并记录实际发出的快捷键。"""
         self._check_keyboard(None)
         send()
         logging.getLogger("mhxy.background").info("遮挡处理已发送 %s", name)
@@ -69,6 +74,7 @@ class CH9329Interaction(BaseInteraction):
             trace.data.setdefault("已发送按键", []).append(name)
 
     def escape_battle(self):
+        """在战斗中请求硬件执行逃跑操作。"""
         if not self.enabled or self.capture.exit_event.is_set() or self.capture.origin is None:
             raise RuntimeError("无法确认战斗窗口")
         mouse = self.capture.bot.hardware
@@ -76,11 +82,13 @@ class CH9329Interaction(BaseInteraction):
         mouse.escape_battle()
 
     def enter_quantity(self, origin, count):
+        """核对交易窗位置后输入指定件数。"""
         self._check_keyboard(None, shop=origin)
         self.capture.bot.hardware.enter_quantity(count)
 
     def _check_keyboard(self, expected_panel, *, shop=None):
-        from mhxy.core.navigation.tab_map import locate_tab
+        """按预期面板检查画面，避免按键发给错误窗口。"""
+        from mhxy.core.tab_map import locate_tab
 
         if not self.enabled or self.capture.exit_event.is_set():
             raise RuntimeError("未启用键盘输入")

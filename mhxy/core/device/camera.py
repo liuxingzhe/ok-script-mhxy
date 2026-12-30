@@ -15,6 +15,7 @@ class FrameRate:
         self.fps = 0.
 
     def tick(self, now):
+        """按收到帧的时间更新实际采集帧率。"""
         if self.start is None:
             self.start = now
             return
@@ -29,12 +30,12 @@ class Camera:
     """单线程独占采集卡，只保留最新一张只读原帧。"""
 
     def __init__(self):
-        self.ready = Condition()
+        self.ready = Condition()  # 采集线程发布新帧、发生异常或关闭时唤醒等待读者
         self.stop = Event()
         self.worker = None
         self.error = None
-        self.sequence = 0
-        self.latest = None
+        self.sequence = 0  # 读取成功即递增，帧号变化不保证画面内容变化
+        self.latest = None  # 最新只读全屏图、帧号和单调时钟秒数
         self.rate = FrameRate()
 
     def _read(self):
@@ -56,6 +57,7 @@ class Camera:
                 self.stop.wait(.4)
 
     def _stream(self):
+        """独占采集设备并发布最新全屏帧，退出时释放设备。"""
         device = cv2.VideoCapture(CAMERA, cv2.CAP_DSHOW)
         try:
             if not device.isOpened():
@@ -113,12 +115,14 @@ class Camera:
             return self.latest
 
     def capture_hdmi(self, *, with_metadata=True):
+        """等待新帧，默认保留帧号和时间，关闭元数据时返回图像副本。"""
         sample = self.wait_frame()
         if sample is None or with_metadata:
             return sample
         return sample[0].copy()
 
     def close(self):
+        """请求停止采集，通知所有读者并等待采集线程退出。"""
         self.stop.set()
         with self.ready:
             self.ready.notify_all()

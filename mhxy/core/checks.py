@@ -30,6 +30,7 @@ def scene_still(before, after):
 
 
 def text_at(boxes, pattern, bounds):
+    """按文字中心和正则筛选 OCR 框，只接受唯一结果。"""
     left, top, right, bottom = bounds
     matches = []
     for box in boxes:
@@ -40,6 +41,7 @@ def text_at(boxes, pattern, bounds):
 
 
 def stable(check):
+    """连续两次取得相同且非空的结果才返回，由调用者负责更新画面。"""
     previous = None
 
     def confirm():

@@ -93,7 +93,7 @@ def test_terrain_overlay_reuses_matches_and_expires(monkeypatch):
     path = Path(__file__).parents[1] / "train/annotation/npc-v3/capture_1502.png"
     frame = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
     matches = []
-    center = terrain_portal(frame, WORLD.points["aolai.huaguo_exit"]["terrain"], matches)
+    center = terrain_portal(frame, WORLD.points["aolai.huaguo_entrance"]["terrain"], matches)
     overlay = TerrainOverlay((10, 20), 1., 7, "花果山入口", tuple(matches), center)
     assert overlay.visible((10, 20), 8, 1.2)
     assert not overlay.visible((11, 20), 8, 1.2)

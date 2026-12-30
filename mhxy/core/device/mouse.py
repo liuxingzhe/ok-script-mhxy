@@ -1,9 +1,9 @@
 import logging
 import struct
-from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
-from math import hypot
 from random import choice, randint, sample, uniform
+from math import hypot
+from concurrent.futures import ThreadPoolExecutor
 from time import monotonic, sleep
 
 import cv2
@@ -11,18 +11,18 @@ import numpy as np
 import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
+from mhxy.core.vision import chat_top, locations, single_window, template
+from mhxy.core.tab_map import locate_tab
+from mhxy.core.ui_windows import same_windows
+from mhxy.core.click import CLICK, box_bounds
+from mhxy.core.world_map import WORLD
+from mhxy.core.hover import read_hover
 from mhxy.core.diagnostics import save_timeout
-from mhxy.core.interaction.click import CLICK, box_bounds
-from mhxy.core.navigation.map_aim import aim_map
-from mhxy.core.navigation.tab_map import locate_tab
-from mhxy.core.recovery import CursorLost, TargetChanged, confirm_window, recover
-from mhxy.core.vision.detector import locations, single_window
-from mhxy.core.vision.scene import chat_top
-from mhxy.core.vision.templates import template
-from mhxy.core.vision.window import same_windows
+from mhxy.core.recovery import TargetChanged, confirm_window, recover
 
 
 def cursor_tip(frame, origin=None):
+    """唯一匹配游戏光标时返回箭头尖端位置。"""
     x = y = 0
     if origin is not None:
         # 保留边缘光标的完整模板，返回值仍是 HDMI 全屏坐标。
@@ -42,7 +42,36 @@ def cursor_tip(frame, origin=None):
     return x + hits[0][0] + left, y + hits[0][1] + top
 
 
+def within_map_target(actual, target, radius):
+    """按地图格分别校验悬停坐标的横纵误差。"""
+    return actual is not None and all(abs(a-b) <= limit for a, b, limit in zip(actual, target, radius))
+
+
+def name_highlight(before, after, *, on_map=False):
+    """只认原来黄色字笔画上发生的变色。地图变白，场景 NPC 变红。"""
+    if not before.size:
+        return False
+    yellow = cv2.inRange(before, (0, 110, 130), (150, 255, 255))
+    yellow &= cv2.subtract(before[:, :, 1], before[:, :, 0]) > 30
+    if on_map:
+        changed = cv2.inRange(after, (150, 150, 150), (255, 255, 255))
+    else:
+        changed = cv2.inRange(after, (0, 0, 85), (90, 65, 255))
+    strokes = yellow & changed
+    _, _, w, h = cv2.boundingRect(strokes)
+    return w >= 18 and h >= 6 and 35 <= cv2.countNonZero(strokes) < w*h*.65
+
+
+class MerchantMoved(TargetChanged):
+    """按下前商人位置失效，尚未发送按键。"""
+
+
+class CursorLost(TargetChanged):
+    """仅在发送按键之前抛出。"""
+
+
 def retry_cursor(func):
+    """按键发出前丢失光标时检查地图并尝试归位。"""
     @wraps(func)
     def run(mouse, *args, **kwargs):
         def relocate(attempt, error):
@@ -67,20 +96,22 @@ class Mouse:
         self.vision = vision
         self.exit_event = exit_event
         self.port = None
-        self.origin = None
-        self.reference = None
-        self.last_target = None
-        self.last_tip = None
-        self.trace = None
+        self.origin = None  # 游戏窗口左上角在 HDMI 全屏中的像素坐标
+        self.reference = None  # 当前操作的参考帧，用于核对地图等目标
+        self.last_target = None  # 窗口原点、目标点、时间和点击范围
+        self.last_tip = None  # 窗口原点、实测光标尖端和采样时间
+        self.trace = None  # 当前交互的现场记录
         self._checks = ThreadPoolExecutor(1, thread_name_prefix="cursor-check")
 
     def close(self):
+        """释放光标核对线程和串口。"""
         self._checks.shutdown()
         if self.port:
             self.port.close()
             self.port = None
 
     def _send(self, command, payload):
+        """发送一条 CH9329 报文并校验设备应答。"""
         if self.port is None:
             self.port = serial.Serial(PORT, BAUD, timeout=.5, write_timeout=.5)
         message = bytes([0x57, 0xAB, 0, command, len(payload)]) + payload
@@ -91,6 +122,7 @@ class Mouse:
             raise RuntimeError("CH9329 串口应答异常")
 
     def press_tab(self):
+        """发送一次 TAB 切换地图。"""
         self._key(0x2B)
 
     def focus_window(self, origin, full):
@@ -135,9 +167,11 @@ class Mouse:
             self._move(x + randint(-24, 24), top + randint(170, 210))
 
     def press_f9(self):
+        """切换玩家显示状态。"""
         self._key(0x42)
 
     def press_alt_h(self):
+        """切换摊位显示状态。"""
         self._key(0x0B, modifier=0x04)
 
     def enter_quantity(self, count):
@@ -151,6 +185,7 @@ class Mouse:
             self._key(0x27 if digit == "0" else 0x1D + int(digit))
 
     def _key(self, code, modifier=0):
+        """发送键码和修饰键，结束时释放所有按键。"""
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         try:
@@ -160,6 +195,7 @@ class Mouse:
             self._send(2, bytes(8))
 
     def _move(self, x, y):
+        """将 HDMI 全屏像素转换为绝对鼠标坐标，只移动不点击。"""
         if not (0 <= x < self.screen_width and 0 <= y < self.screen_height):
             raise RuntimeError("修正坐标越界")
         self._send(4, struct.pack("<BBHHB", 2, 0, x*4096//self.screen_width, y*4096//self.screen_height, 0))
@@ -187,6 +223,7 @@ class Mouse:
 
     def _settled(self, previous):
         # 丢掉采集链路中仍在播放的轨迹尾帧，避免用中途位置反向修正。
+        """等待移动后的游戏光标，排除尚未变化的旧落点。"""
         self.exit_event.wait(.1)
         start = monotonic()
         last = None
@@ -226,10 +263,12 @@ class Mouse:
         return tip, frame
 
     def _game_frame(self, full):
+        """按窗口原点从全屏裁出游戏区域。"""
         left, top = self.origin
         return full[top:top+WINDOW[1], left:left+WINDOW[0]]
 
     def _record_hover(self, tip):
+        """将全屏落点转换为游戏内坐标，供监控和交互记录使用。"""
         if tip is None:
             self.last_tip = None
             return
@@ -239,6 +278,7 @@ class Mouse:
             self.trace.data["实际落点"] = local
 
     def _verified_frame(self, expected):
+        """提交点击前核对当前画面和预期目标。"""
         for _ in range(4):
             tip, frame = self._cursor_frame()
             if tip == expected:
@@ -252,6 +292,7 @@ class Mouse:
 
     def _start_cursor(self):
         # 光标短暂漏检时先取新帧，不立即把鼠标拉回中央。
+        """获取移动起点，找不到光标时尝试归位。"""
         for _ in range(3):
             tip, frame = self._cursor_frame()
             if tip is not None:
@@ -290,6 +331,7 @@ class Mouse:
         raise RuntimeError("光标归位后仍未定位，取消移动")
 
     def _click_bounds(self, x, y, tolerance, option_box):
+        """计算允许的最终落点，给定有效框时按框限制。"""
         left, top = self.origin
         if option_box is not None:
             l, t, r, b = box_bounds(option_box)
@@ -368,13 +410,75 @@ class Mouse:
         return tip, self._game_frame(frame)
 
     def _aim_map(self, panel, target, aim=None, area=None):
-        tip, frame, actual = aim_map(self, panel, target, aim, area)
-        if self.trace is not None:
-            self.trace.data.update(地图=panel.scene, 目标坐标=target, 悬浮坐标=actual)
-        return tip, frame, actual
+        """用悬停显示的地图坐标修正鼠标偏差。"""
+        left, top = self.origin
+        start = panel.project(*target)
+        radius = WORLD.map_radius(panel.scene, target)
+        dx, dy = (round(n*s) for n, s in zip(radius, panel.scale))
+        l, t, r, b = panel.bounds
+        preview = (max(l, start[0]-dx), max(t, start[1]-dy),
+                   min(r-1, start[0]+dx), min(b-1, start[1]+dy))
+        u, v = aim or start
+        for attempt in range(4):
+            # 首次投影只需接近目标，实际游戏坐标由悬停数字确认。
+            tip, frame = self.move_verified(left+u, top+v, tolerance=3 if attempt == 0 else 1, preview_bounds=area or preview)
+            if locate_tab(frame, panel) not in (None, panel):
+                raise TargetChanged("移动后地图已变化")
+            # 光标可轻微抖动，连续两帧读到同一游戏坐标即可。
+            anchor = tip
+            previous = actual = local = None
+            for _ in range(5):
+                tip, frame = self._cursor_frame(rescan=False)
+                # 悬停坐标稳定后直接使用本次落点。
+                current = locate_tab(frame, panel)
+                if self.exit_event.is_set():
+                    raise RuntimeError("已停止")
+                if current is not None and current != panel:
+                    raise TargetChanged("地图已变化")
+                if current is None or tip is None:
+                    previous = None
+                    continue
+                if max(abs(tip[0]-anchor[0]), abs(tip[1]-anchor[1])) > 3:
+                    previous = None
+                    continue
+                local = tip[0]-left, tip[1]-top
+                actual = read_hover(frame, local)
+                if actual is not None and previous == actual:
+                    break
+                previous = actual
+            else:
+                # 地图边缘可能不弹坐标框。移回有效区域后仍需连续两帧确认坐标。
+                if attempt == 0 and area and local and actual is None and tip is not None:
+                    x1, y1, x2, y2 = area
+                    if not (x1 <= local[0] <= x2 and y1 <= local[1] <= y2):
+                        u, v = start
+                        continue
+                reason = (f"地图悬停未识别到唯一光标，目标 {target}" if tip is None else
+                          f"地图悬停未稳定，最后光标 {local}，读数 {actual}，目标 {target}")
+                save_timeout(frame, reason, self.vision)
+                if tip is None:
+                    raise CursorLost(reason)
+                raise TargetChanged(reason)
+            if area is not None:
+                x1, y1, x2, y2 = area
+                if not (x1 <= local[0] <= x2 and y1 <= local[1] <= y2):
+                    # 只修正越界的轴，保留框内的随机落点。
+                    u = min(max(local[0], x1), x2)
+                    v = min(max(local[1], y1), y2)
+                    continue
+            if within_map_target(actual, target, radius):
+                return tip, frame, actual
+            # 仅用投影差值修正当前光标，避免重复投影到原来的错误位置。
+            ax, ay = panel.project(*actual)
+            u, v = local[0]+start[0]-ax, local[1]+start[1]-ay
+            l, t, r, b = panel.bounds
+            if not (l <= u < r and t <= v < b) or max(abs(u-start[0]), abs(v-start[1])) > 8:
+                raise TargetChanged("地图坐标修正越界，取消点击")
+        raise TargetChanged("地图悬停坐标修正三次仍超差")
 
     @retry_cursor
     def mouse_click(self, x, y, button="left", *, map_target=None, map_area=None, option_box=None, expected_panel=None):
+        """移动并验证落点，确认后发送按键并返回光标尖端。"""
         if button not in ("left", "right") or self.origin is None or self.reference is None:
             raise RuntimeError("缺少窗口原点或按键不支持")
         # CH9329Interaction 已在新帧检查验证码，不再对旧决策帧重复 OCR。
@@ -384,10 +488,17 @@ class Mouse:
         if option_box is not None and panel is not None:
             raise RuntimeError("地图打开时不能点击对话选项")
         if map_target is not None:
-            if button != "left" or panel is None:
-                raise RuntimeError("未确认目标地图和投影位置")
+            # 名称框只决定首次瞄准位置，悬浮数字始终与地点原坐标比较。
             aim = x-self.origin[0], y-self.origin[1]
-            tip, _, _ = self._aim_map(panel, map_target, aim, map_area)
+            if button != "left" or panel is None or any(
+                abs(a-b) > round(limit*scale + .5)
+                for a, b, scale, limit in zip(aim, panel.project(*map_target), panel.scale,
+                                               WORLD.map_radius(panel.scene, map_target))
+            ):
+                raise RuntimeError("未确认目标地图和投影位置")
+            tip, _, actual = self._aim_map(panel, map_target, aim, map_area)
+            if self.trace is not None:
+                self.trace.data.update(地图=panel.scene, 目标坐标=map_target, 悬浮坐标=actual)
         else:
             if panel is not None:
                 option_box = panel.close_box_at(x-self.origin[0], y-self.origin[1], button)
@@ -437,6 +548,7 @@ class Mouse:
         self._click_button("left")
 
     def _click_button(self, button):
+        """发送鼠标按下报文并保证随后释放。"""
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
         try:
