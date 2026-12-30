@@ -202,7 +202,9 @@ class Incident:
             if getattr(error, "incident_id", None):
                 return
             error.incident_id = self.uid
-            frame = getattr(capture, "decision_frame", None)
+            frame = getattr(error, "failure_frame", None)
+            if frame is None:
+                frame = getattr(capture, "decision_frame", None)
             folder = getattr(error, "evidence", None)
             save = (not folder and self.count == 1 and SAVE_INTERACTIONS != "off"
                     and isinstance(frame, np.ndarray) and frame.shape[:2] == WINDOW[::-1])
@@ -223,7 +225,7 @@ class Incident:
             self._write("首次失败" if self.count == 1 else "再次失败",
                         异常=type(error).__name__, 原因=str(error),
                         位置=f"{Path(code.co_filename).name}:{location.tb_lineno} {code.co_name}" if code else None,
-                        票号=ticket, 最近进度=state, 帧号=getattr(capture, "frame_id", None),
+                        票号=ticket, 最近进度=state, 帧号=getattr(error, "failure_frame_id", getattr(capture, "frame_id", None)),
                         现场=folder.relative_to(ROOT / "mhxy/logs").as_posix() if folder else None)
             if save:
                 (folder / "first.png").write_bytes(cv2.imencode(".png", frame)[1].tobytes())

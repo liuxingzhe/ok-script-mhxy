@@ -149,7 +149,18 @@ class Ticket:
             receive = task.select(apply, VAULT["apply"], confirmed_menu, "未确认成为商人，停止领票，不重复申请")
         if self.visible():
             return True
-        task.select(receive, VAULT["receive"], self.received, "领票结果未确认。请人工核对银票或商人资格，不重复领取")
+        reason = "领票结果未确认。请人工核对银票或商人资格，不重复领取"
+
+        def confirm():
+            if task.npc_vision is None or not task.npc_vision.captcha(task.frame):
+                return self.received()
+            task.log_info("领票遇到验证，请手动完成。答题后会继续核对白虎任务和银票回执")
+            task._wait(stable(lambda: not task.npc_vision.captcha(task.frame)),
+                       "领票验证仍未完成，未重复领取", timeout=120)
+            # 人工验证可能用完外层对话时限，回答正确也不代表已经发票。
+            return task._wait(self.received, reason, timeout=8)
+
+        task.select(receive, VAULT["receive"], confirm, reason)
         task.ticket_id = uuid4().hex
         save_trade(folder_for("trades"), clock.time(), task.ticket_id, "领票", 地图="金库")
         task.log_info("已确认领取白虎任务")

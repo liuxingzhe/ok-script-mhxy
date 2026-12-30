@@ -5093,3 +5093,254 @@ serial.serialutil.SerialException: could not open port 'COM3': FileNotFoundError
 2026-12-30 20:01:25,245 INFO 启动 paoshang，采集卡 0，串口 COM4
 2026-12-30 20:01:27,125 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
 2026-12-30 20:01:31,442 WARNING HDMI 已收到画面，未定位到唯一完整的游戏窗口，请检查输入画面、游戏标题栏和底部工具栏
+2026-12-30 20:01:48,767 INFO YOLO 预热完成，耗时 22.65 秒
+2026-12-30 20:01:48,903 INFO 首次识别完成，启动任务
+2026-12-30 20:02:00,897 INFO 遮挡处理已发送 Alt+H
+2026-12-30 20:02:12,839 WARNING HDMI 已收到画面，未定位到唯一完整的游戏窗口，请检查输入画面、游戏标题栏和底部工具栏
+2026-12-30 20:02:28,337 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 194, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 37, in run_task
+    return submit_hdmi(executor, capture, interaction, task_type).future.result()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 159, in monitored
+    return run(task, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 98, in run
+    state = ensure_ticket(self, state)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\ticket.py", line 36, in ensure_ticket
+    task.ticket.receive()
+    ~~~~~~~~~~~~~~~~~~~^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\ticket.py", line 152, in receive
+    task.select(receive, VAULT["receive"], self.received, "领票结果未确认。请人工核对银票或商人资格，不重复领取")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 165, in select
+    return self._wait(confirm, reason, timeout=timeout)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 212, in _wait
+    raise error
+mhxy.core.recovery.InteractionTimeout: 领票结果未确认。请人工核对银票或商人资格，不重复领取
+2026-12-30 20:02:47,278 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-30 20:02:48,534 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2026-12-30 20:03:18,200 INFO YOLO 预热完成，耗时 30.67 秒
+2026-12-30 20:03:18,446 INFO 首次识别完成，启动任务
+2026-12-30 20:04:47,656 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 139, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 209, in _transfer
+    Navigator._transfer(self, edge, destination)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 182, in _transfer
+    return self._walk_to_entrance(edge, destination)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 264, in _walk_to_entrance
+    return recover(f"入口 {name}", walk, prepare=prepare, errors=(TargetChanged, InteractionTimeout))
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\recovery.py", line 36, in recover
+    result = action(index)
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 236, in walk
+    box = self._target(pid)
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 464, in _target
+    result = self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)
+             ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 212, in _wait
+    raise error
+mhxy.core.recovery.InteractionTimeout: 未稳定识别 长安城入口
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 194, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 37, in run_task
+    return submit_hdmi(executor, capture, interaction, task_type).future.result()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 159, in monitored
+    return run(task, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 110, in run
+    elif not self._buy_goods(scene):
+             ~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 193, in _buy_goods
+    if self.market.run(market, destination) is None:
+       ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 128, in run
+    result = _compare(self, key, destination, opened, retry)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 246, in _compare
+    view = market.visit(pid, previous, selling=not destination, since=start,
+                        slots=opened.slots if opened else None,
+                        initial=(opened.cash, opened.cargo) if opened else None,
+                        by_shelf=by_shelf, supplement=bool(salt_count))
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 149, in visit
+    stock = task.shop.open(pid) if slots is None else slots
+            ~~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\shop.py", line 203, in open
+    return task.talk(pid, option, find=trade, confirm=confirm)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 173, in talk
+    located = self.goto(target)
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 142, in goto
+    actual = self._confirm_landing(source, destination, error)
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 162, in _confirm_landing
+    actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
+             ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 212, in _wait
+    raise error
+mhxy.core.recovery.InteractionTimeout: 未稳定识别 长安城入口，复核未确认进入长安城
+2026-12-30 20:05:08,192 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-30 20:05:10,118 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2026-12-30 20:05:15,224 WARNING HDMI 已收到画面，未定位到唯一完整的游戏窗口，请检查输入画面、游戏标题栏和底部工具栏
+2026-12-30 20:05:31,238 INFO YOLO 预热完成，耗时 22.14 秒
+2026-12-30 20:05:31,368 INFO 首次识别完成，启动任务
+2026-12-30 20:06:41,469 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\core\recovery.py", line 36, in recover
+    result = action(index)
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 59, in <lambda>
+    return recover("光标定位", lambda _: func(mouse, *args, **kwargs),
+                                         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 368, in move_verified
+    raise CursorLost(f"修正超出游戏窗口，重新定位：光标 {tip}，指令 {(command_x, command_y)}")
+mhxy.core.recovery.CursorLost: 修正超出游戏窗口，重新定位：光标 (1151, 221)，指令 (1214, 411)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 194, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 37, in run_task
+    return submit_hdmi(executor, capture, interaction, task_type).future.result()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 159, in monitored
+    return run(task, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 98, in run
+    state = ensure_ticket(self, state)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\ticket.py", line 25, in ensure_ticket
+    active = task.ticket.active()
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\ticket.py", line 76, in active
+    status = recover("核对白虎任务", check, attempts=1 if after_submit else 2)
+             ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\recovery.py", line 36, in recover
+    result = action(index)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\ticket.py", line 72, in check
+    task._set_tracker(True)
+    ~~~~~~~~~~~~~~~~~^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 145, in _set_tracker
+    set_tracker(self, opened)
+    ~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\window.py", line 96, in set_tracker
+    task._click_once(box, "展开任务追踪" if opened else "收起任务追踪")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 231, in _click_once
+    self.executor.interaction.click(*target.center(), option_box=target, key=key)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\ch9329.py", line 48, in click
+    if bot.hardware.mouse_click(origin[0] + int(x), origin[1] + int(y), button=key, **options) is None:
+       ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 59, in run
+    return recover("光标定位", lambda _: func(mouse, *args, **kwargs),
+                   errors=CursorLost, verify=relocate)
+  File "D:\projects\ok-script-mhxy\mhxy\core\recovery.py", line 36, in recover
+    result = action(index)
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 59, in <lambda>
+    return recover("光标定位", lambda _: func(mouse, *args, **kwargs),
+                                         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 413, in mouse_click
+    tip, frame = self.move_verified(x, y, tolerance=CLICK["point_tolerance"], option_box=option_box, randomize=True)
+                 ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 59, in run
+    return recover("光标定位", lambda _: func(mouse, *args, **kwargs),
+                   errors=CursorLost, verify=relocate)
+  File "D:\projects\ok-script-mhxy\mhxy\core\recovery.py", line 40, in recover
+    confirmed = verify(index, error)
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 55, in relocate
+    mouse._recover_cursor(frame)
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\device\mouse.py", line 304, in _recover_cursor
+    raise RuntimeError("光标归位后仍未定位，取消移动")
+RuntimeError: 光标归位后仍未定位，取消移动
+2026-12-30 20:09:08,222 INFO 启动 paoshang，采集卡 0，串口 COM4
+2026-12-30 20:09:09,487 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2026-12-30 20:09:14,414 WARNING HDMI 已收到画面，未定位到唯一完整的游戏窗口，请检查输入画面、游戏标题栏和底部工具栏
+2026-12-30 20:09:38,142 INFO YOLO 预热完成，耗时 29.68 秒
+2026-12-30 20:09:38,370 INFO 首次识别完成，启动任务
+2026-12-30 20:10:19,043 INFO 长安城地图关窗 已发送 right 范围 (48, 388, 592, 393) 实际落点 (174, 390)
+2026-12-30 20:10:51,655 INFO 交易窗口关窗 已发送 right 范围 (417, 333, 462, 357) 实际落点 (456, 335)
+2026-12-30 20:10:56,605 INFO 长安城地图关窗 已发送 right 范围 (79, 53, 577, 68) 实际落点 (425, 54)
+2026-12-30 20:11:18,247 WARNING HDMI 已收到画面，未定位到唯一完整的游戏窗口，请检查输入画面、游戏标题栏和底部工具栏
+2026-12-30 20:11:44,385 INFO 交易窗口关窗 已发送 right 范围 (310, 305, 324, 414) 实际落点 (321, 412)
+2026-12-30 20:11:45,710 INFO 遮挡处理已发送 F9
+2026-12-30 20:12:04,487 INFO 交易窗口关窗 已发送 right 范围 (54, 305, 191, 332) 实际落点 (90, 325)
+2026-12-30 20:12:10,029 INFO 长安城地图关窗 已发送 right 范围 (79, 53, 577, 68) 实际落点 (364, 55)
+2026-12-30 20:12:33,722 INFO 遮挡处理已发送 F9
+2026-12-30 20:12:37,488 INFO 遮挡处理已发送 Alt+H

@@ -18,7 +18,7 @@ def receive(task):
 
 class TestReceiveFlow(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("mhxy.task.business.ticket.save_trade"))
+        self.save_trade = self.enterContext(patch("mhxy.task.business.ticket.save_trade"))
 
     def make_task(self, screens):
         task = Task.__new__(Task)
@@ -147,6 +147,35 @@ class TestReceiveFlow(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "领票结果未确认"):
             receive(task)
         self.assertEqual([call.args[0].name for call in task.click_box.call_args_list].count("给我些任务"), 1)
+
+    def test_manual_answer_needs_ticket_evidence(self):
+        for success in (False, True):
+            with self.subTest(success=success):
+                self.save_trade.reset_mock()
+                task = Mock()
+                ticket = Ticket(task)
+                task.interact.return_value = (None, "领取")
+                task.ocr.return_value = []
+                task.npc_vision.captcha.side_effect = [True, True, False, False]
+                task.select.side_effect = lambda box, label, confirm, reason: confirm()
+
+                def wait(check, reason, timeout):
+                    for _ in range(3):
+                        if check():
+                            return True
+                    raise RuntimeError(reason)
+
+                task._wait.side_effect = wait
+                task._unique.side_effect = [None, None, "给你银票" if success else None, None]
+                if success:
+                    self.assertTrue(ticket.receive())
+                    self.save_trade.assert_called_once()
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "领票结果未确认"):
+                        ticket.receive()
+                    self.save_trade.assert_not_called()
+                task.select.assert_called_once()
+                self.assertEqual([c.kwargs["timeout"] for c in task._wait.call_args_list], [120, 8])
 
     def test_ticket_dialog_in_full_sentence(self):
         task = self.make_task([("雄厚的资金是帮派强大的根本，给你银票，你去多为帮里赚些钱回来吧。",),

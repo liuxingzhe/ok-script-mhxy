@@ -447,6 +447,25 @@ def test_cursor_search_preserves_hdmi_coordinates_at_window_edge():
     assert cursor_tip(full, (200, 100)) is None
 
 
+def test_tracker_approach_measures_inside_before_correcting_at_edge():
+    from mhxy.core.interaction.click import CLOSE
+    from mhxy.core.interaction.window import close_box
+
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (557, 193)
+    box = close_box(CLOSE["tracker_toggle"])
+    frame = np.zeros((1080, 1920, 3), np.uint8)
+    mouse._start_cursor = Mock(return_value=((850, 447), frame))
+    mouse._glide = Mock()
+    mouse._move = Mock()
+    mouse._settled = Mock(side_effect=[((1141, 317), frame), ((1158, 286), frame), ((1180, 320), frame)])
+    with patch("mhxy.core.device.mouse.randint", side_effect=[1181, 317]):
+        tip, _ = mouse.move_verified(1181, 317, option_box=box)
+    assert tip == (1180, 320)
+    mouse._glide.assert_called_once_with((850, 447), 1141, 317)
+    assert all(call.args[0] <= 1184 for call in mouse._move.call_args_list)
+
+
 def test_game_clips_cursor_at_tracker_arrow():
     full = np.zeros((720, 1280, 3), np.uint8)
     icon = template("cursor.png")[:, :, :3]

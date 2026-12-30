@@ -96,6 +96,7 @@ def set_tracker(task, opened):
                 task._click_once(box, "展开任务追踪" if opened else "收起任务追踪")
             except TargetChanged:
                 continue  # 按键尚未发出，重新核对箭头方向。
-            task.wait_until(lambda: tracker_open(task.frame) is opened,
-                            time_out=.45, settle_time=0)
-            return
+            if task.wait_until(lambda: tracker_open(task.frame) is opened,
+                               time_out=.6, settle_time=0):
+                return
+            # 反馈延迟时，下一帧仍能确认反方向才允许再点。

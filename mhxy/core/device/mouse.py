@@ -200,13 +200,14 @@ class Mouse:
         self.exit_event.wait(.1)
         start = monotonic()
         last = None
+        frame = None
         while monotonic() - start < 2 and not self.exit_event.is_set():
             sample = self.camera.capture_hdmi()
             if sample is None:
                 last = None
                 self.exit_event.wait(.016)
                 continue
-            frame = sample[0]
+            frame, frame_id = sample[:2]
             tip = cursor_tip(frame, self.origin)
             # 微调可能被游戏取整。消化尾帧后允许原位读数，由外层累加修正，不能直接点击。
             if tip is not None and last is not None and max(abs(tip[0]-last[0]), abs(tip[1]-last[1])) <= 1 and (tip != previous or monotonic() - start >= .2):
@@ -215,7 +216,11 @@ class Mouse:
             last = tip
         if self.exit_event.is_set():
             raise RuntimeError("已停止")
-        raise CursorLost("无法确认光标新位置")
+        error = CursorLost("无法确认光标新位置")
+        if frame is not None:
+            error.failure_frame = self._game_frame(frame).copy()
+            error.failure_frame_id = frame_id
+        raise error
 
     def _cursor_frame(self, *, rescan=True):
         """并行检查同一张全屏新帧，保留唯一窗口和唯一光标约束。"""
@@ -353,9 +358,16 @@ class Mouse:
         self.last_target = (self.origin, (x-left, y-top), monotonic(), bounds)
         if self.trace is not None:
             self.trace.data.update(预计落点=self.last_target[1], 修正误差=self.errors)
-        # 右侧留出可识别的箭头前段，完整保留关窗安全区。
-        command_x, command_y = min(x, left + WINDOW[0] - 16), y
+        right = left + WINDOW[0]
+        command_x, command_y = min(x, right - 16), y
         frame = None
+        # 长距离移动到右缘易冲出窗口。先在内侧读到完整光标，再短移到目标框。
+        edge = x1 >= right - 32
+        if edge and not inside(tip) and hypot(x-tip[0], y-tip[1]) > 64:
+            self._glide(tip, right-56, y)
+            tip, frame = self._settled(tip)
+            command_x = min(command_x, right-56 + x-tip[0])
+            command_y += max(-8, min(8, y-tip[1]))
         for _ in range(4):
             if self.exit_event.is_set():
                 raise RuntimeError("已停止")
@@ -374,6 +386,9 @@ class Mouse:
                 break
             command_x += adjust(tip[0], x1, x2)
             command_y += adjust(tip[1], y1, y2)
+            if edge:
+                # 右边至少保留 13 列用于裁剪光标匹配，越界误差不能直接累加。
+                command_x = min(command_x, right-13)
         else:
             raise TargetChanged("光标修正三次仍超差")
         if self.trace is not None:

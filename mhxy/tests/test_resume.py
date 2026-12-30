@@ -583,6 +583,17 @@ def test_tracker_rechecks_after_crowded_stalls_and_lost_cursor(direction):
     assert task._click_once.call_count == int(direction is False)
 
 
+def test_tracker_retries_only_if_still_closed():
+    task = mock_task()
+    task.npc_vision.captcha.return_value = False
+    task.wait_until.side_effect = [None, True]
+    with patch("mhxy.core.interaction.window.tracker_open", side_effect=[False, False]):
+        ps.Task._set_tracker(task, True)
+    assert task._click_once.call_count == 2
+    box = task._click_once.call_args.args[0]
+    assert box.width >= 5 and box.x + box.width <= 627
+
+
 def test_unknown_tracker_does_not_click():
     task = mock_task()
     task.npc_vision.captcha.return_value = False

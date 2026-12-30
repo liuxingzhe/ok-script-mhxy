@@ -232,9 +232,7 @@ class Navigator(NpcInteraction):
                         if trace:
                             self.executor.method.bot.hardware.trace = trace
                 if click or not tab:
-                    if not tab:
-                        box = self._target(pid)
-                    elif not box:
+                    if not box:
                         box = self._target(pid, portal_destination=destination)
                     if box is True:
                         return

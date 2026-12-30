@@ -268,7 +268,7 @@ def test_goto_uses_current_map(start, target, transfers, walk):
     task.npc_vision.detect.return_value = []
     task.walker = Mock()
     task._walk_to = Mock()
-    task._target = Mock(side_effect=lambda pid: pid)
+    task._target = Mock(side_effect=lambda pid, **kw: pid)
     actions = []
     task.interact = Mock(side_effect=lambda pid, *_, **kw: actions.append(pid))
     task._click_once = Mock(side_effect=lambda pid, _: actions.append(pid))
@@ -276,6 +276,8 @@ def test_goto_uses_current_map(start, target, transfers, walk):
     task._wait = Mock()
     task.goto(target)
     assert actions == transfers
+    if "guild.changan_entrance" in transfers:
+        task._target.assert_any_call("guild.changan_entrance", portal_destination="长安城")
     assert [c.args[0] for c in task._walk_to.call_args_list] == ([walk] if walk else [])
     if target == "vault.manager":
         task._target.assert_called_with(target)
