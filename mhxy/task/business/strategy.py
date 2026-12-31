@@ -117,10 +117,6 @@ def trial_items(scene, offers, cash, now, refresh):
     if (len(prices) < 2 or cost + max(prices.values()) > cash
             or until_refresh(now) <= 15 + 10 * len(prices)):
         return {}
-    # 试买也占货位。本可满载时，不能因试买挤掉其余货物的预算。
-    cheapest = min(p for p, _, _ in offers)
-    if cheapest * CAPACITY <= cash < cost + (CAPACITY-len(prices))*cheapest:
-        return {}
     return prices
 
 
@@ -153,27 +149,28 @@ def purchase_basket(scene, offers, cash, capacity, estimates=None):
              if can_buy(scene, item, price) and price <= cash)
     candidates = [
         candidate(shop, item, price, capacity, values[item], BONUS_PERCENT.get((item, SELL_TO[scene]), 0))
-        for item, (price, shop) in lowest_offers(valid).items() if price < values[item]
+        for item, (price, shop) in lowest_offers(valid).items()
+        if item not in (estimates or {}) or price < values[item]
     ]
     return best_basket(candidates, cash, capacity)
 
 
 def best_basket(candidates, cash, capacity):
-    """最多四种货、19 件。依次最大化件数、参考总差价、投入金额。"""
+    """最多四种货、19 件。依次最大化参考总差价、件数、投入金额。"""
     best = (0, 0, 0)
     quantities = ()
 
     def search(index, cost, count, profit, amounts):
         nonlocal best, quantities
         if index == len(candidates) or count == capacity:
-            score = count, profit, cost
+            score = profit, count, cost
             if score > best:
                 best, quantities = score, amounts
             return
         row = candidates[index]
         price = row["单价"]
-        limit = min(row["数量上限"], (cash-cost)//price, capacity-count)
-        # 件数优先，最后一种货只需评估能装下的最大数量。
+        limit = min(row["数量上限"], (cash-cost)//price, capacity-count) if row["参考差价"] > 0 else 0
+        # 正收益的最后一种货可直接取最大可购数量。
         choices = (limit,) if index+1 == len(candidates) else range(limit, -1, -1)
         for n in choices:
             search(index+1, cost+price*n, count+n, profit+n*row["参考差价"], amounts+(n,))

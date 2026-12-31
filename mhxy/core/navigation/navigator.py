@@ -92,11 +92,15 @@ class Navigator(NpcInteraction):
             return None
         label = point["yolo_class"]
         first = self._npc(point["name"], label) if is_merchant(point) else self._npc(label)
-        if not isinstance(first, Box):
+        by_name = not isinstance(first, Box)
+        if by_name and not (first := self._named_npc(point)):
             return None
+        before = self.frame if by_name else None
         self.sleep(.2)
         self.next_frame()
-        current = self._npc(label) if self.in_map(scene) else None
+        if not self.in_map(scene) or (by_name and not scene_still(before, self.frame)):
+            return None
+        current = self._named_npc(point) if by_name else self._npc(label)
         if current and max(abs(a-b) for a, b in zip(first.center(), current.center())) <= 4:
             return current
         return None

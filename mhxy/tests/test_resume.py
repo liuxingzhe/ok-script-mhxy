@@ -243,9 +243,9 @@ def test_restart_checks_local_shop_before_following_old_cargo(logs):
 
 @pytest.mark.parametrize("now,prices,expected", [
     (120, {"盐": 5499}, "傲来国"),
-    (120, {"盐": 5500}, "长寿村"),
-    (120, {"盐": 6001, "蜡烛": 1900}, "傲来国"),
-    (120, {"盐": 6001, "蜡烛": 2100}, "长寿村"),
+    (120, {"盐": 6500}, "傲来国"),
+    (120, {"盐": 6501, "蜡烛": 1900}, "傲来国"),
+    (120, {"盐": 6501, "蜡烛": 2100}, "长寿村"),
     (519, {"酒": 4200}, "长寿村"),
     (520, {"酒": 4200}, "傲来国"),
 ])
@@ -258,7 +258,7 @@ def test_pass_aolai_read_only_then_go_changshou(logs):
     task.market.sample_aolai.side_effect = lambda: Market.sample_aolai(task.market)
     save_trade(logs / "trades", 100, "test", "核对", 银票=1200, 持货={"纸钱": 15})
     task.shop.open.return_value = {"盐": 0, "酒": 1}
-    task.shop.quotes.return_value = {"盐": 6500, "酒": 4200}
+    task.shop.quotes.return_value = {"盐": 6501, "酒": 4200}
     with patch.object(ps.Navigator, "_transfer") as move:
         ps.Task._transfer(task, {"from": "aolai.huaguo_entrance"}, "花果山")
         move.assert_called_once()
@@ -711,34 +711,21 @@ def test_priority_salt_one_shop(logs):
     task.trade.purchase.assert_not_called()
 
 
-def test_mix_salt_and_candles_at_cheaper_shop(logs):
+@pytest.mark.parametrize("remaining", [3400, 25000])
+def test_salt_first_even_with_limited_cash_or_stock(logs, remaining):
     task = mock_task(ticket_id="test")
     task.market.visit.side_effect = lambda *a, **kw: Market.visit(task.market, *a, **kw)
-    task.trade.purchase.side_effect = lambda *a, **kw: Trade.purchase(task.trade, *a, **kw)
-    task.shop.open.return_value = {"盐": 0, "蜡烛": 1}
+    task.shop.open.return_value = {"蜡烛": 0, "盐": 1}
     task.shop.state.return_value = 41200, {}
-    task.shop.quotes.side_effect = [{"盐": 5400, "蜡烛": 1900}, {"盐": 5300, "蜡烛": 1800}]
-    task.shop.quote.side_effect = [5300, 1800]
-    task.trade.buy.side_effect = [30600, 0]
+    task.shop.quote.return_value = 5400
+    task.trade.buy.return_value = remaining
     Market.run(task.market, "aolai", "长寿村")
-    assert task.shop.open.call_count == task.shop.state.call_count == 2
-    assert [(c.args[0], c.args[1], c.args[4]) for c in task.trade.buy.call_args_list] == [
-        ("aolai.goods_merchant", "盐", 5300), ("aolai.goods_merchant", "蜡烛", 1800)]
-    assert [c.kwargs for c in task.trade.buy.call_args_list] == [{"quantity": 2}, {"capacity": 17}]
-
-
-def test_short_salt_stock_preserves_consumed_capacity(logs):
-    task = mock_task(ticket_id="test")
-    task.market.visit.side_effect = shop_visits([
-        dict(cash=102600, cargo={}, slots={"盐": 0}, buy={"盐": 5400}, sell={}),
-        dict(cash=86400, cargo={"盐": (10, None)}, slots={"蜡烛": 1}, buy={"蜡烛": 1800}, sell={}),
-    ])
-    task.shop.quote.side_effect = [5400, 1800]
-    task.trade.purchase.side_effect = lambda *args: Trade.purchase(task.trade, *args)
-    task.trade.buy.side_effect = [86400, 57600]
-    Market.run(task.market, "aolai", "长寿村")
-    assert [c.args[1] for c in task.trade.buy.call_args_list] == ["盐", "蜡烛"]
-    assert task.trade.buy.call_args.kwargs == {"capacity": 16}
+    task.shop.open.assert_called_once_with("aolai.merchant")
+    task.shop.quote.assert_called_once_with("盐", 1)
+    task.shop.quotes.assert_not_called()
+    task.trade.buy.assert_called_once_with("aolai.merchant", "盐", task.shop.open.return_value, 41200, 5400, 120)
+    task.trade.purchase.assert_not_called()
+    task.shop.close.assert_called_once()
 
 
 def test_missed_maximum_does_not_buy_one_when_stock_is_sufficient(logs):
@@ -862,7 +849,7 @@ def test_reuse_selected_item(logs):
 
 
 def test_salt_limit_and_same_price_prefer_open_shop():
-    quotes = {"a": {"盐": 6001, "蜡烛": 1800}, "b": {"蜡烛": 1800}}
+    quotes = {"a": {"盐": 6501, "蜡烛": 1800}, "b": {"蜡烛": 1800}}
     assert strategy.buy_offers("傲来国", quotes, "b") == [(1800, "b", "蜡烛"), (1800, "a", "蜡烛")]
     assert strategy.buy_offers("傲来国", {"a": quotes["a"]}) == []
     sales = strategy.compare_sales({"a": {"纸钱": 3200}, "b": {"纸钱": 3200}}, {"纸钱": (3, None)}, "b")

@@ -64,18 +64,29 @@ def test_high_budget_uses_batch_saving(cash, remaining, price, winner):
 
 
 def test_high_budget_enforces_base_for_salt_and_diyu():
-    offers = buy_offers("傲来国", {"a": {"盐": 5500}, "b": {"酒": 3999}}, cash=120000)
+    offers = buy_offers("傲来国", {"a": {"盐": 6501}, "b": {"酒": 3999}}, cash=120000)
     assert offers == [(3999, "b", "酒")]
     quotes = {"a": {"夜明珠": 11000, "纸钱": 2700}}
     assert buy_offers("地府", quotes, cash=140000)[0][2] == "纸钱"
 
 
-def test_basket_uses_cheapest_prices_and_fills_remaining_slots():
+def test_basket_prefers_higher_profit_over_full_load():
     offers = [(5400, "a", "盐"), (5300, "b", "盐"), (1800, "a", "蜡烛")]
     orders = purchase_basket("傲来国", offers, 41200, 19)
-    assert {(o.merchant, o.item, o.quantity) for o in orders} == {("b", "盐", 2), ("a", "蜡烛", 17)}
-    assert sum(o.total for o in orders) == 41200
+    assert {(o.merchant, o.item, o.quantity) for o in orders} == {("b", "盐", 7), ("a", "蜡烛", 2)}
+    assert sum(o.total for o in orders) == 40700
     assert sum(o.quantity for o in purchase_basket("傲来国", offers, 41200, 3)) == 3
+
+
+def test_salt_limit_includes_destination_bonus_without_changing_base():
+    order, = purchase_basket("傲来国", [(6500, "店", "盐")], 42000, 19)
+    assert order.quantity == 6
+    assert not purchase_basket("傲来国", [(6501, "店", "盐")], 42000, 19)
+
+
+def test_aolai_profit_beats_filling_all_slots():
+    orders = purchase_basket("傲来国", [(2558, "店", "帽子"), (1683, "店", "蜡烛")], 42736, 19)
+    assert {o.item: o.quantity for o in orders} == {"帽子": 16, "蜡烛": 1}
 
 
 def test_basket_uses_profit_before_spend_and_rechecks_estimates():
@@ -101,14 +112,14 @@ def test_best_basket_matches_exhaustive_quantity_profit_and_spend():
     limits = (1, 2, 2, 4)
     rows = [dict(商人="店", 商品=str(i), 单价=p, 数量上限=limits[i], 参考差价=gains[i])
             for i, p in enumerate(prices)]
-    scores = [(sum(q), sum(n*g for n, g in zip(q, gains)), sum(n*p for n, p in zip(q, prices)))
+    scores = [(sum(n*g for n, g in zip(q, gains)), sum(q), sum(n*p for n, p in zip(q, prices)))
               for q in product(*(range(limit+1) for limit in limits))]
     for cash, capacity in product(range(30), range(6)):
         orders = best_basket(rows, cash, capacity)
         assert all(0 < o.quantity <= limits[int(o.item)] for o in orders)
-        actual = (sum(o.quantity for o in orders), sum(o.quantity*gains[int(o.item)] for o in orders),
+        actual = (sum(o.quantity*gains[int(o.item)] for o in orders), sum(o.quantity for o in orders),
                   sum(o.total for o in orders))
-        assert actual == max(s for s in scores if s[0] <= capacity and s[2] <= cash)
+        assert actual == max(s for s in scores if s[1] <= capacity and s[2] <= cash)
 
 
 def test_trial_requires_same_shop_time_and_cash_to_add_more():
@@ -120,7 +131,7 @@ def test_trial_requires_same_shop_time_and_cash_to_add_more():
     assert not trial_items("长安城", pair, 12000, 120, None)
     assert not trial_items("长安城", [pair[0], (3400, "b", "扇子")], 12000, 120, "01:23")
     assert not trial_items("长安城", pair + [(3300, "b", "扇子")], 12000, 120, "01:23")
-    assert not trial_items("长安城", pair, 19*3400, 120, "01:23")
+    assert trial_items("长安城", pair, 19*3400, 120, "01:23")
 
 
 @pytest.mark.parametrize("scene,prices,trial", [

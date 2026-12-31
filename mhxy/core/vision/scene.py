@@ -10,6 +10,25 @@ from mhxy.core.navigation.world import WORLD
 from mhxy.core.vision.templates import template
 
 
+def npc_name_center(frame, name, vision):
+    """停步后只读角色附近、宽度符合目标全名的黄色单行字。"""
+    if not isinstance(frame, np.ndarray) or frame.shape[:2] != (480, 640):
+        return None
+    b, g, r = cv2.split(frame[160:340, 160:480])
+    yellow = cv2.subtract(cv2.min(r, g), b)
+    mask = cv2.morphologyEx((yellow > 75).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((4, 10), np.uint8))
+    matches = []
+    for x, y, w, h, _ in cv2.connectedComponentsWithStats(mask)[2][1:].tolist():
+        if not (12 <= h <= 19 and abs(w - 16*len(name)) <= 6):
+            continue
+        line = yellow[max(0, y-5):y+h+4, max(0, x-5):x+w+4]
+        image = cv2.cvtColor(255-line, cv2.COLOR_GRAY2BGR)
+        result = vision.reader(cv2.resize(image, None, fx=4, fy=4), use_det=False, use_cls=False)
+        if result.txts and len(result.txts) == 1 and result.txts[0].strip() == name and result.scores[0] >= .90:
+            matches.append((160+x+w//2, 160+y+h//2))
+    return matches[0] if len(matches) == 1 else None
+
+
 @dataclass(frozen=True)
 class TerrainOverlay:
     origin: tuple  # 识别时游戏窗口的全屏原点

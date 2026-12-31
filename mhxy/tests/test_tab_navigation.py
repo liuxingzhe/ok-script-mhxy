@@ -355,6 +355,29 @@ def test_portal_checks_position_before_opening_map(x, skip):
     assert nav._target.call_args.kwargs.get("probe", False) == skip
 
 
+@pytest.mark.parametrize("moving", [False, True])
+def test_nearby_station_name_avoids_reopening_map_only_when_still(moving):
+    nav = Navigator()
+    nav.frame = np.random.default_rng(21).integers(0, 80, (480, 640, 3), dtype=np.uint8)
+    nav.frame[160:340, 160:480] = 30
+    nav.frame[273:288, 292:354] = (0, 225, 225)
+    nav.in_map = Mock(return_value=True)
+    nav.npc_vision = Mock()
+    nav.npc_vision.detect.return_value = []
+    nav.npc_vision.reader.return_value = Mock(txts=("驿站老板",), scores=(.99,))
+    nav.next_frame = Mock()
+    nav.sleep = Mock()
+    nav.walker = Mock()
+    nav._target = Mock()
+    with patch("mhxy.core.navigation.navigator.scene_still", return_value=not moving):
+        box = nav._approach("jiaowai.station")
+    if moving:
+        nav.walker.start_walk.assert_called_once()
+    else:
+        nav.walker.start_walk.assert_not_called()
+        assert box.name == "驿站老板"
+
+
 def test_missing_merchant_rewalks_once_only_on_clear_scene():
     from mhxy.core.recovery import InteractionTimeout
     nav = Navigator()
@@ -552,8 +575,7 @@ def test_walk_to_entrance_clicks_only_stable_nearby_portal():
     assert nav._npc.call_count == 8
 
 
-def test_diyu_entrance_hides_while_moving_but_steps_only_after_stop():
-    # 移动时可以隐藏玩家，不能点地面。
+def test_diyu_entrance_waits_until_stopped_to_step_then_hide():
     nav = Navigator()
     nav.executor = Mock()
     nav.npc_vision = Mock()
@@ -570,14 +592,14 @@ def test_diyu_entrance_hides_while_moving_but_steps_only_after_stop():
         nav.frame = shot("地府跑北俱/win1_20261212_183647_687.png")
         assert check() is None
         nav._step_aside.assert_not_called()
-        nav.executor.interaction.press_f9.assert_called_once()
-        for _ in range(2):
+        nav.executor.interaction.press_f9.assert_not_called()
+        for _ in range(3):
             assert check() is None
-        assert [c[0] for c in nav.executor.interaction.method_calls] == ["press_f9", "step"]
+        assert [c[0] for c in nav.executor.interaction.method_calls] == ["step", "press_f9"]
         return True
 
     nav.wait_until = wait
-    with patch("mhxy.core.interaction.npc.monotonic", side_effect=[0, 1.3, 2, 3.3]):
+    with patch("mhxy.core.interaction.npc.monotonic", side_effect=[0, 1.3, 2, 3.3, 4]):
         nav._target("guojing.diyu_entrance", portal_destination="地府")
 
 

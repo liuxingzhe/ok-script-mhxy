@@ -186,7 +186,7 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
     with patch("mhxy.task.business.records.ROOT", tmp_path), patch("mhxy.task.business.clock.time", return_value=550):
         prices = Market.run(restarted.market, "changan", "地府")
     restarted.market.visit.assert_called_once_with("changan.merchant", None, selling=False, since=550, slots=None,
-                                                    initial=None, by_shelf=False, supplement=False,
+                                                    initial=None, by_shelf=False,
                                                     compare_with={"佛珠": 6500})
     assert prices["佛珠"]["低价方"] == "长安货商"
     assert list(history.glob("*.json")) == [history / "latest.json"]
@@ -505,19 +505,18 @@ def test_current_cheapest_shop_uses_max_when_stock_digits_missing(count):
     assert cash == 992
 
 
-@pytest.mark.parametrize("cash, expected, remaining", [
-    (42000, "纸钱", 1400), (3000, "纸钱", 100), (115900, "夜明珠", 0)])
-def test_purchase_maximizes_quantity_then_profit(cash, expected, remaining):
+@pytest.mark.parametrize("cash, expected, balances", [
+    (42000, ["夜明珠", "纸钱"], [5400, 2500]), (3000, ["纸钱"], [100]), (115900, ["夜明珠"], [0])])
+def test_purchase_maximizes_profit_then_quantity(cash, expected, balances):
     task = mock_task()
     offers = {"a": {"纸钱": 2900, "夜明珠": 6100}}
     task.shop.open.return_value = {"纸钱": 1, "夜明珠": 2}
     task.shop.state.return_value = cash, {}
     task.shop.quote.side_effect = lambda item, slot: offers["a"][item]
-    task.trade.buy.return_value = remaining
+    task.trade.buy.side_effect = balances
     with patch("mhxy.task.business.clock.time", return_value=100):
-        assert Trade.purchase(task.trade, "地府", offers, ShopSnapshot(None, 100, cash, {}, {})) == remaining
-    task.trade.buy.assert_called_once()
-    assert task.trade.buy.call_args.args[1] == expected
+        assert Trade.purchase(task.trade, "地府", offers, ShopSnapshot(None, 100, cash, {}, {})) == balances[-1]
+    assert [call.args[1] for call in task.trade.buy.call_args_list] == expected
 
 
 def test_shelf_fast_path_reads_twice_without_full_ocr():

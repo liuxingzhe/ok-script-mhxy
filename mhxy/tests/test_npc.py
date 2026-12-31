@@ -625,7 +625,7 @@ def test_terrain_uses_two_landmarks_and_only_clicks_ring(npc, sample, pid, expec
     assert x-23 <= l < r <= x+23 and y-9 <= t < b <= y+9
 
 
-def test_hidden_ghost_f9_then_relocate(npc, monkeypatch):
+def test_ghost_appears_during_walk_without_hiding_players(npc, monkeypatch):
     del npc._target
     npc.in_map.side_effect = lambda scene: scene == "beiju"
     npc._step_aside = Mock()
@@ -635,5 +635,49 @@ def test_hidden_ghost_f9_then_relocate(npc, monkeypatch):
     monkeypatch.setattr("mhxy.core.interaction.npc.scene_still", lambda *args: True)
     npc.wait_until.side_effect = lambda check, **kw: next(filter(None, (check() for _ in range(5))))
     assert npc._target("beiju.didun_gui", walking=True) is ghost
-    npc.executor.interaction.press_f9.assert_called_once()
+    npc.executor.interaction.press_f9.assert_not_called()
     npc._step_aside.assert_not_called()
+
+
+def test_station_uses_unique_yellow_name_only_after_stopping(npc, monkeypatch):
+    from mhxy.core.vision.scene import npc_name_center
+
+    del npc._target
+    npc.frame[273:288, 292:354] = (0, 225, 225)
+    npc.npc_vision.reader.return_value = Mock(txts=("驿站老板",), scores=(.98,))
+    npc._step_aside = Mock()
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, 1.3]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.scene_still", lambda *args: True)
+    npc.wait_until.side_effect = lambda check, **kw: check() or check()
+    assert npc._target("jiaowai.station", walking=True).center() == (324, 211)
+    npc._step_aside.assert_not_called()
+    npc.executor.interaction.press_f9.assert_not_called()
+    assert npc_name_center(npc.frame, "长寿商人", npc.npc_vision) is None
+    npc.frame[205:220, 200:262] = (0, 225, 225)
+    assert npc_name_center(npc.frame, "驿站老板", npc.npc_vision) is None
+
+
+def test_station_reserves_f9_until_arrival_despite_wrong_merchant(npc, monkeypatch):
+    del npc._target
+    actions = npc.executor.interaction
+    npc._step_aside = actions.step
+    npc.npc_vision.detect.return_value = [dict(name="商人", confidence=.60, xyxy=(308, 160, 335, 242))]
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic",
+                        Mock(side_effect=[0, .2, .6, 1.4, 24, 25.3, 27, 27.5, 28.2]))
+    rng = np.random.default_rng(10)
+
+    def wait(check, **kwargs):
+        for _ in range(5):
+            npc.frame = rng.integers(0, 255, npc.frame.shape, dtype=np.uint8)
+            assert check() is None
+            assert not actions.method_calls
+        assert check() is None
+        assert check() is None
+        assert [call[0] for call in actions.method_calls] == ["step", "press_f9"]
+        npc.npc_vision.detect.return_value = [dict(name="驿站老板", confidence=.85, xyxy=(220, 150, 265, 230))]
+        assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target("jiaowai.station", walking=True).center() == (242, 190)
+    actions.press_f9.assert_called_once()

@@ -77,7 +77,7 @@ def test_one_common_item_then_complete_only_low_shop(task, resume):
     high, low = "aolai.merchant", "aolai.goods_merchant"
     prices = records.folder_for("prices")
     if resume:
-        records.record_price(task.ticket_id, high, "帽子", 3214, since=120)
+        records.record_quotes(task.ticket_id, 120, high, {"帽子": 3214}, {})
     task.shop.open.side_effect = lambda pid: ({"帽子": 0, "酒": 1} if pid == high else
                                               {"蜡烛": 0, "帽子": 1, "酒": 2})
     reads = []
@@ -94,7 +94,7 @@ def test_one_common_item_then_complete_only_low_shop(task, resume):
     assert task.shop.open.call_count == (1 if resume else 2)
     assert task.trade.purchase.call_args.args[2].merchant == low
     assert records.shelf_prices(prices, high, 120) == {"帽子": 3214}
-    assert set(records.price_book(prices, 120, None)) == {low}
+    assert set(records.price_book(prices, 120, None)) == ({low, high} if resume else {low})
 
 
 def test_sell_high_then_return_to_low_without_repeating_comparison(task):
@@ -116,14 +116,14 @@ def test_first_shop_is_cheaper_reopen_only_to_complete_it(task):
     low, high = "aolai.merchant", "aolai.goods_merchant"
     task.shop.open.side_effect = lambda pid: ({"帽子": 0, "酒": 1, "蜡烛": 2, "盐": 3} if pid == low
                                               else {"帽子": 0, "酒": 1, "蜡烛": 2})
-    task.shop.quote.side_effect = [2755, 3100, 3672, 1536, 5200]
+    task.shop.quote.side_effect = [6501, 2755, 3100, 3672, 1536]
     task.trade.purchase = Mock(return_value=100)
     task.market.run("aolai", "长寿村")
     assert [c.args[0] for c in task.shop.open.call_args_list] == [low, high, low]
-    assert [c.args[0] for c in task.shop.quote.call_args_list] == ["帽子", "帽子", "酒", "蜡烛", "盐"]
+    assert [c.args[0] for c in task.shop.quote.call_args_list] == ["盐", "帽子", "帽子", "酒", "蜡烛"]
     _, shelves, view = task.trade.purchase.call_args.args
     assert view.merchant == low and not shelves[high]
-    assert shelves[low] == {"盐": 5200, "帽子": 2755, "酒": 3672, "蜡烛": 1536}
+    assert shelves[low] == {"盐": 6501, "帽子": 2755, "酒": 3672, "蜡烛": 1536}
 
 
 def test_equal_sample_cannot_choose_shop(task):
@@ -189,13 +189,45 @@ def test_start_with_nearby_shop_and_purchase_without_another_trip(task, nearby):
     assert task.trade.buy.call_args.args[:2] == (task.shop.open.call_args.args[0], "面粉")
 
 
-def test_low_shop_over_budget_keeps_known_affordable_salt(task):
-    records.record_quotes(task.ticket_id, 120, "aolai.merchant", {"帽子": 3900, "盐": 5200}, {})
-    task.shop.open.return_value = {"帽子": 0, "酒": 1}
-    task.shop.quote.side_effect = [3600, 4200]
-    task.trade.purchase = Mock(return_value=400)
+def test_salt_at_limit_skips_cached_cheaper_shop(task):
+    pid = 人物.傲来商人
+    records.record_quotes(task.ticket_id, 120, pid, {"帽子": 3900, "盐": 5200}, {})
+    records.record_quotes(task.ticket_id, 120, "aolai.goods_merchant", {"帽子": 2900}, {})
+    task.shop.open.return_value = {"帽子": 0, "盐": 1}
+    task.shop.quote.return_value = 6500
+    task.trade.buy = Mock(return_value=3000)
     task.market.run("aolai", "长寿村")
-    assert task.trade.purchase.call_args.args[1]["aolai.merchant"]["盐"] == 5200
+    task.shop.open.assert_called_once_with(pid)
+    task.shop.quote.assert_called_once_with("盐", 1)
+    task.trade.buy.assert_called_once_with(pid, "盐", task.shop.open.return_value, 42000, 6500, 120)
+    task.shop.close.assert_called_once()
+
+
+def test_live_salt_above_limit_overrides_cached_deal(task):
+    pid = 人物.傲来商人
+    records.record_quotes(task.ticket_id, 120, pid, {"帽子": 3000, "盐": 5200}, {})
+    records.record_quotes(task.ticket_id, 120, "aolai.goods_merchant", {"帽子": 3290}, {})
+    task.shop.open.return_value = {"帽子": 0, "盐": 1}
+    task.shop.quote.return_value = 6501
+    task.trade.buy = Mock()
+    task.trade.purchase = Mock(return_value=700)
+    task.market.run("aolai", "长寿村")
+    task.trade.buy.assert_not_called()
+    assert task.trade.purchase.call_args.args[1][pid]["盐"] == 6501
+
+
+def test_sell_then_buy_salt_in_open_window(task):
+    pid = 人物.傲来商人
+    slots = {"帽子": 0, "盐": 1}
+    task.shop.open.return_value = slots
+    task.shop.state.return_value = (500, {"棉布": (16, 15)})
+    task.trade.sell = Mock(return_value=shop.ShopSnapshot(pid, 120, 42000, {}, slots))
+    task.trade.buy = Mock(return_value=3000)
+    task.shop.quote.side_effect = [3100, 2800, 6500]
+    task.market.run("aolai", None)
+    task.trade.sell.assert_called_once()
+    assert task.shop.open.call_count == 2
+    task.trade.buy.assert_called_once_with(pid, "盐", slots, 42000, 6500, 120)
 
 
 @pytest.mark.parametrize("scene", SELL_TO)
@@ -203,6 +235,7 @@ def test_sample_one_then_only_read_low_shop(task, scene):
     key = WORLD.scene(scene)["id"]
     high, low = WORLD.market_pair(key)
     goods = REFERENCE_PRICES[scene]
+    goods = {k: v for k, v in goods.items() if k != "盐"}
     common, *rest = goods
     task.shop.open.return_value = {item: i for i, item in enumerate(reversed(goods))}
     reads = []

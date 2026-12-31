@@ -29,6 +29,7 @@ TRAVEL_SECONDS = {
 }
 
 TICKET_GOAL = 150000  # 白虎任务要求的银票金额（两）
+SALT_MAX_PRICE = 6500  # 傲来盐直购上限，含上限
 CAPACITY = 19  # 跑商可携带的商品件数上限
 # 每十分钟内的分:秒。例如 "05:10" 对应 11:05:10、11:15:10 ……
 SECOND_REFRESH = "01:23"
@@ -38,5 +39,7 @@ TRIAL_GAP_PERCENT = 5  # 二刷后，低于基准价的同店商品与首选商�
 
 
 def can_buy(scene: str, item: str, price: int) -> bool:
-    """资金只影响选品，所有采购都必须低于各自基准价。"""
+    """傲来盐使用含边界的直购上限，其他货物须低于基准价。"""
+    if scene == "傲来国" and item == "盐":
+        return type(price) is int and 0 < price <= SALT_MAX_PRICE
     return type(price) is int and 0 < price < REFERENCE_PRICES.get(scene, {}).get(item, 0)
