@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.land_god",
+      "points": [
+        [
+          92,
+          59
+        ],
+        [
+          592,
+          459
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱芦洲土地 · 过图复核"
+    }
+  ],
+  "imagePath": "add_4145_61b74174.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

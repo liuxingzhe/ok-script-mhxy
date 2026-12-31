@@ -1,0 +1,40 @@
+﻿编号,地形 ID,地图,地点,正式框数,训练,验证,界面遮挡,相似帧,过图帧,总框数,备注
+0,changan.merchant,长安城,长安商人,72,54,18,1,7,0,80,
+1,changan.goods_merchant,长安城,长安货商,77,70,7,1,14,0,92,
+2,changan.guild_manager,长安城,帮派主管,53,43,10,10,1,5,69,
+3,changan.station,长安城,驿站老板,61,27,34,0,0,5,66,
+4,changan.guojing_entrance,长安城,大唐国境入口,0,0,0,0,0,0,0,暂无样本
+5,changan.guild_teleporter,长安城,帮派接引人,7,4,3,0,0,0,7,训练不足 10 张
+6,guojing.diyu_entrance,大唐国境,地府入口,42,41,1,0,0,3,45,验证仅 1 张
+7,guojing.changan_entrance,大唐国境,长安城入口,0,0,0,0,0,0,0,暂无样本
+8,guojing.station,大唐国境,驿站老板,30,23,7,0,0,0,30,
+9,guojing.guard,大唐国境,接引守卫,46,27,19,0,0,6,52,
+10,diyu.merchant,地府,地府商人,109,104,5,55,76,0,240,
+11,diyu.goods_merchant,地府,地府货商,136,131,5,46,4,0,186,
+12,diyu.guojing_entrance,地府,大唐国境入口,18,13,5,0,0,1,19,
+13,chishui.nvba_entrance,赤水洲,女魃墓入口,21,15,6,0,7,0,28,
+14,nvba.yandong_entrance,女魃墓,东海岩洞入口,23,17,6,0,2,3,28,
+15,yandong.donghai_entrance,东海岩洞,东海湾入口,30,17,13,0,0,6,36,
+16,donghai.boatman,东海湾,船夫,41,32,9,1,4,0,46,
+17,aolai.merchant,傲来国,傲来商人,120,112,8,9,2,0,131,
+18,aolai.goods_merchant,傲来国,傲来货商,60,53,7,0,0,0,60,
+19,aolai.huaguo_entrance,傲来国,花果山入口,46,35,11,0,3,1,50,
+20,aolai.station,傲来国,驿站老板,3,3,0,0,0,0,3,缺独立验证
+21,huaguo.land_god,花果山,花果山土地,52,40,12,2,3,4,61,
+22,huaguo.aolai_entrance,花果山,傲来国入口,26,18,8,5,0,1,32,
+23,beiju.merchant,北俱芦洲,北俱商人,41,33,8,9,4,0,54,
+24,beiju.goods_merchant,北俱芦洲,北俱货商,46,39,7,17,6,0,69,
+25,beiju.station,北俱芦洲,驿站老板,12,6,6,0,0,0,12,训练不足 10 张
+26,beiju.land_god,北俱芦洲,北俱芦洲土地,39,34,5,1,2,3,45,
+27,beiju.didun_gui,北俱芦洲,地遁鬼,48,25,23,0,4,2,54,
+28,jiaowai.station,长寿郊外,驿站老板,19,12,7,0,0,0,19,
+29,jiaowai.changshou_entrance,长寿郊外,长寿村入口,14,11,3,0,0,1,15,
+30,changshou.merchant,长寿村,长寿商人,49,40,9,1,0,0,50,
+31,changshou.goods_merchant,长寿村,长寿货商,39,35,4,0,1,0,40,
+32,changshou.jiaowai_entrance,长寿村,长寿郊外入口,18,11,7,0,0,2,20,
+33,guild.driver,帮派,帮派车夫,41,30,11,3,11,9,64,
+34,guild.changan_entrance,帮派,长安城入口,52,41,11,0,14,10,76,
+35,guild.vault_entrance,帮派,金库入口,3,3,0,0,0,0,3,缺独立验证
+36,vault.manager,无名城,白虎堂总管,52,39,13,2,3,6,63,
+37,vault.automaton,无名城,黄色机关人,52,39,13,1,3,6,62,
+38,vault.guild_entrance,无名城,帮派入口,0,0,0,0,0,0,0,暂无样本

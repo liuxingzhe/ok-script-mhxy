@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.goods_merchant",
+      "points": [
+        [
+          185,
+          0
+        ],
+        [
+          640,
+          378
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地府货商 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00244_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

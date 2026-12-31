@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "chishui.nvba_entrance",
+      "points": [
+        [
+          111,
+          0
+        ],
+        [
+          640,
+          327
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "女魃墓入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00084_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "jiaowai.changshou_entrance",
+      "points": [
+        [
+          32,
+          0
+        ],
+        [
+          554,
+          272
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿村入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00027_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

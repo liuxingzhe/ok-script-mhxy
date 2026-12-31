@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.goods_merchant",
+      "points": [
+        [
+          80,
+          10
+        ],
+        [
+          540,
+          412
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿货商 · 候选复核"
+    }
+  ],
+  "imagePath": "screen_20261231_a9823c0f0088.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

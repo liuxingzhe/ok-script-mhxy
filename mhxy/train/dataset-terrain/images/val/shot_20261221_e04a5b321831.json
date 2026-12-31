@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.aolai_entrance",
+      "points": [
+        [
+          0,
+          104
+        ],
+        [
+          334,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来国入口 · 地形复核"
+    }
+  ],
+  "imagePath": "shot_20261221_e04a5b321831.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

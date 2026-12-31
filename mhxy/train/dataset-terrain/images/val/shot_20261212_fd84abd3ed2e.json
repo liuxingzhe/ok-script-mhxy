@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.huaguo_entrance",
+      "points": [
+        [
+          228,
+          0
+        ],
+        [
+          640,
+          296
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山入口 · 地形复核"
+    }
+  ],
+  "imagePath": "shot_20261212_fd84abd3ed2e.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

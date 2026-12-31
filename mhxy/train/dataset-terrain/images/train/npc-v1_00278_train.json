@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.station",
+      "points": [
+        [
+          187,
+          8
+        ],
+        [
+          640,
+          398
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v1_00278_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.goods_merchant",
+      "points": [
+        [
+          0,
+          22
+        ],
+        [
+          393,
+          439
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安货商 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261212_5491f4863a32.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

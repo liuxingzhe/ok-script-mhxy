@@ -1,0 +1,44 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild.changan_entrance",
+      "points": [
+        [
+          91,
+          89
+        ],
+        [
+          640,
+          466
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安城入口 · 过图复核"
+    },
+    {
+      "label": "guild.driver",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          282,
+          311
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派车夫 · 过图复核"
+    }
+  ],
+  "imagePath": "add_3933_c7a46693.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

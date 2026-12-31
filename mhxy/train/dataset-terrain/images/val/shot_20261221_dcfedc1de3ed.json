@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.aolai_entrance",
+      "points": [
+        [
+          0,
+          103
+        ],
+        [
+          323,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来国入口 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_dcfedc1de3ed.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

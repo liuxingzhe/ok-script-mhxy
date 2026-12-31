@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "yandong.donghai_entrance",
+      "points": [
+        [
+          0,
+          211
+        ],
+        [
+          367,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海湾入口 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261212_27ce9e4c6a6e.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

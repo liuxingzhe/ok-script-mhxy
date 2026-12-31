@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.station",
+      "points": [
+        [
+          101,
+          0
+        ],
+        [
+          600,
+          381
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_dabaa4435593.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

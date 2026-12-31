@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.goods_merchant",
+      "points": [
+        [
+          130,
+          70
+        ],
+        [
+          608,
+          460
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱货商 · 成功交互"
+    }
+  ],
+  "imagePath": "interaction_20261228_e7f1b581810a.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

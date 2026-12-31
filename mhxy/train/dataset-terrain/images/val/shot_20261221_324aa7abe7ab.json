@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.station",
+      "points": [
+        [
+          119,
+          18
+        ],
+        [
+          602,
+          431
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_324aa7abe7ab.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

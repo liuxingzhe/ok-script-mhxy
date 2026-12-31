@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.huaguo_entrance",
+      "points": [
+        [
+          293,
+          0
+        ],
+        [
+          640,
+          303
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v1_00071_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

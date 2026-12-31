@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.goods_merchant",
+      "points": [
+        [
+          168,
+          0
+        ],
+        [
+          640,
+          245
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱货商 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00031_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "donghai.boatman",
+      "points": [
+        [
+          0,
+          22
+        ],
+        [
+          332,
+          414
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "船夫 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261212_1af4a9918ab5.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

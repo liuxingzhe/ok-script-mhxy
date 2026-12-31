@@ -1,0 +1,44 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault.manager",
+      "points": [
+        [
+          25,
+          0
+        ],
+        [
+          500,
+          388
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "白虎堂总管 · 地形复核"
+    },
+    {
+      "label": "vault.automaton",
+      "points": [
+        [
+          0,
+          12
+        ],
+        [
+          417,
+          407
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "黄色机关人 · 成功交互"
+    }
+  ],
+  "imagePath": "interaction_20261228_1c44a84e2748.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

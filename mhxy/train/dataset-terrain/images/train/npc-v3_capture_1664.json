@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.land_god",
+      "points": [
+        [
+          0,
+          33
+        ],
+        [
+          413,
+          444
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱芦洲土地 · 成功交互"
+    }
+  ],
+  "imagePath": "npc-v3_capture_1664.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

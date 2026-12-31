@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.guojing_entrance",
+      "points": [
+        [
+          136,
+          238
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "大唐国境入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v3_capture_1350.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

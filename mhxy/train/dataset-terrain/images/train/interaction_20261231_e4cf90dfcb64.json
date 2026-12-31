@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "jiaowai.changshou_entrance",
+      "points": [
+        [
+          33,
+          0
+        ],
+        [
+          532,
+          299
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿村入口 · 成功交互"
+    }
+  ],
+  "imagePath": "interaction_20261231_e4cf90dfcb64.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

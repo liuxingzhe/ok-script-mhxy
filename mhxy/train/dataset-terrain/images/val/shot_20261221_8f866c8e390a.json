@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "chishui.nvba_entrance",
+      "points": [
+        [
+          71,
+          0
+        ],
+        [
+          600,
+          363
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "女魃墓入口 · 地形复核"
+    }
+  ],
+  "imagePath": "shot_20261221_8f866c8e390a.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

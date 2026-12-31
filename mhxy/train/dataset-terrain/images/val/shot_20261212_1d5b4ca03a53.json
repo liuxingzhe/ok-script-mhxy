@@ -1,0 +1,44 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild.driver",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          273,
+          314
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派车夫 · 地形复核"
+    },
+    {
+      "label": "guild.changan_entrance",
+      "points": [
+        [
+          94,
+          98
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安城入口 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261212_1d5b4ca03a53.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.didun_gui",
+      "points": [
+        [
+          70,
+          45
+        ],
+        [
+          524,
+          419
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地遁鬼 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00202_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

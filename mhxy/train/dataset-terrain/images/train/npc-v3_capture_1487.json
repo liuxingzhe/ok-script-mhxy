@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.merchant",
+      "points": [
+        [
+          24,
+          0
+        ],
+        [
+          496,
+          380
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来商人 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v3_capture_1487.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

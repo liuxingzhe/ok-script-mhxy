@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.merchant",
+      "points": [
+        [
+          88,
+          8
+        ],
+        [
+          557,
+          403
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来商人 · 地形复核"
+    }
+  ],
+  "imagePath": "screen_20261229_baae7783bc83.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

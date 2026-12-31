@@ -1,0 +1,44 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild.driver",
+      "points": [
+        [
+          0,
+          12
+        ],
+        [
+          353,
+          396
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派车夫 · 成功交互"
+    },
+    {
+      "label": "guild.changan_entrance",
+      "points": [
+        [
+          176,
+          182
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安城入口 · 地形复核"
+    }
+  ],
+  "imagePath": "interaction_20261227_f43109eb4ebb.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

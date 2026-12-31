@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.station",
+      "points": [
+        [
+          160,
+          0
+        ],
+        [
+          640,
+          359
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板 · 过图复核"
+    }
+  ],
+  "imagePath": "add_4214_7e66ed22.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

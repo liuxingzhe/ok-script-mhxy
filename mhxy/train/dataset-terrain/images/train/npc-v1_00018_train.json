@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "nvba.yandong_entrance",
+      "points": [
+        [
+          0,
+          205
+        ],
+        [
+          430,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海岩洞入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v1_00018_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

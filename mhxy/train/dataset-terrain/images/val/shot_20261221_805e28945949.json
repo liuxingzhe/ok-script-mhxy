@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_manager",
+      "points": [
+        [
+          140,
+          0
+        ],
+        [
+          621,
+          240
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派主管 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_805e28945949.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

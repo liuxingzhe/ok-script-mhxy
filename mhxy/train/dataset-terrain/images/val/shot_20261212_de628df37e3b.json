@@ -1,0 +1,44 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault.manager",
+      "points": [
+        [
+          18,
+          88
+        ],
+        [
+          506,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "白虎堂总管 · 候选复核"
+    },
+    {
+      "label": "vault.automaton",
+      "points": [
+        [
+          0,
+          106
+        ],
+        [
+          427,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "黄色机关人 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261212_de628df37e3b.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

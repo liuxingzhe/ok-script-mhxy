@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.goods_merchant",
+      "points": [
+        [
+          156,
+          36
+        ],
+        [
+          640,
+          433
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地府货商 · 成功交互"
+    }
+  ],
+  "imagePath": "npc-v3_capture_0965.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

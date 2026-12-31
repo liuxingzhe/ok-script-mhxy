@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.aolai_entrance",
+      "points": [
+        [
+          0,
+          105
+        ],
+        [
+          325,
+          476
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来国入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00226_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

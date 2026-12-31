@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.station",
+      "points": [
+        [
+          78,
+          0
+        ],
+        [
+          550,
+          237
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00339_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

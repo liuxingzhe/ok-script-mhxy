@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.land_god",
+      "points": [
+        [
+          46,
+          0
+        ],
+        [
+          533,
+          312
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山土地 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00012_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

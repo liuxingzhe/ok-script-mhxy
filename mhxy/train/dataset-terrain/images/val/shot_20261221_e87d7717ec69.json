@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.goods_merchant",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          390,
+          229
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来货商 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_e87d7717ec69.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

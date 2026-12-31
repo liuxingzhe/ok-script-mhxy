@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.goods_merchant",
+      "points": [
+        [
+          156,
+          58
+        ],
+        [
+          640,
+          454
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地府货商 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_a3d845183c44.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

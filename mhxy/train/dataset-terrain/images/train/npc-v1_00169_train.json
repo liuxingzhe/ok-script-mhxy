@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.goods_merchant",
+      "points": [
+        [
+          87,
+          143
+        ],
+        [
+          549,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安货商 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v1_00169_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

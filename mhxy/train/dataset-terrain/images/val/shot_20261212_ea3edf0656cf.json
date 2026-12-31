@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_teleporter",
+      "points": [
+        [
+          176,
+          15
+        ],
+        [
+          640,
+          406
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派接引人 · 地形复核"
+    }
+  ],
+  "imagePath": "shot_20261212_ea3edf0656cf.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

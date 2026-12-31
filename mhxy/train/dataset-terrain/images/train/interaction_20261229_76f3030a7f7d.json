@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.merchant",
+      "points": [
+        [
+          27,
+          0
+        ],
+        [
+          498,
+          381
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来商人 · 成功交互"
+    }
+  ],
+  "imagePath": "interaction_20261229_76f3030a7f7d.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

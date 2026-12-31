@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.goods_merchant",
+      "points": [
+        [
+          87,
+          34
+        ],
+        [
+          578,
+          432
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱货商 · 地形复核"
+    }
+  ],
+  "imagePath": "interaction_20261227_68a62637cebc.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.merchant",
+      "points": [
+        [
+          158,
+          35
+        ],
+        [
+          632,
+          416
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿商人 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00142_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

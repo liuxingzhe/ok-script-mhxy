@@ -1,0 +1,44 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault.manager",
+      "points": [
+        [
+          119,
+          0
+        ],
+        [
+          607,
+          393
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "白虎堂总管 · 过图复核"
+    },
+    {
+      "label": "vault.automaton",
+      "points": [
+        [
+          41,
+          9
+        ],
+        [
+          524,
+          415
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "黄色机关人 · 过图复核"
+    }
+  ],
+  "imagePath": "add_4307_ce681fe3.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

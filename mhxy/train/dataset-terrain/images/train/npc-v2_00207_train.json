@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.jiaowai_entrance",
+      "points": [
+        [
+          142,
+          193
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿郊外入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00207_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

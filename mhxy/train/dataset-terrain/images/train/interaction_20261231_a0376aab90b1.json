@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_manager",
+      "points": [
+        [
+          25,
+          0
+        ],
+        [
+          496,
+          325
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派主管 · 成功交互"
+    }
+  ],
+  "imagePath": "interaction_20261231_a0376aab90b1.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

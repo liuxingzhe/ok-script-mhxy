@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "donghai.boatman",
+      "points": [
+        [
+          44,
+          20
+        ],
+        [
+          516,
+          387
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "船夫 · 成功交互"
+    }
+  ],
+  "imagePath": "interaction_20261228_17afc5bfaf54.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.land_god",
+      "points": [
+        [
+          152,
+          94
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱芦洲土地 · 人工补框"
+    }
+  ],
+  "imagePath": "add_6090_ba2d37e6.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.huaguo_entrance",
+      "points": [
+        [
+          249,
+          0
+        ],
+        [
+          640,
+          288
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山入口 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00089_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

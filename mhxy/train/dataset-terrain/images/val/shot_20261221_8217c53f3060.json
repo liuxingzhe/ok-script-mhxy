@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "jiaowai.station",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          406,
+          314
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_8217c53f3060.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

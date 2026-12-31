@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.guard",
+      "points": [
+        [
+          42,
+          17
+        ],
+        [
+          559,
+          421
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "接引守卫 · 地形复核"
+    }
+  ],
+  "imagePath": "shot_20261221_38b581c82144.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

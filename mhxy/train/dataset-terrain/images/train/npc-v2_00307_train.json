@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_manager",
+      "points": [
+        [
+          126,
+          0
+        ],
+        [
+          599,
+          240
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派主管 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v2_00307_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.guard",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          517,
+          379
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "接引守卫 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_02df2673bad0.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

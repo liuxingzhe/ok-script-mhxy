@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.didun_gui",
+      "points": [
+        [
+          66,
+          74
+        ],
+        [
+          532,
+          463
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地遁鬼 · 地形复核"
+    }
+  ],
+  "imagePath": "shot_20261221_a656441e328b.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

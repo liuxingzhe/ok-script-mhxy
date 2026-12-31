@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.merchant",
+      "points": [
+        [
+          66,
+          0
+        ],
+        [
+          535,
+          322
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿商人 · 地形复核"
+    }
+  ],
+  "imagePath": "screen_20261231_195021054f79.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.land_god",
+      "points": [
+        [
+          271,
+          0
+        ],
+        [
+          640,
+          369
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱芦洲土地 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_293d7b573f75.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

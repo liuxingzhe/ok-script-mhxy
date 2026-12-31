@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.station",
+      "points": [
+        [
+          219,
+          99
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_ab43d1f65ded.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

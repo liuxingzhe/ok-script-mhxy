@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.jiaowai_entrance",
+      "points": [
+        [
+          215,
+          189
+        ],
+        [
+          640,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿郊外入口 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261221_9d9c0b59f604.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

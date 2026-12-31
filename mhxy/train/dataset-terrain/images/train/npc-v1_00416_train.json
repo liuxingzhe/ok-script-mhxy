@@ -1,0 +1,44 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault.manager",
+      "points": [
+        [
+          45,
+          36
+        ],
+        [
+          518,
+          419
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "白虎堂总管 · 旧框复核"
+    },
+    {
+      "label": "vault.automaton",
+      "points": [
+        [
+          0,
+          51
+        ],
+        [
+          433,
+          445
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "黄色机关人 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v1_00416_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

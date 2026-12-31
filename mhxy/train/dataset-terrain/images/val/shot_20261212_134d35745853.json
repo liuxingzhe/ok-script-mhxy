@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "nvba.yandong_entrance",
+      "points": [
+        [
+          0,
+          205
+        ],
+        [
+          431,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海岩洞入口 · 候选复核"
+    }
+  ],
+  "imagePath": "shot_20261212_134d35745853.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild.changan_entrance",
+      "points": [
+        [
+          0,
+          199
+        ],
+        [
+          542,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安城入口 · 候选复核"
+    }
+  ],
+  "imagePath": "screen_20261230_94ba7b063b9b.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
