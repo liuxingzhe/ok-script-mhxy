@@ -193,7 +193,7 @@ class Walker:
             self.interaction.click(*box.center(), key=key, expected_panel=panel)
             return True
 
-        if not close_window(panel.close_areas(), attempt):
+        if not close_window(panel.close_areas(), attempt, self.capture):
             return
         self.wait(lambda f: locate_tab(f, panel) is None and self._scene_visible(f), 5, "地图未关闭")
 

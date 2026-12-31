@@ -555,6 +555,21 @@ def test_portal_moved_while_aiming(pid):
     mouse.close()
 
 
+def test_close_picks_short_random_move_in_title():
+    from mhxy.core.interaction.window import close_box
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    mouse._start_cursor = Mock(return_value=((420, 190), frame))
+    mouse._glide = Mock()
+    mouse._settled = Mock(return_value=((414, 59), frame))
+    box = close_box((54, 44, 518, 24))
+    with patch("mhxy.core.device.mouse.randint", side_effect=[60, 60, 530, 50, 414, 59, 98, 55, 220, 60]):
+        mouse.move_verified(*box.center(), option_box=box)
+    mouse._glide.assert_called_once_with((420, 190), 414, 59)
+    mouse.close()
+
+
 def test_title_waits_for_hdmi_before_single_press():
     mouse = Mouse(Mock(), Mock(), Event())
     mouse._move, mouse._click_button = Mock(), Mock()

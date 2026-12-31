@@ -12,7 +12,7 @@ import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
 from mhxy.core.diagnostics import save_timeout
-from mhxy.core.interaction.click import CLICK, box_bounds
+from mhxy.core.interaction.click import CLICK, CLOSE, box_bounds
 from mhxy.core.navigation.map_aim import aim_map
 from mhxy.core.navigation.tab_map import locate_tab
 from mhxy.core.recovery import CursorLost, TargetChanged, confirm_window, recover
@@ -356,6 +356,10 @@ class Mouse:
         if option_box is not None or randomize:
             if inside(tip):
                 x, y = tip
+            elif getattr(option_box, "name", None) == "关闭窗口" and x2-x1+1 >= CLOSE["min_area_size"][0]:
+                # 整框随机取样，优先短行程，不必横穿标题栏。
+                x, y = min(((randint(x1, x2), randint(y1, y2)) for _ in range(5)),
+                           key=lambda p: (p[0]-tip[0])**2 + (p[1]-tip[1])**2)
             else:
                 x, y = randint(x1, x2), randint(y1, y2)
         bounds = preview_bounds or (x1-left, y1-top, x2-left, y2-top)

@@ -1,4 +1,5 @@
 from random import choices
+from time import monotonic
 
 from mhxy.core.interaction.click import CLOSE
 from mhxy.core.recovery import TargetChanged, recover
@@ -29,17 +30,24 @@ def close_areas(title, cross, *lower):
     return areas
 
 
-def close_window(areas, attempt):
-    """按可用面积抽取两个不同的右键区域，最后备用 X。只重试未发送的点击。"""
-    if not areas:
-        raise RuntimeError("没有安全的关窗位置")
-    right = [box for box, key in areas if key == "right"]
+def close_window(areas, attempt, capture=None):
+    """优先就近右键大块空白。只重试未发送的点击，最后备用 X。"""
+    width, height = CLOSE["min_area_size"]
+    right = [b for b, key in areas if key == "right" and b.width >= width and b.height >= height]
     cross = next((box for box, key in areas if key == "left"), None)
     tries = min(2, len(right)) + int(cross is not None)
+    if not tries:
+        raise RuntimeError("没有安全的关窗位置")
 
     def close(index):
         if index < 2 and right:
-            box = choices(right, weights=[b.width*b.height for b in right])[0]
+            last = capture.bot.hardware.last_tip if capture is not None else None
+            if isinstance(last, tuple) and last[0] == capture.origin and monotonic()-last[2] <= 5:
+                x, y = last[1]
+                box = min(right, key=lambda b: max(b.x-x, 0, x-b.x-b.width+1)**2
+                          + max(b.y-y, 0, y-b.y-b.height+1)**2)
+            else:
+                box = choices(right, weights=[b.width*b.height for b in right])[0]
             right.remove(box)
             return attempt(box, "right", index > 0)
         return attempt(cross, "left", index > 0)

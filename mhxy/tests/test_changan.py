@@ -99,7 +99,7 @@ def test_close_shop_retries_only_unsent_move(failures, footer_first):
     assert task._click_once.call_count == failures+1
     box, label = task._click_once.call_args.args
     assert label == "关闭货商"
-    expected = [(64, 49, 581, 65), (64, 420, 600, 439)]
+    expected = [(64, 49, 581, 72), (64, 420, 600, 439)]
     if footer_first:
         expected.reverse()
     expected.append((589, 53, 597, 61))
@@ -126,9 +126,9 @@ def test_close_excludes_game_edges_and_does_not_repeat_unknown_result():
     from mhxy.core.interaction.click import box_bounds
     from mhxy.core.interaction.window import close_areas, close_box, close_window
 
-    areas = close_areas(close_box((250, 38, 141, 9)), close_box((628, 42, 9, 9)),
+    areas = close_areas(close_box((250, 38, 141, 19)), close_box((628, 42, 9, 9)),
                         close_box((173, 467, 245, 12)))
-    assert [(box_bounds(box), key) for box, key in areas] == [((250, 38, 390, 46), "right")]
+    assert [(box_bounds(box), key) for box, key in areas] == [((250, 38, 390, 56), "right")]
     attempt = Mock(side_effect=RuntimeError("发送结果未知"))
     with pytest.raises(RuntimeError, match="发送结果未知"):
         close_window(areas * 2, attempt)

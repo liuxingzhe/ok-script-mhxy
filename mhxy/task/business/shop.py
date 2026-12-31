@@ -246,7 +246,7 @@ class Shop:
             # 硬件移动后统一复核窗口锚点，无需先悬停再移动一次。
             task._click_once(box, "关闭货商", key=key)
 
-        close_window(areas, attempt)
+        close_window(areas, attempt, task.executor.method)
         task._wait(stable(lambda: shop_origin(frame=task.frame) is None and task.current_map() in REFERENCE_PRICES),
                    "货商窗口未关闭")
 

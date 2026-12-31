@@ -61,7 +61,9 @@ def test_tab_projection_against_hover(name, scene, coord):
     cross, button = areas[-1]
     assert mode == "right" and button == "left"
     assert title.x <= left+32 and title.x+title.width >= cross.x-8
-    for u in (left+24, (left+right)//2, cross.x+10):
+    header = areas[1][0]
+    assert header.y == top-38 and header.width >= 48
+    for u in (header.x, header.center()[0], header.x+header.width-1):
         for v in (top-37, top-20, top-2):
             assert panel.close_box_at(u, v, "right")
     assert not panel.close_box_at(cross.x, cross.y, "right")
@@ -761,7 +763,7 @@ def test_map_close_rectangles_follow_panel(left, top):
         r, b = x+box.width-1, y+box.height-1
         assert box.width > 1 and box.height > 1
         if key == "right":
-            assert (x, y) in [(left+31, top-57), (left+23, top-38), (left, top+278), (left, top+309)]
+            assert (x, y) in [(left+31, top-57), (left+246, top-38), (left, top+278), (left, top+309)]
         else:
             assert (x, y) == (left+538, top-53)
         for u, v in [(x, y), (r, b), (x, b), (r, y)]:
@@ -772,9 +774,29 @@ def test_map_close_rectangles_follow_panel(left, top):
                 # 标题和路径栏相接，越过公共边界会进入相邻矩形。
                 assert key == "right" and {hit.y, box.y} == {top-57, top-38}
                 assert v in (top-39, top-38)
-    assert panel.close_box_at(left+24, top-2, "right")
+    assert panel.close_box_at(left+246, top-2, "right")
+    assert not panel.close_box_at(left+480, top-20, "right")
     assert panel.close_box_at(left+24, top, "right") is None
     assert panel.close_box_at(left+24, bottom+18, "right") is None
+
+
+@pytest.mark.parametrize("tip,expected", [((220, 180), "header"), ((370, 403), "side"),
+                                         ((155, 405), "header"), ((320, 75), "title")])
+def test_close_uses_nearest_large_area_not_thin_bottom(tip, expected):
+    from time import monotonic
+    from mhxy.core.interaction.window import close_window
+
+    panel = locate_tab(shot("win1_20261221_203617_110.png"))
+    areas = panel.close_areas()
+    capture = Mock(origin=(50, 30))
+    capture.bot.hardware.last_tip = (capture.origin, tip, monotonic())
+    attempt = Mock()
+    close_window(areas, attempt, capture)
+    box, button, retry = attempt.call_args.args
+    assert button == "right" and not retry
+    assert box is areas[{"title": 0, "header": 1, "side": -2}[expected]][0]
+    assert not panel.close_box_at(503, 106, "right")
+    assert not panel.close_box_at(555, 106, "right")
 
 
 def test_chat_notice_blocks_only_covered_region():
