@@ -220,7 +220,7 @@ def test_ticket_walk_to_entrance_and_merchant(monkeypatch):
     nav.in_map = lambda scene: nav.npc_vision.read_scene(nav.frame) == WORLD.scene(scene)["name"]
     merchant = Mock()
     merchant.center.return_value = (271, 263)
-    nav._npc = Mock(side_effect=lambda name, *args: None if name == "传送点" else merchant)
+    nav._npc = Mock(side_effect=lambda name, *args: None if name == "portal" else merchant)
     nav.walker = Mock()
     frames = iter(["183647_687", "183644_621", "183647_687", "183650_760", "183659_957", "183659_957"])
 
@@ -235,8 +235,8 @@ def test_ticket_walk_to_entrance_and_merchant(monkeypatch):
     nav.goto("diyu.merchant", start="大唐国境")
     assert [c.args for c in nav.walker.start_walk.call_args_list] == [
         ("guojing", 48, 326), ("diyu", 88, 8)]
-    nav._npc.assert_called_with("商人")
-    assert sum(c.args[0] == "商人" for c in nav._npc.call_args_list) == 2
+    nav._npc.assert_called_with("merchant")
+    assert sum(c.args[0] == "merchant" for c in nav._npc.call_args_list) == 2
 
 
 def test_title_pair_and_projection():
@@ -333,8 +333,8 @@ def test_visible_target_skips_map_even_at_edge_or_after_transfer(pid, start):
     nav._npc = Mock(return_value=box)
     assert nav.goto(pid, start=start) is box
     assert not nav.walker.mock_calls
-    if WORLD.points[pid]["yolo_class"] == "商人":
-        nav._npc.assert_any_call(WORLD.points[pid]["name"], "商人")
+    if WORLD.points[pid]["yolo_class"] == "merchant":
+        nav._npc.assert_any_call(WORLD.points[pid]["name"], "merchant")
 
 
 @pytest.mark.parametrize("x,skip", [(158, True), (60, False)])
@@ -627,7 +627,7 @@ def test_resume_at_diyu_entrance(visible):
     nav.npc_vision.is_battle_scene.return_value = False
     nav._click_once = Mock()
     nav.in_map = lambda key: WORLD.scene(key)["id"] == ("diyu" if nav._click_once.called else "guojing")
-    near = Box(341, 137, 36, 58, name="传送点")
+    near = Box(341, 137, 36, 58, name="portal")
     nav._npc = Mock(side_effect=[near, near] if visible else [None, None, near, near])
     nav.wait_until = lambda check, **kwargs: check() or check()
     nav.goto("diyu", start="guojing")
@@ -897,8 +897,8 @@ def test_clipped_portal_waits_for_full_ring(monkeypatch):
 def test_beiju_transfer_dialog_and_return():
     from mhxy.core.navigation.navigator import plan_route
     for start, end, npc, prompt in [
-        ("北俱芦洲", "长寿村", "地遁鬼", "西牛贺洲"),
-        ("长寿村", "北俱芦洲", "驿站老板", "北俱芦洲"),
+        ("北俱芦洲", "长寿村", "didun_gui", "西牛贺洲"),
+        ("长寿村", "北俱芦洲", "station", "北俱芦洲"),
     ]:
         route = plan_route(start, end, carrying_ticket=True, allowed=Navigator.routes)
         assert [scene for scene, _ in route] == ["长寿郊外", end]

@@ -5,6 +5,7 @@ from threading import Lock
 import cv2
 import numpy as np
 
+from mhxy.config.npc_labels import NPC_NAMES
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
 from mhxy.core.interaction.click import DIALOG
 from mhxy.core.vision.scene import map_coordinates, map_label
@@ -74,7 +75,10 @@ class Vision:
     def model(self):
         """延迟加载本地 NPC 检测权重。"""
         from ultralytics import YOLO
-        return YOLO(str(ASSETS / "models" / "best.pt"))
+        model = YOLO(str(ASSETS / "models" / "best.pt"))
+        if set(model.names.values()) != set(NPC_NAMES):
+            raise ValueError("NPC 模型类别不符，请用 train.py 训练的英文 NPC 权重更新 assets/models/best.pt")
+        return model
 
     def warmup_yolo(self):
         """用空白游戏帧完成首次推理初始化。"""
@@ -89,13 +93,12 @@ class Vision:
         return [hit.copy() for hit in hits]
 
     def _detect(self, frame):
-        """推理场景目标，排除由模板单独处理的光标和窗口。"""
+        """推理场景目标，保留模型的英文类别 ID。"""
         with self._predict_lock:
             result = self.model.predict(frame, conf=.5, verbose=False)[0]
-        return [dict(name=name, confidence=float(score),
+        return [dict(name=result.names[int(label)], confidence=float(score),
                      xyxy=tuple(round(v) for v in coords))
-                for *coords, score, label in result.boxes.data.tolist()
-                if (name := result.names[int(label)].strip()) != "光标" and not name.endswith("窗口")]
+                for *coords, score, label in result.boxes.data.tolist()]
 
     def draw_debug(self, frame, data):
         """在副本上绘制识别结果，避免标记影响下一次识别。"""

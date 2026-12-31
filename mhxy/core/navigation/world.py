@@ -2,13 +2,14 @@
 import json
 from collections import defaultdict
 
+from mhxy.config.npc_labels import NPC_NAMES
 from mhxy.config.device import ASSETS
 from mhxy.core.checks import check_ratio
 
 
 def is_merchant(point):
     """用交易用途区分商人和外形相同的帮派车夫。"""
-    return point["yolo_class"] == "商人" and "trade" in point["uses"]
+    return point["yolo_class"] == "merchant" and "trade" in point["uses"]
 
 
 class WorldMap:
@@ -34,6 +35,8 @@ class WorldMap:
                 if self.names.setdefault(name, key) != key:
                     raise ValueError(f"地图别名冲突 {name}")
             for point in scene["points"]:
+                if point["yolo_class"] not in NPC_NAMES:
+                    raise ValueError(f"未知 NPC 类别 {point}")
                 pid = point["id"]
                 if pid in self.points or not pid.startswith(key + "."):
                     raise ValueError(f"地点重复或归属错误 {pid}")

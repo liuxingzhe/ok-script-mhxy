@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QLabel
 
 from mhxy.config.device import WINDOW
+from mhxy.config.npc_labels import NPC_NAMES
 from mhxy.core.device.camera import FrameRate
 from mhxy.core.vision.scene import TerrainOverlay
 from mhxy.core.vision.detector import single_window
@@ -61,7 +62,7 @@ def render(frame, number, hits, tip, target, stats, bounds=None, terrain=None):
             pen.drawText(lx+3, ly+16, label)
         for hit in hits:
             x, y, r, b = hit["xyxy"]
-            draw_box(x, y, r-x, b-y, f"{hit['name']} {hit['confidence']:.0%}", DETECTION)
+            draw_box(x, y, r-x, b-y, f"{NPC_NAMES.get(hit['name'], hit['name'])} {hit['confidence']:.0%}", DETECTION)
 
         summary = "蓝框 地形匹配"
         if terrain:

@@ -181,19 +181,19 @@ class TestHdmi(unittest.TestCase):
         task = Task(SimpleNamespace(scene=None, frame=self.frame), None)
         task.npc_vision = self.bot.vision
         task.ocr = Mock(return_value=[Box(105, 90, 20, 10, name="车夫")])
-        merchant = dict(name="商人", confidence=.93, xyxy=(100, 100, 140, 160))
+        merchant = dict(name="merchant", confidence=.93, xyxy=(100, 100, 140, 160))
         self.bot.vision.detect.return_value = [merchant]
         label = re.compile(r"^(帮派)?车夫$")
-        self.assertEqual(task._npc(label, "商人").center(), (120, 130))
+        self.assertEqual(task._npc(label, "merchant").center(), (120, 130))
         task.ocr.return_value = [Box(260, 90, 20, 10, name="车夫")]
-        self.assertIsNone(task._npc(label, "商人"))
+        self.assertIsNone(task._npc(label, "merchant"))
         self.bot.vision.detect.return_value = [merchant, merchant]
-        self.assertIsNone(task._npc(label, "商人"))
+        self.assertIsNone(task._npc(label, "merchant"))
 
     def test_driver_uses_guild_and_unique_merchant_without_name(self):
         task = Task(SimpleNamespace(scene=None, frame=self.frame), None)
         task.npc_vision = self.bot.vision
-        merchant = dict(name="商人", confidence=.93, xyxy=(100, 100, 140, 160))
+        merchant = dict(name="merchant", confidence=.93, xyxy=(100, 100, 140, 160))
         task.npc_vision.detect.return_value = [merchant]
         task._wait = lambda check, *args, **kw: check() or check()
         for scene in ("长安城", "", "帮派主管"):

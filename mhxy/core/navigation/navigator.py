@@ -79,7 +79,7 @@ class Navigator(NpcInteraction):
                     return pid
         if pid := nearby_landmark(self.frame, shops):
             return pid
-        return next((p for p in shops if self._npc(WORLD.points[p]["name"], "商人")), None)
+        return next((p for p in shops if self._npc(WORLD.points[p]["name"], "merchant")), None)
 
     def _visible_npc(self, pid):
         """同类商人先核对姓名。屏幕边缘的目标也可用，但不能沿用移动前的框。"""

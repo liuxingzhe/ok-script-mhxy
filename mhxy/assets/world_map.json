@@ -48,12 +48,12 @@
       "name": "长安城",
       "aliases": [],
       "points": [
-        {"id": "changan.merchant", "name": "长安商人", "type": "npc", "uses": ["trade"], "position": [299, 114], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "changan.goods_merchant", "name": "长安货商", "type": "npc", "uses": ["trade"], "position": [396, 172], "npc_click_ratio": [0.3, 0.3, 0.7, 0.7], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "changan.guild_manager", "name": "帮派主管", "type": "npc", "uses": ["transfer"], "position": [385,268], "position_status": "verified", "yolo_class": "帮派主管"},
-        {"id": "changan.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [280, 43], "position_status": "verified", "yolo_class": "驿站老板"},
-        {"id": "changan.guojing_entrance", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [8, 4], "position_status": "verified", "yolo_class": "传送点"},
-        {"id": "changan.guild_teleporter", "name": "帮派接引人", "type": "npc", "uses": ["transfer"], "position": [515, 224], "position_status": "verified", "yolo_class": "帮派接引人"}
+        {"id": "changan.merchant", "name": "长安商人", "type": "npc", "uses": ["trade"], "position": [299, 114], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "changan.goods_merchant", "name": "长安货商", "type": "npc", "uses": ["trade"], "position": [396, 172], "npc_click_ratio": [0.3, 0.3, 0.7, 0.7], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "changan.guild_manager", "name": "帮派主管", "type": "npc", "uses": ["transfer"], "position": [385,268], "position_status": "verified", "yolo_class": "guild_manager"},
+        {"id": "changan.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [280, 43], "position_status": "verified", "yolo_class": "station"},
+        {"id": "changan.guojing_entrance", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [8, 4], "position_status": "verified", "yolo_class": "portal"},
+        {"id": "changan.guild_teleporter", "name": "帮派接引人", "type": "npc", "uses": ["transfer"], "position": [515, 224], "position_status": "verified", "yolo_class": "guild_teleporter"}
       ]
     },
     {
@@ -63,10 +63,10 @@
       "aliases": [],
       "points": [
         {"id": "guojing.diyu_entrance", "name": "地府入口",
-         "terrain": {"diyu_0": [-63,51], "diyu_1": [-24,-107], "diyu_2": [-103,24]}, "type": "portal", "uses": ["transfer"], "position": [48,326], "position_status": "verified", "map_labels": ["地府", "出府"], "map_roi": [0.18,0.16,0.28,0.24], "yolo_class": "传送点"},
-        {"id": "guojing.changan_entrance", "name": "长安城入口", "type": "portal", "uses": ["transfer"], "position": [200, 40], "position_status": "verified", "yolo_class": "传送点"},
-        {"id": "guojing.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [87, 250], "position_status": "verified", "yolo_class": "驿站老板"},
-        {"id": "guojing.guard", "name": "接引守卫", "type": "npc", "uses": ["transfer"], "position": [196, 299], "position_status": "verified", "map_labels": ["赤水洲", "未水洲", "赤水测"], "map_point": [315,116], "map_roi": [0.41,0.18,0.63,0.29], "yolo_class": "接引守卫"}
+         "terrain": {"diyu_0": [-63,51], "diyu_1": [-24,-107], "diyu_2": [-103,24]}, "type": "portal", "uses": ["transfer"], "position": [48,326], "position_status": "verified", "map_labels": ["地府", "出府"], "map_roi": [0.18,0.16,0.28,0.24], "yolo_class": "portal"},
+        {"id": "guojing.changan_entrance", "name": "长安城入口", "type": "portal", "uses": ["transfer"], "position": [200, 40], "position_status": "verified", "yolo_class": "portal"},
+        {"id": "guojing.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [87, 250], "position_status": "verified", "yolo_class": "station"},
+        {"id": "guojing.guard", "name": "接引守卫", "type": "npc", "uses": ["transfer"], "position": [196, 299], "position_status": "verified", "map_labels": ["赤水洲", "未水洲", "赤水测"], "map_point": [315,116], "map_roi": [0.41,0.18,0.63,0.29], "yolo_class": "guard"}
       ]
     },
     {
@@ -76,9 +76,9 @@
       "name": "地府",
       "aliases": [],
       "points": [
-        {"id": "diyu.merchant", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "diyu.goods_merchant", "name": "地府货商", "type": "npc", "uses": ["trade"], "position": [68,50], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "diyu.guojing_entrance", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [146, 4], "position_status": "verified", "map_labels": ["大唐国境", "大唐国坑"], "map_point": [441,389], "map_roi": [0.51,0.77,0.72,0.84], "yolo_class": "传送点"}
+        {"id": "diyu.merchant", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "diyu.goods_merchant", "name": "地府货商", "type": "npc", "uses": ["trade"], "position": [68,50], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "diyu.guojing_entrance", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [146, 4], "position_status": "verified", "map_labels": ["大唐国境", "大唐国坑"], "map_point": [441,389], "map_roi": [0.51,0.77,0.72,0.84], "yolo_class": "portal"}
       ]
     },
     {
@@ -87,7 +87,7 @@
       "name": "赤水洲",
       "aliases": [],
       "points": [
-        {"id": "chishui.nvba_entrance", "name": "女魃墓入口", "type": "portal", "uses": ["transfer"], "position": [101, 80], "position_status": "verified", "map_labels": ["女魃墓", "女魅墓"], "yolo_class": "传送点"}
+        {"id": "chishui.nvba_entrance", "name": "女魃墓入口", "type": "portal", "uses": ["transfer"], "position": [101, 80], "position_status": "verified", "map_labels": ["女魃墓", "女魅墓"], "yolo_class": "portal"}
       ]
     },
     {
@@ -96,7 +96,7 @@
       "name": "女魃墓",
       "aliases": [],
       "points": [
-        {"id": "nvba.yandong_entrance", "name": "东海岩洞入口", "type": "portal", "uses": ["transfer"], "position": [6,6], "position_status": "verified", "map_labels": ["东海岩洞", "岩洞"], "yolo_class": "传送点"}
+        {"id": "nvba.yandong_entrance", "name": "东海岩洞入口", "type": "portal", "uses": ["transfer"], "position": [6,6], "position_status": "verified", "map_labels": ["东海岩洞", "岩洞"], "yolo_class": "portal"}
       ]
     },
     {
@@ -105,7 +105,7 @@
       "name": "东海岩洞",
       "aliases": [],
       "points": [
-        {"id": "yandong.donghai_entrance", "name": "东海湾入口", "type": "portal", "uses": ["transfer"], "position": [86,4], "position_status": "verified", "map_labels": ["东海湾", "东海灣"], "map_point": [280,365], "map_roi": [0.34,0.67,0.53,0.8], "yolo_class": "传送点"}
+        {"id": "yandong.donghai_entrance", "name": "东海湾入口", "type": "portal", "uses": ["transfer"], "position": [86,4], "position_status": "verified", "map_labels": ["东海湾", "东海灣"], "map_point": [280,365], "map_roi": [0.34,0.67,0.53,0.8], "yolo_class": "portal"}
       ]
     },
     {
@@ -114,7 +114,7 @@
       "name": "东海湾",
       "aliases": [],
       "points": [
-        {"id": "donghai.boatman", "name": "船夫", "type": "npc", "uses": ["transfer"], "position": [64, 16], "position_status": "verified", "map_labels": ["傲来国"], "yolo_class": "驿站老板"}
+        {"id": "donghai.boatman", "name": "船夫", "type": "npc", "uses": ["transfer"], "position": [64, 16], "position_status": "verified", "map_labels": ["傲来国"], "yolo_class": "station"}
       ]
     },
     {
@@ -124,11 +124,11 @@
       "name": "傲来国",
       "aliases": [],
       "points": [
-        {"id": "aolai.merchant", "name": "傲来商人", "type": "npc", "uses": ["trade"], "position": [183,105], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "aolai.goods_merchant", "name": "傲来货商", "type": "npc", "uses": ["trade"], "position": [105,106], "position_status": "verified", "walk_label": "社区车夫", "yolo_class": "商人"},
+        {"id": "aolai.merchant", "name": "傲来商人", "type": "npc", "uses": ["trade"], "position": [183,105], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "aolai.goods_merchant", "name": "傲来货商", "type": "npc", "uses": ["trade"], "position": [105,106], "position_status": "verified", "walk_label": "社区车夫", "yolo_class": "merchant"},
         {"id": "aolai.huaguo_entrance", "name": "花果山入口",
-         "terrain": {"huaguo_0": [194,90], "huaguo_1": [391,-90], "huaguo_2": [219,-193], "huaguo_3": [244,104], "huaguo_4": [302,104]}, "type": "portal", "uses": ["transfer"], "position": [218,146] ,"position_status": "verified", "map_labels": ["花果山"], "map_point": [480,132], "map_roi": [0.63,0.31,0.75,0.38], "yolo_class": "传送点"},
-        {"id": "aolai.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [58,98] ,"position_status": "verified", "map_labels": ["花果山"], "yolo_class": "驿站老板"}
+         "terrain": {"huaguo_0": [194,90], "huaguo_1": [391,-90], "huaguo_2": [219,-193], "huaguo_3": [244,104], "huaguo_4": [302,104]}, "type": "portal", "uses": ["transfer"], "position": [218,146] ,"position_status": "verified", "map_labels": ["花果山"], "map_point": [480,132], "map_roi": [0.63,0.31,0.75,0.38], "yolo_class": "portal"},
+        {"id": "aolai.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [58,98] ,"position_status": "verified", "map_labels": ["花果山"], "yolo_class": "station"}
       ]
     },
     {
@@ -137,8 +137,8 @@
       "name": "花果山",
       "aliases": [],
       "points": [
-        {"id": "huaguo.land_god", "name": "花果山土地", "type": "npc", "uses": ["transfer"], "position": [28,98], "position_status": "verified", "map_labels": ["花果山土地", "北俱芦洲", "北T芒洲"], "map_point": [159,164], "map_roi": [0.18,0.29,0.34,0.38], "yolo_class": "土地"},
-        {"id": "huaguo.aolai_entrance", "name": "傲来国入口", "type": "portal", "uses": ["transfer"], "position": [5,7], "position_status": "verified", "yolo_class": "传送点"}
+        {"id": "huaguo.land_god", "name": "花果山土地", "type": "npc", "uses": ["transfer"], "position": [28,98], "position_status": "verified", "map_labels": ["花果山土地", "北俱芦洲", "北T芒洲"], "map_point": [159,164], "map_roi": [0.18,0.29,0.34,0.38], "yolo_class": "land_god"},
+        {"id": "huaguo.aolai_entrance", "name": "傲来国入口", "type": "portal", "uses": ["transfer"], "position": [5,7], "position_status": "verified", "yolo_class": "portal"}
       ]
     },
     {
@@ -148,11 +148,11 @@
       "name": "北俱芦洲",
       "aliases": ["北俱"],
       "points": [
-        {"id": "beiju.merchant", "name": "北俱商人", "type": "npc", "uses": ["trade"], "position": [168,38], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "beiju.goods_merchant", "name": "北俱货商", "type": "npc", "uses": ["trade"], "position": [160,117], "position_status": "verified", "map_point": [360,205], "yolo_class": "商人"},
-        {"id": "beiju.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [48, 122], "position_status": "verified", "yolo_class": "驿站老板"},
-        {"id": "beiju.land_god", "name": "北俱芦洲土地", "type": "npc", "uses": ["transfer"], "position": [195, 105], "position_status": "verified", "yolo_class": "土地"},
-        {"id": "beiju.didun_gui", "name": "地遁鬼", "map_labels": ["长寿郊外"], "type": "npc", "uses": ["transfer"], "position": [199, 10], "position_status": "verified", "yolo_class": "地遁鬼"}
+        {"id": "beiju.merchant", "name": "北俱商人", "type": "npc", "uses": ["trade"], "position": [168,38], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "beiju.goods_merchant", "name": "北俱货商", "type": "npc", "uses": ["trade"], "position": [160,117], "position_status": "verified", "map_point": [360,205], "yolo_class": "merchant"},
+        {"id": "beiju.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [48, 122], "position_status": "verified", "yolo_class": "station"},
+        {"id": "beiju.land_god", "name": "北俱芦洲土地", "type": "npc", "uses": ["transfer"], "position": [195, 105], "position_status": "verified", "yolo_class": "land_god"},
+        {"id": "beiju.didun_gui", "name": "地遁鬼", "map_labels": ["长寿郊外"], "type": "npc", "uses": ["transfer"], "position": [199, 10], "position_status": "verified", "yolo_class": "didun_gui"}
       ]
     },
     {
@@ -161,8 +161,8 @@
       "name": "长寿郊外",
       "aliases": [],
       "points": [
-        {"id": "jiaowai.station", "name": "驿站老板", "map_labels": ["北俱芦洲"], "type": "npc", "uses": ["transfer"], "position": [58, 70], "position_status": "verified", "yolo_class": "驿站老板"},
-        {"id": "jiaowai.changshou_entrance", "name": "长寿村入口", "type": "portal", "uses": ["transfer"], "position": [160, 166], "position_status": "verified", "yolo_class": "传送点"}
+        {"id": "jiaowai.station", "name": "驿站老板", "map_labels": ["北俱芦洲"], "type": "npc", "uses": ["transfer"], "position": [58, 70], "position_status": "verified", "yolo_class": "station"},
+        {"id": "jiaowai.changshou_entrance", "name": "长寿村入口", "type": "portal", "uses": ["transfer"], "position": [160, 166], "position_status": "verified", "yolo_class": "portal"}
       ]
     },
     {
@@ -172,9 +172,9 @@
       "name": "长寿村",
       "aliases": [],
       "points": [
-        {"id": "changshou.merchant", "name": "长寿商人", "type": "npc", "uses": ["trade"], "position": [137,44], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "changshou.goods_merchant", "name": "长寿货商", "type": "npc", "uses": ["trade"], "position": [75,23], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "changshou.jiaowai_entrance", "name": "长寿郊外入口", "type": "portal", "uses": ["transfer"], "position": [144, 5], "position_status": "verified", "yolo_class": "传送点"}
+        {"id": "changshou.merchant", "name": "长寿商人", "type": "npc", "uses": ["trade"], "position": [137,44], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "changshou.goods_merchant", "name": "长寿货商", "type": "npc", "uses": ["trade"], "position": [75,23], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "changshou.jiaowai_entrance", "name": "长寿郊外入口", "type": "portal", "uses": ["transfer"], "position": [144, 5], "position_status": "verified", "yolo_class": "portal"}
       ]
     },
     {
@@ -184,9 +184,9 @@
       "scope": "guild",
       "aliases": [],
       "points": [
-        {"id": "guild.driver", "name": "帮派车夫", "aliases": ["车夫"], "type": "npc", "uses": ["transfer"], "position": [215, 108], "position_status": "verified", "yolo_class": "商人"},
-        {"id": "guild.changan_entrance", "name": "长安城入口", "type": "portal", "uses": ["transfer"], "position": [140, 60], "position_status": "verified", "yolo_class": "传送点"},
-        {"id": "guild.vault_entrance", "name": "金库入口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "金库入口"}
+        {"id": "guild.driver", "name": "帮派车夫", "aliases": ["车夫"], "type": "npc", "uses": ["transfer"], "position": [215, 108], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "guild.changan_entrance", "name": "长安城入口", "type": "portal", "uses": ["transfer"], "position": [140, 60], "position_status": "verified", "yolo_class": "portal"},
+        {"id": "guild.vault_entrance", "name": "金库入口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "vault_entrance"}
       ]
     },
     {
@@ -198,9 +198,9 @@
       "points": [
         {"id": "vault.manager", "name": "白虎堂总管",
           "interaction": {"receive": "给我些任务", "apply": "申请成为商人", "active": "我暂时不想做商人", "receipt": "给你银票"},
-          "type": "npc", "uses": ["apply_merchant", "accept_ticket", "submit_ticket", "trade"], "position": [21,14], "position_status": "verified", "yolo_class": "白虎堂总管"},
-        {"id": "vault.automaton", "name": "黄色机关人", "type": "npc", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "黄色机关人"},
-        {"id": "vault.guild_entrance", "name": "帮派入口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "传送点"}
+          "type": "npc", "uses": ["apply_merchant", "accept_ticket", "submit_ticket", "trade"], "position": [21,14], "position_status": "verified", "yolo_class": "vault_manager"},
+        {"id": "vault.automaton", "name": "黄色机关人", "type": "npc", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "automaton"},
+        {"id": "vault.guild_entrance", "name": "帮派入口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "portal"}
       ]
     }
   ],

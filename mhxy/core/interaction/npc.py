@@ -258,7 +258,7 @@ class NpcInteraction:
         height, width = frame.shape[:2]
         if not (0 <= x1 < x2 <= width and 0 <= y1 < y2 <= height):
             return None
-        if yolo_class == "商人" and isinstance(text, str):
+        if yolo_class == "merchant" and isinstance(text, str):
             # 只读同帧脚下的单行名字，避免把左右玩家的称号合并进来。
             cx = (x1+x2)//2
             name = frame[max(0, y2-5):y2+28, max(0, cx-49):cx+43]
@@ -405,7 +405,7 @@ class NpcInteraction:
                     previous = None
                     return None
                 x, y = center
-                box = Box(x-46, y-18, 92, 36, name="传送点")
+                box = Box(x-46, y-18, 92, 36, name="portal")
             else:
                 box = self._npc(point["yolo_class"])
             far = False
@@ -428,7 +428,7 @@ class NpcInteraction:
                 arc = tracker_portal(self.frame, CLICK["tracker"])
                 if arc and not any(h["name"].endswith("窗口") or h["name"] == point["yolo_class"]
                                    for h in self.npc_vision.detect(self.frame)):
-                    box = Box(*arc, name="传送点")
+                    box = Box(*arc, name="portal")
             if box is not None and portal_destination:
                 if (not probe and not self.f9_used and
                         (hid_stalls or (behind_tracker(box) and tracker_open(self.frame) is not False))):

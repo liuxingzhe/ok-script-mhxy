@@ -10,6 +10,7 @@
 import json
 import random
 import shutil
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -27,10 +28,10 @@ IMAGE_SUFFIXES = {
     ".png", ".jpg", ".jpeg", ".webp", ".bmp"
 }
 
-# 兼容旧标注类别
-LABEL_MAP = {
-    "帮派车夫": "商人",
-}
+if not __package__:
+    sys.path.insert(0, str(ROOT.parents[1]))
+
+from mhxy.config.npc_labels import NPC_IDS, NPC_NAMES
 
 
 def is_template_label(label):
@@ -106,11 +107,13 @@ def main():
                 raise ValueError(f"存在非矩形标注: {path}")
 
             label = shape["label"].strip()
-            label = LABEL_MAP.get(label, label)
+            label = NPC_IDS.get(label, label)
 
             if is_template_label(label):  # 模板识别，保留同图的 NPC 和传送点。
                 continue
 
+            if label not in NPC_NAMES:
+                raise ValueError(f"未配置的 NPC 类别 {label}，文件 {path}")
             points = shape["points"]
 
             # 兼容两个顶点和四个顶点
@@ -154,7 +157,7 @@ def main():
     # 2. 生成类别映射
     # ========================================
 
-    classes = sorted(class_counts)
+    classes = list(NPC_NAMES)
 
     class_ids = {
         name: index
@@ -283,7 +286,7 @@ def main():
 
         print(
             f"{index:2d} "
-            f"{label:<10} "
+            f"{NPC_NAMES[label]:<10} "
             f"总数: {class_counts[label]:4d} "
             f"训练: {train_counts[label]:4d} "
             f"验证: {val_counts[label]:4d}"

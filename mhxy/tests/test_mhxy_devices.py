@@ -349,7 +349,7 @@ def test_settled_cursor_uses_existing_window_origin():
     mouse.vision.extract_windows.assert_not_called()
 
 
-@pytest.mark.parametrize("name", ["传送点", "商品", "确定", "商人躯干"])
+@pytest.mark.parametrize("name", ["portal", "商品", "确定", "商人躯干"])
 def test_inside_box_clicks_without_redetection(name):
     from ok.feature.Box import Box
 
@@ -357,7 +357,7 @@ def test_inside_box_clicks_without_redetection(name):
     mouse = Mouse(Mock(), Mock(), Event())
     mouse.origin, mouse.reference = (0, 0), frame
     mouse.vision.captcha.return_value = False
-    mouse.vision.detect.return_value = [dict(name="传送点", xyxy=(100, 100, 140, 140))]
+    mouse.vision.detect.return_value = [dict(name="portal", xyxy=(100, 100, 140, 140))]
     mouse._cursor_frame = Mock(side_effect=[((112, 113), frame), (None, frame), ((114, 115), frame)])
     mouse._move = Mock()
     mouse._click_button = Mock()

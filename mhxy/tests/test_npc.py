@@ -34,10 +34,10 @@ def npc():
     ("灵霄阁商地府商人", .99, False), ("地府商人", .65, False),
 ])
 def test_merchant_reads_only_name_below_body(npc, name, score, accepted):
-    npc.npc_vision.detect.return_value = [dict(name="商人", confidence=.875, xyxy=(225, 189, 275, 283))]
+    npc.npc_vision.detect.return_value = [dict(name="merchant", confidence=.875, xyxy=(225, 189, 275, 283))]
     reader = npc.npc_vision.reader
     reader.return_value.txts, reader.return_value.scores = (name,), (score,)
-    assert (npc._npc("地府商人", "商人") is not None) == accepted
+    assert (npc._npc("地府商人", "merchant") is not None) == accepted
     assert reader.call_args.args[0].shape == (99, 276, 3)
     assert reader.call_args.kwargs == dict(use_det=False, use_cls=False)
 
@@ -69,7 +69,7 @@ def test_reacquire_after_failed_dialog(npc, x):
     npc.wait_until.side_effect = [None, "给我些任务"]
     npc._target.side_effect = [Box(x, 120, 44, 80), Box(240, 150, 44, 80)]
     npc.npc_vision.detect.return_value = [
-        dict(name="白虎堂总管", xyxy=(x, 120, x+44, 200), confidence=.98)]
+        dict(name="vault_manager", xyxy=(x, 120, x+44, 200), confidence=.98)]
     assert npc.interact("vault.manager", lambda: None, "失败") == "给我些任务"
     npc.click.assert_called_once()
     u, v = npc.click.call_args.args
@@ -86,11 +86,11 @@ def test_invisible_target_does_not_move(npc):
     npc.click_box.assert_not_called()
 
 
-@pytest.mark.parametrize("obstacle", ["对话窗口", "白虎堂总管", "传送点", None])
+@pytest.mark.parametrize("obstacle", ["对话窗口", "vault_manager", "portal", None])
 def test_step_aside_only_once(npc, obstacle):
     npc.wait_until.return_value = None
     npc._target.return_value = Box(110, 120, 44, 80)
-    hits = [dict(name="白虎堂总管", xyxy=(110, 120, 154, 200), confidence=.98)]
+    hits = [dict(name="vault_manager", xyxy=(110, 120, 154, 200), confidence=.98)]
     if obstacle:
         hits.append(dict(name=obstacle, xyxy=(0, 0, 640, 480), confidence=.98))
     npc.npc_vision.detect.return_value = hits
@@ -168,8 +168,8 @@ def test_changan_still_position_accepts_two_visible_frames(npc):
     del npc._target
     npc.npc_vision.read_position.return_value = ("长安城", 295, 115)
     npc.npc_vision.detect.side_effect = [
-        [dict(name="商人", confidence=.502, xyxy=(389, 190, 411, 248))],
-        [dict(name="商人", confidence=.591, xyxy=(388, 191, 412, 249))],
+        [dict(name="merchant", confidence=.502, xyxy=(389, 190, 411, 248))],
+        [dict(name="merchant", confidence=.591, xyxy=(388, 191, 412, 249))],
     ]
     npc.wait_until.side_effect = lambda check, **kw: check() or check()
     assert npc._target("changan.merchant").center() == (400, 220)
@@ -218,7 +218,7 @@ def test_walking_merchant_requires_stable_background(npc, monkeypatch):
 
     npc.wait_until.side_effect = wait
     assert npc._target("diyu.merchant", walking=True) is npc._npc.return_value
-    npc._npc.assert_called_with("商人")
+    npc._npc.assert_called_with("merchant")
 
 
 @pytest.mark.parametrize("repeat", [True, False])
@@ -488,7 +488,7 @@ def test_tracker_overlaps_portal_hide_once_and_click_visible_strip(npc, monkeypa
     del npc._target
     npc.in_map.side_effect = lambda scene: scene == "aolai"
     npc.npc_vision.is_battle_scene.return_value = False
-    portal = Box(444, 86, 95, 56, name="传送点")
+    portal = Box(444, 86, 95, 56, name="portal")
     npc._npc = Mock(return_value=portal)
     monkeypatch.setattr("mhxy.core.interaction.npc.stalls_visible", lambda frame: True)
     monkeypatch.setattr("mhxy.core.interaction.npc.portal_glow_matches", lambda *args: True)
@@ -661,7 +661,7 @@ def test_station_reserves_f9_until_arrival_despite_wrong_merchant(npc, monkeypat
     del npc._target
     actions = npc.executor.interaction
     npc._step_aside = actions.step
-    npc.npc_vision.detect.return_value = [dict(name="商人", confidence=.60, xyxy=(308, 160, 335, 242))]
+    npc.npc_vision.detect.return_value = [dict(name="merchant", confidence=.60, xyxy=(308, 160, 335, 242))]
     monkeypatch.setattr("mhxy.core.interaction.npc.monotonic",
                         Mock(side_effect=[0, .2, .6, 1.4, 24, 25.3, 27, 27.5, 28.2]))
     rng = np.random.default_rng(10)
@@ -674,7 +674,7 @@ def test_station_reserves_f9_until_arrival_despite_wrong_merchant(npc, monkeypat
         assert check() is None
         assert check() is None
         assert [call[0] for call in actions.method_calls] == ["step", "press_f9"]
-        npc.npc_vision.detect.return_value = [dict(name="驿站老板", confidence=.85, xyxy=(220, 150, 265, 230))]
+        npc.npc_vision.detect.return_value = [dict(name="station", confidence=.85, xyxy=(220, 150, 265, 230))]
         assert check() is None
         return check()
 

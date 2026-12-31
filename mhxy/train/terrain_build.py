@@ -3,6 +3,7 @@ import hashlib
 import json
 import csv
 import shutil
+import sys
 from collections import defaultdict, Counter
 from pathlib import Path
 
@@ -11,6 +12,10 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 GAME = ROOT.parent
+if not __package__:
+    sys.path.insert(0, str(GAME.parent))
+from mhxy.config.npc_labels import NPC_IDS
+
 OUT = ROOT / 'terrain_data'
 WORLD = json.loads((GAME/'assets/world_map.json').read_text('utf8'))
 POINTS = {p['id']: p for m in WORLD['maps'] for p in m['points']
@@ -99,14 +104,14 @@ def build():
     val = split(rows)
     mapping = defaultdict(list)
     for key,point in POINTS.items():
-        mapping[point.get('yolo_class')].append(key)
+        mapping[point["yolo_class"]].append(key)
     for folder in sorted((ROOT/'annotation').glob('npc-v*')):
         for meta in sorted(folder.glob('*.json')):
             image = meta.with_suffix('.png')
             if not image.exists():
                 continue
             shapes = json.loads(meta.read_text('utf-8-sig'))['shapes']
-            candidates = [s for s in shapes if len(mapping[s['label']])==1
+            candidates = [s for s in shapes if len(mapping[NPC_IDS.get(s['label'], s['label'])])==1
                           and not s.get('difficult') and s.get('review_status')!='pending'
                           and s.get('shape_type')=='rectangle']
             if len(candidates)!=1:
@@ -126,7 +131,7 @@ def build():
                 continue
             seen.add(digest)
             accepted.add(image)
-            rows.append(dict(source=str(image.relative_to(GAME)),point=mapping[shape['label']][0],
+            rows.append(dict(source=str(image.relative_to(GAME)),point=mapping[NPC_IDS.get(shape['label'], shape['label'])][0],
                              box=box,label=label,group=folder.name,id=digest[:20]))
     print('Validation day',val,'unique images',len(rows))
     OUT.mkdir()

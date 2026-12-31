@@ -31,14 +31,14 @@ def test_shifted_window(pattern, name, cover):
     vision.model.predict.assert_not_called()
 
 
-def test_legacy_model_window_filtered():
+def test_model_preserves_english_ids():
     vision = Vision()
     vision.model = Mock()
     result = Mock()
-    result.names = {0: "商人", 1: "地图窗口", 2: "光标"}
+    result.names = {0: "merchant", 1: "portal", 2: "guard"}
     result.boxes.data = np.array([[1, 2, 30, 80, .9, 0], [2, 3, 300, 400, .91, 1], [5, 6, 25, 30, .99, 2]])
     vision.model.predict.return_value = [result]
     frame = np.zeros((480, 640, 3), np.uint8)
     assert vision.detect(frame, windows_only=True) == []
     vision.model.predict.assert_not_called()
-    assert [hit["name"] for hit in vision.detect(frame)] == ["商人"]
+    assert [hit["name"] for hit in vision.detect(frame)] == ["merchant", "portal", "guard"]

@@ -75,7 +75,7 @@ def npc_box(box, point, retry=False, *, frame=None):
     """根据识别框和地点配置计算落点范围，重试时可收紧范围。"""
     if not isinstance(box, Box):
         return box
-    key = "portal_click_ratio" if point["type"] == "portal" or box.name == "传送点" else "npc_click_ratio"
+    key = "portal_click_ratio" if point["type"] == "portal" or box.name == "portal" else "npc_click_ratio"
     portal_center = box.center() if key == "portal_click_ratio" else None
     box.click_ratio = point.get("npc_click_ratio", WORLD.click[key])
     if is_merchant(point):
