@@ -853,6 +853,37 @@ def test_walk_portal_timeout_rechecks_current_scene(state):
         assert nav.click_target.call_args.args[1] is second
 
 
+def test_moved_portal_relocated_before_long_timeout(monkeypatch):
+    from ok.feature.Box import Box
+
+    nav = Navigator()
+    nav.executor = nav.walker = Mock()
+    nav.next_frame = nav.sleep = Mock()
+    nav.frame = np.random.default_rng(1).integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    nav._near_portal = nav._can_relocate = Mock(return_value=True)
+    left, center = Box(16, 374, 98, 62), Box(287, 374, 98, 62)
+    nav._target = Mock(side_effect=[left, center])
+    nav._npc = Mock(return_value=center)
+    nav.click_target = Mock()
+    nav.in_map = lambda key: key == ("yandong" if nav.click_target.call_count < 2 else "东海湾")
+    now = 0
+    monkeypatch.setattr("mhxy.core.navigation.navigator.monotonic", lambda: now)
+
+    def wait(check, *args, **kwargs):
+        nonlocal now
+        while now < 5:
+            now += .5
+            if check():
+                return
+        pytest.fail("光圈停稳后仍在等待")
+
+    nav._wait = wait
+    edge = next(e for e in WORLD.links["yandong"] if e["from"] == "yandong.donghai_entrance")
+    nav._transfer(edge, "东海湾")
+    assert [c.args[1] for c in nav.click_target.call_args_list] == [left, center]
+    nav.walker.start_walk.assert_not_called()
+
+
 def test_retry_existing_tab_without_toggling():
     capture = Mock(origin=(0, 0), exit_event=Event())
     vision = capture.bot.vision

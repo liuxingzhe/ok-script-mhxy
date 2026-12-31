@@ -225,6 +225,22 @@ def test_empty_beiju_does_not_sell_or_repeat(logs):
     task._sell_goods.assert_not_called()
 
 
+def test_restart_checks_local_shop_before_following_old_cargo(logs):
+    folder = logs / "trades"
+    save_trade(folder, 100, "test", "核对", 地图="傲来国", 银票=47174, 持货={"纸钱": 13})
+    task = restart()
+    task.require_map.return_value = "长寿村"
+    def check(key, destination):
+        save_trade(folder, 120, "test", "行囊核对", 地图="长寿村", 银票=90479, 持货={})
+        return {"本轮无合适商品": True}
+    task.market.run.side_effect = check
+    ps.Task.run(task)
+    task.market.run.assert_called_once_with("changshou", "傲来国")
+    task._sell_goods.assert_not_called()
+    task.goto.assert_not_called()
+    assert latest_trade(folder)["持货"] == {}
+
+
 @pytest.mark.parametrize("now,prices,expected", [
     (120, {"盐": 5499}, "傲来国"),
     (120, {"盐": 5500}, "长寿村"),
@@ -779,7 +795,7 @@ def test_refresh_during_dialog_reopens_before_reading(logs, monkeypatch, start, 
     assert price_book(logs / "prices", end, clock.SECOND_REFRESH)["changan.goods_merchant"]["买价"] == {"佛珠": 6100}
 
 
-@pytest.mark.parametrize("start,end", [(590, 612), (60, 85)])
+@pytest.mark.parametrize("start,end", [(540, 612), (25, 85)])
 def test_refresh_before_buy_confirm_requotes_without_old_click(logs, monkeypatch, start, end):
     task = mock_task(ticket_id="test")
     task.market.run.side_effect = lambda *a, **kw: Market.run(task.market, *a, **kw)
@@ -1011,7 +1027,7 @@ def test_entire_cargo_goes_to_high_shop_then_buy_low(logs, cached):
     assert set(price_book(logs / "prices", 120, clock.SECOND_REFRESH, selling=True)) == {high}
 
 
-def test_equal_shelves_compare_bids_without_reopening_current_shop(logs):
+def test_equal_shelves_sell_in_current_shop_without_returning(logs):
     task = mock_task(ticket_id="test")
     task.market.run.side_effect = lambda *a, **kw: Market.run(task.market, *a, **kw)
     task.market.visit.side_effect = lambda *a, **kw: Market.visit(task.market, *a, **kw)
@@ -1021,10 +1037,10 @@ def test_equal_shelves_compare_bids_without_reopening_current_shop(logs):
     task.shop.quote.side_effect = [8000, 8500]
     task.market.run("changshou", None)
     a, b = ps.WORLD.market_pair("changshou")
-    assert [c.args[0] for c in task.shop.open.call_args_list] == [a, b, a]
-    assert task.shop.quotes.call_count == task.shop.quote.call_count == 2
-    assert task.trade.sell.call_args.args[2]["盐"]["单价"] == 8500
-    assert task.trade.sell.call_args.args[2]["盐"]["商人"] == ps.WORLD.points[a]["name"]
+    assert [c.args[0] for c in task.shop.open.call_args_list] == [a, b]
+    assert task.shop.quotes.call_count == 2
+    task.shop.quote.assert_not_called()
+    assert task.trade.sell.call_args.args[2]["盐"] == {"单价": None, "商人": ps.WORLD.points[b]["name"]}
 
 
 def test_round_trip_reads_both_prices_in_one_visit(logs):

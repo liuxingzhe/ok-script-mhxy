@@ -3,7 +3,7 @@ from uuid import uuid4
 
 import numpy as np
 
-from mhxy.config.goods import AOLAI_REFRESH_LEAD, TICKET_GOAL, can_buy
+from mhxy.config.goods import AOLAI_REFRESH_LEAD, SELL_TO, TICKET_GOAL, can_buy
 from mhxy.config.ids import 传送点, 地图
 from mhxy.core.checks import stable
 from mhxy.core.diagnostics import Incident, monitor_run
@@ -98,6 +98,7 @@ class Task(Navigator, BaseTask):
         state = ensure_ticket(self, state)
         folder = folder_for("trades")
         replanned = False
+        first_visit = True
         while True:
             self.next_frame()
             scene = self.require_map()
@@ -105,7 +106,14 @@ class Task(Navigator, BaseTask):
             if (state.get("银票") or 0) >= TICKET_GOAL:
                 return self.ticket.submit()
             try:
-                if cargo:
+                # 重启后可能已手动卖货。先在当地核对，避免按旧持货跨图。
+                verify_local = (first_visit and bool(cargo) and scene in SELL_TO
+                                and sale_market(cargo) != WORLD.scene(scene)["id"])
+                if verify_local:
+                    if self.market.run(WORLD.scene(scene)["id"], SELL_TO[scene]) is not None:
+                        self.log_info(f"{scene}首店确认空仓，本轮没有合适商品")
+                        return
+                elif cargo:
                     self._sell_goods(scene, cargo)
                 elif not self._buy_goods(scene):
                     self.log_info(f"{scene}本轮没有合适商品，停止采购")
@@ -121,9 +129,11 @@ class Task(Navigator, BaseTask):
             updated = latest_trade(folder)
             if updated.get("票号") != self.ticket_id:
                 raise RuntimeError("未确认本票交易结果，停止重复提交")
-            if (updated.get("持货") or {}).keys() == cargo.keys() and updated.get("银票") == state.get("银票"):
+            if (not (verify_local and updated.get("操作") == "前往卖货")
+                    and (updated.get("持货") or {}).keys() == cargo.keys()
+                    and updated.get("银票") == state.get("银票")):
                 raise RuntimeError("交易后行囊和银票均未变化，停止重复交易")
-            state, replanned = updated, False
+            state, replanned, first_visit = updated, False, False
 
     def diagnostic_state(self):
         saved = latest_trade(folder_for("trades"))

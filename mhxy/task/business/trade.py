@@ -197,6 +197,8 @@ class Trade:
                 save_trade(folder_for("trades"), clock.time(), task.ticket_id, "核对",
                            地图=scene, 商人ID=pid, 银票=cash)
                 break
+            if item not in slots or cash < price:
+                continue
             trial = trial_items(scene, [(price, pid, item), *offers], cash, quoted_at, clock.SECOND_REFRESH) if compare else {}
             compare = False
             if trial:
@@ -207,8 +209,6 @@ class Trade:
                     task.shop.close()
                     return cash if bought else None
                 offers = [(trial[k], pid, k) for k in trial] + [row for row in offers if row[2] not in trial]
-                continue
-            if item not in slots or cash < price:
                 continue
             live = task.shop.quote(item, slots[item])
             if not clock.order_valid(quoted_at):

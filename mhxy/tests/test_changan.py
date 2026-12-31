@@ -152,7 +152,7 @@ def test_refresh_restarts_at_current_merchant(tmp_path):
     task.trade.purchase.side_effect = lambda scene, shelves, view: view.cash
     task.market.visit.side_effect = shop_visits([dict(cash=42000, cargo={}, slots={"佛珠": 0}, buy={"佛珠": p}, sell={}) for p in (6100, 6200, 6400, 6500)])
     with patch("mhxy.task.business.records.ROOT", tmp_path), patch(
-            "mhxy.task.business.clock.time", side_effect=[590, 591, 610, 620, 650]):
+            "mhxy.task.business.clock.time", side_effect=[540, 541, 610, 620, 630]):
         prices = Market.run(task.market, "changan", "地府")
     a, b = "changan.goods_merchant", "changan.merchant"
     assert [c.args[0] for c in task.market.visit.call_args_list] == [a, b, b, a]
@@ -173,7 +173,7 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
         raise TimeoutError("第二家超时")
 
     task.market.visit.side_effect = visit
-    with patch("mhxy.task.business.records.ROOT", tmp_path), patch("mhxy.task.business.clock.time", side_effect=[590, 591]):
+    with patch("mhxy.task.business.records.ROOT", tmp_path), patch("mhxy.task.business.clock.time", side_effect=[540, 541]):
         with pytest.raises(TimeoutError):
             Market.run(task.market, "changan", "地府")
     assert not price_book(history, 610, None)
@@ -183,9 +183,9 @@ def test_second_shop_timeout_keeps_first_quote(tmp_path):
     restarted = mock_task(ticket_id=None)
     restarted.trade.purchase.side_effect = lambda scene, shelves, view: view.cash
     restarted.market.visit.side_effect = shop_visits([dict(cash=40000, cargo={}, slots={"佛珠": 0}, buy={"佛珠": 6700}, sell={})])
-    with patch("mhxy.task.business.records.ROOT", tmp_path), patch("mhxy.task.business.clock.time", return_value=594):
+    with patch("mhxy.task.business.records.ROOT", tmp_path), patch("mhxy.task.business.clock.time", return_value=550):
         prices = Market.run(restarted.market, "changan", "地府")
-    restarted.market.visit.assert_called_once_with("changan.merchant", None, selling=False, since=594, slots=None,
+    restarted.market.visit.assert_called_once_with("changan.merchant", None, selling=False, since=550, slots=None,
                                                     initial=None, by_shelf=False, supplement=False,
                                                     compare_with={"佛珠": 6500})
     assert prices["佛珠"]["低价方"] == "长安货商"

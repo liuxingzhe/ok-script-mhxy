@@ -4,7 +4,7 @@ from fractions import Fraction
 
 from mhxy.config.goods import (
     BONUS_PERCENT, CAPACITY, REFERENCE_PRICES, RUSH_SELL_PERCENT, SELL_TO, TICKET_GOAL, TRIAL_GAP_PERCENT,
-    can_buy,
+    EXCLUSIVE_GOODS, can_buy,
 )
 from mhxy.task.business.clock import phase, until_refresh
 
@@ -46,7 +46,7 @@ def higher_shop(quotes):
     if len(quotes) != 2:
         return None
     (a, left), (b, right) = quotes.items()
-    higher = {a if left[k] > right[k] else b for k in left.keys() & right.keys()
+    higher = {a if left[k] > right[k] else b for k in (left.keys() & right.keys()) - EXCLUSIVE_GOODS
               if left[k] and right[k] and left[k] != right[k]}
     return higher.pop() if len(higher) == 1 else None
 
@@ -124,33 +124,20 @@ def trial_items(scene, offers, cash, now, refresh):
     return prices
 
 
-def first_shop(scene, a, b, book, selling, state):
+def first_shop(a, b, book, selling, state, nearby=None):
     """先补缺价。两家都有报价时直接去成交方，现场仍核对余额和持货。"""
     cargo = state.get("持货") or {}
-    cash = state.get("银票")
-    if selling and (high := preferred_seller(a, b, book)):
-        return high
-    if scene == "傲来国" and not selling:
-        # 能整车买盐才直接去盐店，混买按下方的整批计划选店。
-        salt = [(price, pid) for pid in (a, b)
-                if can_buy(scene, "盐", price := book.get(pid, {}).get("买价", {}).get("盐"))
-                and cash is not None and CAPACITY * price <= cash]
-        if salt:
-            return min(salt, key=lambda row: row[0])[1]
-    for pid in (a, b):
-        if pid not in book or (selling and not cargo.keys() <= book[pid]["卖价"].keys()):
-            return pid
-    if selling:
-        if cargo:
-            item = next(iter(cargo))
-            return max((a, b), key=lambda pid: book[pid]["卖价"][item])
-        return a
-    offers = buy_offers(scene, {pid: book[pid]["买价"] for pid in (a, b)}, cash=cash)
-    if cash is not None:
-        orders = purchase_basket(scene, offers, cash, CAPACITY)
-        if orders:
-            return orders[0].merchant
-    return offers[0][1] if offers else a
+    if high := preferred_seller(a, b, book):
+        return high if selling else (b if high == a else a)
+    if selling and cargo and any(book.get(p, {}).get("卖价") for p in (a, b)):
+        for pid in (a, b):
+            if not cargo.keys() <= book.get(pid, {}).get("卖价", {}).keys():
+                return pid
+        return max((a, b), key=lambda pid: book[pid]["卖价"][next(iter(cargo))])
+    missing = [pid for pid in (a, b) if not book.get(pid, {}).get("买价")]
+    if len(missing) == 1:
+        return missing[0]
+    return nearby if nearby in (a, b) else a
 
 
 def candidate(shop, item, price, limit, estimate, bonus):
@@ -201,7 +188,7 @@ def compare_prices(first, second, left="长安货商", right="长安商人"):
     return {name: {left: first[name], right: second[name],
                    "低价方": "同价" if first[name] == second[name] else
                    (left if first[name] < second[name] else right)}
-            for name in first if name in second}
+            for name in first if name in second and name not in EXCLUSIVE_GOODS}
 
 
 def compare_sales(resale, cargo, active, *, high=None):

@@ -1,7 +1,7 @@
 """报价有效期和刷新等待。统一使用本机时间。"""
 from time import time
 
-from mhxy.config.goods import SECOND_REFRESH
+from mhxy.config.goods import SECOND_REFRESH, SHOP_TRAVEL_SECONDS
 
 
 def market_cycle(timestamp):
@@ -41,10 +41,11 @@ def order_valid(start):
     return quote_valid(start, time() + 1, SECOND_REFRESH)
 
 
-def refresh_wait(now):
-    """预留 15 秒采价，刷新后再等 2 秒让新报价生效。"""
+def refresh_wait(now, *, switching=False):
+    """预留换店路程和 15 秒操作时间，刷新后再等 2 秒。"""
+    lead = 15 + (SHOP_TRAVEL_SECONDS if switching else 0)
     remaining = [until_refresh(now)]
     if SECOND_REFRESH:
         minute, second = map(int, SECOND_REFRESH.split(":"))
         remaining.append((minute * 60 + second - now) % 600)
-    return max((delay + 2 for delay in remaining if 0 < delay <= 15), default=0)
+    return max((delay + 2 for delay in remaining if 0 < delay <= lead), default=0)

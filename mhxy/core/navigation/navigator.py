@@ -1,5 +1,6 @@
 import re
 from collections import deque
+from time import monotonic
 
 from mhxy.config.ids import 传送点
 from mhxy.core.checks import scene_still, stable
@@ -8,6 +9,7 @@ from mhxy.core.interaction.dialog import transfer_option
 from mhxy.core.interaction.npc import NpcInteraction, trace_task
 from mhxy.core.navigation.world import WORLD, is_merchant
 from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, TargetChanged, recover
+from mhxy.core.vision.landmarks import nearby_landmark
 from mhxy.core.vision.scene import diyu_entrance_visible
 from ok.feature.Box import Box
 
@@ -62,6 +64,23 @@ class Navigator(NpcInteraction):
         return self.current_map() or self._wait(
             stable(self.current_map), "未确认起点地图，请检查左上角地图名称", timeout=3)
 
+    def nearby_shop(self, shops):
+        """只在本图选择身边的店。无人物坐标时用地形或商人名字。"""
+        if self.npc_vision is None:
+            return None
+        self.next_frame()
+        scene = WORLD.point_scene[shops[0]]["name"]
+        if self.current_map() != scene:
+            return None
+        pos = self.npc_vision.read_position(self.frame)
+        if pos and pos[0] == scene:
+            for pid in shops:
+                if max(abs(a-b) for a, b in zip(pos[1:], WORLD.position(pid))) <= 10:
+                    return pid
+        if pid := nearby_landmark(self.frame, shops):
+            return pid
+        return next((p for p in shops if self._npc(WORLD.points[p]["name"], "商人")), None)
+
     def _visible_npc(self, pid):
         """同类商人先核对姓名。屏幕边缘的目标也可用，但不能沿用移动前的框。"""
         if self.npc_vision is None or WORLD.points[pid]["type"] != "npc":
@@ -104,6 +123,9 @@ class Navigator(NpcInteraction):
         def approach(attempt):
             if visible := self._visible_npc(pid):
                 return visible
+            if (not attempt and self.npc_vision is not None and WORLD.points[pid]["type"] == "npc"
+                    and self.in_map(scene) and nearby_landmark(self.frame, (pid,)) == pid):
+                return self._target(pid)
             if attempt == 0 and mode == "coordinate":
                 located = self._walk_to(pid)
                 return located if located is not None else self._target(pid)
@@ -208,6 +230,30 @@ class Navigator(NpcInteraction):
         relocate = submitted = False
         box = None
 
+        def wait_for_transfer(attempt):
+            arrived = stable(lambda: self.in_map(destination))
+            check_at = monotonic() + 2
+            last = None
+
+            def check():
+                nonlocal check_at, last
+                if arrived():
+                    return True
+                # 光圈可能随人物移动到另一侧。停稳仍在原图时提前走已有的复核流程。
+                if attempt or not (click and tab) or monotonic() < check_at:
+                    return
+                check_at = monotonic() + .5
+                ring = self._npc(WORLD.points[pid]["yolo_class"]) if self.in_map(source) else None
+                if not isinstance(ring, Box):
+                    last = None
+                    return
+                if (last and max(abs(a-b) for a, b in zip(last[0], ring.center())) <= 4
+                        and scene_still(last[1], self.frame)):
+                    raise InteractionTimeout(f"仍在{scene['name']}，重新定位{name}")
+                last = ring.center(), self.frame
+
+            self._wait(check, f"未确认进入{destination}", timeout=25)
+
         def walk(attempt):
             nonlocal box, submitted
             with trace_task(self, pid, name, attempt) as trace:
@@ -238,7 +284,7 @@ class Navigator(NpcInteraction):
                         return
                     self.click_target(pid, box, trace=trace)
                 submitted = True
-                self._wait(stable(lambda: self.in_map(destination)), f"未确认进入{destination}", timeout=25)
+                wait_for_transfer(attempt)
 
         def prepare(attempt, error):
             nonlocal relocate
