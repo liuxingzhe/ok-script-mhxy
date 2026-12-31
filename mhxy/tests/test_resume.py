@@ -373,7 +373,7 @@ def test_restart_uses_current_ticket_status_for_legacy_record(logs):
     task._wait.assert_not_called()
     task.ticket.submit.assert_not_called()
     task.ticket.receive.assert_called_once()
-    assert [call.args[0] for call in task._set_tracker.call_args_list] == [True, True, False]
+    assert task._open_tracker.call_count == 2
     task._click_once.assert_not_called()
     state = latest_trade(folder)
     assert state["操作"] == "已交票"
@@ -566,16 +566,16 @@ def test_changan_goods_resume_to_aolai(logs, item):
 
 
 @pytest.mark.parametrize("opened", [True, False])
-def test_tracker_toggle_only_once(opened):
+def test_tracker_only_opens_when_closed(opened):
     task = mock_task()
     task.frame = np.zeros((480, 640, 3), np.uint8)
     task.executor.method.origin = (622, 261)
     task.npc_vision.captcha.return_value = False
-    with patch("mhxy.core.interaction.window.tracker_open", side_effect=[None, not opened, opened]):
-        ps.Task._set_tracker(task, opened)
-        ps.Task._set_tracker(task, opened)
-    task._click_once.assert_called_once()
-    assert task.executor.method.bot.hardware.move_verified.call_count == int(opened)
+    with patch("mhxy.core.interaction.window.tracker_open", side_effect=[None, opened, True]):
+        ps.Task._open_tracker(task)
+        ps.Task._open_tracker(task)
+    assert task._click_once.call_count == int(not opened)
+    task.executor.method.bot.hardware.move_verified.assert_called_once()
 
 
 @pytest.mark.parametrize("direction", [False, True, None])
@@ -594,18 +594,18 @@ def test_tracker_rechecks_after_crowded_stalls_and_lost_cursor(direction):
     assert stalls_visible(task.frame)
     task.executor.method.bot.hardware.move_verified.side_effect = TargetChanged("未点击")
     with patch("mhxy.core.interaction.window.tracker_open", side_effect=[None, None, direction]):
-        ps.Task._set_tracker(task, True)
+        ps.Task._open_tracker(task)
     task.executor.interaction.press_alt_h.assert_called_once()
     assert task._click_once.call_count == int(direction is False)
 
 
-def test_tracker_retries_only_if_still_closed():
+def test_tracker_does_not_double_click_on_delayed_feedback():
     task = mock_task()
     task.npc_vision.captcha.return_value = False
     task.wait_until.side_effect = [None, True]
     with patch("mhxy.core.interaction.window.tracker_open", side_effect=[False, False]):
-        ps.Task._set_tracker(task, True)
-    assert task._click_once.call_count == 2
+        ps.Task._open_tracker(task)
+    task._click_once.assert_called_once()
     box = task._click_once.call_args.args[0]
     assert 627 <= box.x < box.x + box.width <= 633
     assert 120 <= box.y < box.y + box.height <= 128
@@ -613,9 +613,11 @@ def test_tracker_retries_only_if_still_closed():
 
 def test_unknown_tracker_does_not_click():
     task = mock_task()
+    task.frame = np.zeros((480, 640, 3), np.uint8)
+    task.executor.method.origin = (622, 261)
     task.npc_vision.captcha.return_value = False
     with patch("mhxy.core.interaction.window.tracker_open", return_value=None):
-        ps.Task._set_tracker(task, False)
+        ps.Task._open_tracker(task)
     task._click_once.assert_not_called()
 
 

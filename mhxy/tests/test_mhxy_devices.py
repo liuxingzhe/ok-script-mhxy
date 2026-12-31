@@ -39,6 +39,105 @@ def test_title_location_and_movement():
     assert not vision.extract_windows(full)
 
 
+def test_stationary_title_reuses_only_origin_until_window_moves():
+    full = np.zeros((600, 1000, 3), np.uint8)
+    full[49:65, 98:207] = template("window_tab_logo.png")
+    full[552:574, 367:379] = template("toolbar.png")
+    vision = Vision()
+    with patch.object(vision, "_calibrate", wraps=vision._calibrate) as calibrate:
+        assert vision.extract_windows(full)
+        full[100:] = 0
+        for rescan in (False, True):
+            full[199, 198] += 1
+            window, = vision.extract_windows(full, rescan=rescan)
+            assert (window["left"], window["top"]) == (98, 99)
+            assert np.array_equal(window["frame"], full[99:579, 98:738])
+        assert calibrate.call_count == 1
+        full[49:65] = 0
+        full[49:65, 298:407] = template("window_tab_logo.png")
+        assert not vision.extract_windows(full)
+        full[553:575, 569:581] = template("toolbar.png")
+        window, = vision.extract_windows(full, rescan=True)
+        assert (window["left"], window["top"]) == (300, 100)
+        assert not vision.extract_windows(full[:540])
+
+
+def test_toolbar_occlusion_requires_unique_title_and_both_icons_after_reset():
+    full = np.zeros((600, 1000, 3), np.uint8)
+    full[49:65, 98:207] = template("window_tab_logo.png")
+    crop = full[99:579, 98:738]
+    rng = np.random.default_rng(42)
+    for x in (295, 545):
+        crop[453:475, x:x+20] = rng.integers(256, size=(22, 20, 3), dtype=np.uint8)
+    vision = Vision()
+    assert not vision.extract_windows(full)
+    crop[453:475, 269:281] = template("toolbar.png")
+    assert vision.extract_windows(full)
+    crop[453:475, 269:281] = 0
+    crop[100, 100] = 77
+    for rescan in (False, True):
+        window, = vision.extract_windows(full, rescan=rescan)
+        assert (window["left"], window["top"]) == (98, 99)
+        assert np.array_equal(window["frame"], crop)
+    full[49:65, 750:859] = template("window_tab_logo.png")
+    assert not vision.extract_windows(full, rescan=True)
+    full[49:65, 750:859] = 0
+    crop[453:475, 545:565] = 0
+    assert not vision.extract_windows(full)
+
+
+def test_hidden_toolbar_can_recalibrate_from_portraits_after_move():
+    full = np.zeros((600, 1000, 3), np.uint8)
+    full[49:65, 98:207] = template("window_tab_logo.png")
+    crop = full[99:579, 98:738]
+    crop[453:475, 269:281] = template("toolbar.png")
+    crop[:40] = np.random.default_rng(12).integers(256, size=crop[:40].shape, dtype=np.uint8)
+    vision = Vision()
+    assert vision.extract_windows(full)
+    crop[440:] = 0
+    for rescan in (False, True):
+        window, = vision.extract_windows(full, rescan=rescan)
+        assert np.array_equal(window["frame"], crop)
+    moved = np.roll(full, 140, axis=1)
+    window, = vision.extract_windows(moved)
+    assert (window["left"], window["top"]) == (238, 99)
+    crop[:40, 410:450] = 0
+    assert not vision.extract_windows(full)
+
+
+def test_start_with_item_tooltip_requires_shop_and_visible_lower_icon():
+    full = np.zeros((600, 800, 3), np.uint8)
+    full[49:65, 98:207] = template("window_tab_logo.png")
+    crop = full[99:579, 98:738]
+    crop[464:475, 269:281] = template("toolbar.png")[11:]
+    assert not Vision().extract_windows(full)
+    title = template("windows/shop.png")
+    h, w = title.shape
+    crop[44:44+h, 168:168+w] = title[:, :, None]
+    window, = Vision().extract_windows(full, rescan=True)
+    assert (window["left"], window["top"]) == (98, 99)
+    crop[440:] = 0
+    assert not Vision().extract_windows(full)
+
+
+def test_quantity_cursor_requires_shop_and_unique_ibeam():
+    from mhxy.core.interaction.click import box_bounds, shop_box
+
+    full = np.zeros((600, 800, 3), np.uint8)
+    game = full[80:560, 100:740]
+    game[344:366, 257] = (180, 150, 90)
+    game[[344, 365], 255:261] = (180, 150, 90)
+    assert cursor_tip(full, (100, 80)) is None
+    title = template("windows/shop.png")
+    h, w = title.shape
+    game[44:44+h, 168:168+w] = title[:, :, None]
+    assert cursor_tip(full, (100, 80)) == (357, 425)
+    l, t, r, b = box_bounds(shop_box(0, 0, "buy_input", "买入数量"))
+    assert l <= 257 <= r and t <= 345 <= b
+    game[:, 275:281] = game[:, 255:261]
+    assert cursor_tip(full, (100, 80)) is None
+
+
 def test_masked_tip_and_duplicates():
     frame = np.zeros((120, 160, 3), np.uint8)
     icon = template("cursor.png")

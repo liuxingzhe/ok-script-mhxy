@@ -52,7 +52,7 @@ def shop_box(dx, dy, key, name, slot=None):
         y += SHOP["step"] * (slot // 5)
         w, h = SHOP["cell"]
     box = Box(dx+x, dy+y, w, h, name=name)
-    box.click_ratio = SHOP["ratio"]
+    box.click_ratio = (0, 0, 1, 1) if key == "buy_input" else SHOP["ratio"]
     return box
 
 
@@ -89,8 +89,8 @@ def npc_box(box, point, retry=False, *, frame=None):
         x, y = (l+r+1)//2, (t+b+1)//2
         box = Box(x-w//2, y-h//2, w, h, name="商人躯干")
         box.click_ratio = (0, 0, 1, 1)
-    if key == "portal_click_ratio" and tracker_open(frame) is not False:
-        # 任务追踪栏不随 F9 消失，保留较大的可点击矩形。
+    if behind_tracker(box) and tracker_open(frame) is not False:
+        # 任务追踪保持展开，NPC 和传送圈均只点露出的部分。
         l, t, r, b = box_bounds(box)
         x, y = CLICK["tracker"]
         if r >= x and b >= y:
@@ -99,8 +99,8 @@ def npc_box(box, point, retry=False, *, frame=None):
             else:
                 b = y-1
             if r-l < 3 or b-t < 3:
-                raise TargetChanged("任务追踪栏遮住传送点")
-            box = Box(l, t, r-l+1, b-t+1, name="传送点")
+                raise TargetChanged("任务追踪栏遮住目标")
+            box = Box(l, t, r-l+1, b-t+1, name=box.name)
             box.click_ratio = (0, 0, 1, 1)
     if frame is not None and box.x < 274 and box.y + box.height > 270:
         # 优先保留聊天框右边或上边的可点击部分，不在频道按钮上按下。

@@ -7,7 +7,7 @@ from mhxy.config.goods import AOLAI_REFRESH_LEAD, SELL_TO, TICKET_GOAL, can_buy
 from mhxy.config.ids import 传送点, 地图
 from mhxy.core.checks import stable
 from mhxy.core.diagnostics import Incident, monitor_run
-from mhxy.core.interaction.window import set_tracker
+from mhxy.core.interaction.window import open_tracker
 from mhxy.core.navigation.navigator import Navigator
 from mhxy.core.navigation.tab_map import locate_tab
 from mhxy.core.navigation.walker import Walker
@@ -69,6 +69,10 @@ class Task(Navigator, BaseTask):
             incident.failure(error)
             frame = self.executor.next_frame(time_out=2)
             if not isinstance(frame, np.ndarray):
+                from mhxy.core.device.hdmi import HdmiCapture
+                capture = getattr(self.executor, "method", None)
+                if isinstance(capture, HdmiCapture):
+                    raise RuntimeError(f"HDMI 取帧超时，{capture.timeout_reason()}")
                 raise error
             incident.finish("重试成功")
         return frame
@@ -151,8 +155,8 @@ class Task(Navigator, BaseTask):
         self.ticket_id = state.get("票号") or uuid4().hex  # 同一票的成交和过图记录共用此编号
         return state
 
-    def _set_tracker(self, opened):
-        set_tracker(self, opened)
+    def _open_tracker(self):
+        open_tracker(self)
 
     def _resume_window(self, state):
         """重启时先处理上次留下的单个窗口，绝不重放交易或对话选项。"""

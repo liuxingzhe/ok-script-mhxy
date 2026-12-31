@@ -1,9 +1,9 @@
 from time import monotonic
 
-from mhxy.config.device import WINDOW
+from mhxy.config.device import TITLE_OFFSET, WINDOW
 from mhxy.core.device.camera import Camera
 from mhxy.core.device.mouse import Mouse
-from mhxy.core.vision.detector import Vision, single_window
+from mhxy.core.vision.detector import Vision, locations, single_window
 from ok.device.capture_methods.base import BaseCaptureMethod
 
 
@@ -38,6 +38,30 @@ class HdmiCapture(BaseCaptureMethod):
         """检查采集会话是否仍在运行，不代表已经找到游戏窗口。"""
         return not self.exit_event.is_set()
 
+    def timeout_reason(self):
+        """仅诊断最新快照，推算的裁剪区域不用于操作。"""
+        from mhxy.core.diagnostics import save_timeout
+
+        snapshot = self.bot.capture.latest_frame()
+        if snapshot is None:
+            return "采集卡没有可用画面"
+        full, _, stamp = snapshot
+        if monotonic() - stamp > 2:
+            return "采集卡没有新帧"
+        hits = locations(full, "window_tab_logo.png", .90)
+        if len(hits) != 1:
+            return f"识别到 {len(hits)} 个游戏标题，需保留一个完整窗口"
+        x, y = hits[0]
+        left, top = x + TITLE_OFFSET[0], y + TITLE_OFFSET[1]
+        w, h = WINDOW
+        if not (0 <= left <= full.shape[1] - w and 0 <= top <= full.shape[0] - h):
+            return "游戏窗口超出采集画面"
+        if self.bot.vision.extract_windows(full, rescan=True):
+            return "最新快照已定位窗口，等待新帧超时"
+        reason = "已识别游戏标题，底部工具栏校验失败"
+        save_timeout(full[top:top+h, left:left+w], reason, self.bot.vision)
+        return reason
+
     def do_get_frame_wait(self, timeout):
         """在限定时间内等待可用游戏画面。"""
         deadline = monotonic() + timeout
@@ -61,7 +85,7 @@ class HdmiCapture(BaseCaptureMethod):
         return self.crop_window(full)
 
     def crop_window(self, full):
-        """按双锚点裁剪；实时采集和离线原帧共用。"""
+        """按标题和已校准的原点裁剪，实时采集和离线原帧共用。"""
         self.origin = None
         hardware = self.bot.hardware
         if full.shape[:2] != (hardware.screen_height, hardware.screen_width):

@@ -9,7 +9,7 @@ from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
 from mhxy.core.interaction.click import DIALOG
 from mhxy.core.vision.scene import map_coordinates, map_label
 from mhxy.core.vision.templates import template, template_group
-from mhxy.core.vision.window import window_hits
+from mhxy.core.vision.window import shop_origin, window_hits
 
 
 def single_window(vision, full, *, rescan=False):
@@ -106,10 +106,11 @@ class Vision:
             cv2.drawMarker(image, ((x + right)//2, (y + bottom)//2), (0, 0, 255), markerSize=9)
         return image
 
-    _last_title = None
+    _calibration = None
+    _window_ref = None
 
     def extract_windows(self, full, *, rescan=False):
-        """只接受标题栏和底部工具栏位置一致的完整游戏窗口。"""
+        """每帧核对标题，首次定位或窗口移动时才校准内容区。"""
         if rescan:
             # 强制全屏复核独立于预览的锚点缓存，避免预览等待全屏扫描。
             return self._find_windows(full, True)
@@ -118,42 +119,74 @@ class Vision:
     def _find_windows(self, full, rescan=False):
         """优先核对上次标题位置，必要时重新搜索完整窗口。"""
         name = "window_tab_logo.png"
-        if self._last_title is not None and not rescan:
-            x, y = self._last_title
+        cached = self._calibration
+        if cached and cached[0] != full.shape:
+            cached = None
+        if cached and not rescan:
+            x, y = cached[1]
             h, w = template(name).shape[:2]
             if locations(full[y:y+h, x:x+w], name, .90):
-                window = self._window_at(full, x, y)
-                if window is not None:
-                    return [window]
+                return [self._crop_window(full, *cached[2])]
 
-        if not rescan:
-            self._last_title = None
         hits = locations(full, name, .90)
         if len(hits) != 1:
+            self._calibration = None
             return []
-        window = self._window_at(full, *hits[0])
-        if window is None:
-            return []
-        if not rescan:
-            self._last_title = hits[0]
-        return [window]
+        title = hits[0]
+        if cached and cached[1] == title:
+            origin = cached[2]
+        else:
+            origin = self._calibrate(full, *title)
+            self._calibration = (full.shape, title, origin) if origin else None
+        return [self._crop_window(full, *origin)] if origin else []
 
-    @staticmethod
-    def _window_at(full, x, y):
+    def _calibrate(self, full, x, y):
         """用标题图标偏移计算内容区，拒绝超出全屏的裁剪。"""
         width, height = WINDOW
         left, top = x + TITLE_OFFSET[0], y + TITLE_OFFSET[1]
         if left < 0 or top < 0 or left + width > full.shape[1] or top + height > full.shape[0]:
             return None
         # 标题栏边距随系统主题变化，按游戏内工具栏校正裁图原点。
-        hits = locations(full[top+451:top+477, left+267:left+283], "toolbar.png", .85)
-        if len(hits) != 1:
+        toolbar = full[top+451:top+477, left+267:left+283]
+        hits = locations(toolbar, "toolbar.png", .85)
+        reference = self._window_ref
+        if len(hits) == 1:
+            dx, dy = hits[0]
+        elif hits:
             return None
-        dx, dy = hits[0]
+        elif reference is not None:
+            dx, dy, icons = reference
+        else:
+            # 重启时商品提示可能还在，需同时确认交易窗口和露出的半枚图标。
+            scores = cv2.matchTemplate(toolbar[11:], template("toolbar.png")[11:], cv2.TM_CCOEFF_NORMED)
+            if np.count_nonzero(scores >= .96) != 1:
+                return None
+            dx, dy = cv2.minMaxLoc(scores)[3]
         left, top = left + dx - 2, top + dy - 2
         if left < 0 or top < 0 or left + width > full.shape[1] or top + height > full.shape[0]:
             return None
-        crop = full[top:top + height, left:left + width].copy()
+        crop = full[top:top + height, left:left + width]
+        if not hits and reference is not None:
+            if sum(cv2.matchTemplate(crop[area], icon, cv2.TM_CCOEFF_NORMED).item() >= .90
+                   for area, icon in icons) < 2:
+                return None
+        elif reference is None or reference[:2] != (dx, dy):
+            if not hits and shop_origin(frame=crop) is None:
+                return None
+            # 同时保留顶部头像和底栏图标，整条底栏被挡时仍可核对当前帧。
+            areas = (np.s_[5:27, 525:545], np.s_[6:28, 416:436],
+                     np.s_[453:475, 295:315], np.s_[453:475, 545:565])
+            icons = [(area, crop[area].copy()) for area in areas
+                     if crop[area].std(axis=(0, 1)).max() > 20]
+            if len(icons) >= 2:
+                self._window_ref = dx, dy, icons
+        return left, top
+
+    @staticmethod
+    def _crop_window(full, left, top):
+        """只复用原点，识别和点击始终使用当前帧。"""
+        width, height = WINDOW
+        crop = full[top:top+height, left:left+width].copy()
         if not full.flags.writeable:
             crop.setflags(write=False)
         return dict(left=left, top=top, width=width, height=height, frame=crop)

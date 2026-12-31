@@ -1,3 +1,4 @@
+from math import hypot
 from random import choices
 from time import monotonic
 
@@ -30,7 +31,7 @@ def close_areas(title, cross, *lower):
     return areas
 
 
-def close_window(areas, attempt, capture=None):
+def close_window(areas, attempt, capture=None, *, include_title=False):
     """优先就近右键大块空白。只重试未发送的点击，最后备用 X。"""
     width, height = CLOSE["min_area_size"]
     right = [b for b, key in areas if key == "right" and b.width >= width and b.height >= height]
@@ -44,8 +45,15 @@ def close_window(areas, attempt, capture=None):
             last = capture.bot.hardware.last_tip if capture is not None else None
             if isinstance(last, tuple) and last[0] == capture.origin and monotonic()-last[2] <= 5:
                 x, y = last[1]
-                box = min(right, key=lambda b: max(b.x-x, 0, x-b.x-b.width+1)**2
-                          + max(b.y-y, 0, y-b.y-b.height+1)**2)
+                def distance(b):
+                    return hypot(max(b.x-x, 0, x-b.x-b.width+1), max(b.y-y, 0, y-b.y-b.height+1))
+
+                box = min(right, key=distance)
+                # 地图标题与下方深色栏相邻，距离相差一行内时两者都可选。
+                title = areas[0][0]
+                if (include_title and box is not title and title in right and distance(box) > 0
+                        and distance(title) <= distance(box) + title.height):
+                    box = choices([title, box], weights=[title.width*title.height, box.width*box.height])[0]
             else:
                 box = choices(right, weights=[b.width*b.height for b in right])[0]
             right.remove(box)
@@ -66,8 +74,8 @@ def close_receipt(task, receipt, action, dialogs=()):
     return True
 
 
-def set_tracker(task, opened):
-    """将任务追踪切换到指定展开状态，并检查画面反馈。"""
+def open_tracker(task):
+    """只在确认收起时展开任务追踪，发送后不连点开关。"""
     from mhxy.core.vision.scene import stalls_visible
     from mhxy.core.vision.window import has_window
 
@@ -78,9 +86,9 @@ def set_tracker(task, opened):
         if task.npc_vision.captcha(task.frame):
             return
         current = tracker_open(task.frame)
-        if current is opened:
+        if current is True:
             return
-        if current is None and opened and attempt < 2:
+        if current is None and attempt < 2:
             if attempt == 0 and stalls_visible(task.frame) and not has_window(
                     task.npc_vision.detect(task.frame, windows_only=True)):
                 task.executor.interaction.press_alt_h()
@@ -99,12 +107,10 @@ def set_tracker(task, opened):
                 # 悬停可能已唤出箭头，先重新读方向，不能盲点。
                 continue
             task.sleep(.2)
-        elif current is not None:
+        elif current is False:
             try:
-                task._click_once(box, "展开任务追踪" if opened else "收起任务追踪")
+                task._click_once(box, "展开任务追踪")
             except TargetChanged:
                 continue  # 按键尚未发出，重新核对箭头方向。
-            if task.wait_until(lambda: tracker_open(task.frame) is opened,
-                               time_out=.6, settle_time=0):
-                return
-            # 反馈延迟时，下一帧仍能确认反方向才允许再点。
+            task.wait_until(lambda: tracker_open(task.frame) is True, time_out=.8, settle_time=0)
+            return

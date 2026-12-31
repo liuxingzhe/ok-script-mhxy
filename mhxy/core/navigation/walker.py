@@ -191,11 +191,27 @@ class Walker:
             if self._panel_frame(panel, allow_closed=True) is None:
                 return False
             self.interaction.click(*box.center(), key=key, expected_panel=panel)
-            return True
+            return key
 
-        if not close_window(panel.close_areas(), attempt, self.capture):
+        areas = panel.close_areas()
+        sent = close_window(areas, attempt, self.capture, include_title=True)
+        if not sent:
             return
-        self.wait(lambda f: locate_tab(f, panel) is None and self._scene_visible(f), 5, "地图未关闭")
+        cross = next((box for box, key in areas if key == "left"), None)
+        deadline = monotonic() + 1
+
+        def closed(frame):
+            nonlocal cross
+            current = locate_tab(frame, panel)
+            if current is None:
+                return self._scene_visible(frame)
+            if sent == "right" and cross and current == panel and monotonic() >= deadline:
+                self._check_panel(frame, current, panel.scene)
+                attempt(cross, "left", True)
+                cross = None
+            return False
+
+        self.wait(closed, 5, "地图未关闭")
 
     @staticmethod
     def arrived(position, scene, x, y, tolerance):

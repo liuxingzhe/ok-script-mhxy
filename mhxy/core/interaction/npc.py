@@ -316,7 +316,7 @@ class NpcInteraction:
         if not retry and not portal_destination and (walking or WORLD.navigation(pid) != "coordinate"):
             self.f9_used = False
         can_step = not retry and not probe and not self.f9_used
-        hid_stalls = tracker_checked = False
+        hid_stalls = False
         obstruction = Incident(f"遮挡 {pid}")
         stopped = None
 
@@ -373,7 +373,7 @@ class NpcInteraction:
             return False
 
         def detect():
-            nonlocal previous, misses, can_step, stopped, hid_stalls, tracker_checked
+            nonlocal previous, misses, can_step, stopped, hid_stalls
             now = monotonic() if merchant or walking else None
             if portal_destination and arrived():
                 return True
@@ -400,12 +400,6 @@ class NpcInteraction:
                 if max(abs(position[1]-x), abs(position[2]-y)) > 7:
                     box = None
             if isinstance(box, Box) and not probe:
-                if (not tracker_checked and behind_tracker(box)
-                        and tracker_open(self.frame) is True and hasattr(self, "_set_tracker")):
-                    tracker_checked = True
-                    self._set_tracker(False)
-                    previous = stopped = None
-                    return None
                 if occluded(self.frame, box, portal_destination):
                     box = None
             if (not hid_stalls and not probe and (box is None or portal_destination)

@@ -227,6 +227,23 @@ def test_map_cursor_outside_area_rechecks_even_when_hover_matches():
     assert mouse.move_verified.call_count == 2
 
 
+def test_missing_guard_hover_repositions_inside_target_before_click():
+    from mhxy.core.navigation.tab_map import TabMap
+    panel = TabMap("大唐国境", (96, 441), (96, 83, 473, 443), (1.076, 1.06))
+    goal = (196, 299)
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    frame = np.zeros((480, 640, 3), np.uint8)
+    initial, other = ((307, 123), frame), ((310, 127), frame)
+    mouse.move_verified = Mock(side_effect=[initial, other])
+    mouse._cursor_frame = Mock(side_effect=[initial]*5 + [other]*2)
+    with patch("mhxy.core.navigation.map_aim.locate_tab", return_value=panel), patch(
+            "mhxy.core.navigation.map_aim.read_hover", side_effect=[None]*5 + [goal]*2):
+        assert mouse._aim_map(panel, goal, initial[0], (304, 121, 310, 127))[2] == goal
+    assert mouse.move_verified.call_args.args == other[0]
+    mouse.close()
+
+
 def test_missing_hover_at_map_edge_moves_inward_before_confirmation():
     panel = changan_panel()
     goal = (396, 172)

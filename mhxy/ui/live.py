@@ -155,7 +155,7 @@ def monitor(capture, task):
                     next_view = monotonic() + 1 / PREVIEW_FPS
                     result = pending.result()
                     if result is None or isinstance(result, str):
-                        message = result or "HDMI 已收到画面，未定位到唯一完整的游戏窗口\n请检查输入画面、游戏标题栏和底部工具栏"
+                        message = result or "HDMI 已收到画面，请保持一个完整的游戏窗口和可见的标题栏\n首次定位或移动窗口后，请露出底部工具栏以便校准"
                         if view.text() != message:
                             logger.warning(message.replace("\n", "，"))
                             view.setText(message)

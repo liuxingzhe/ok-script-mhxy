@@ -21,7 +21,7 @@ VAULT = WORLD.interactions[人物.白虎堂总管]  # 白虎堂总管的领票�
 
 def ensure_ticket(task, state):
     """追踪栏漏字但有持货记录时，先在卖货地核对，避免重新领票。"""
-    task._set_tracker(True)
+    task._open_tracker()
     active = task.ticket.active()
     cargo = state.get("持货")
     if not active and cargo and task.require_map() == WORLD.scene(sale_market(cargo))["name"]:
@@ -32,10 +32,9 @@ def ensure_ticket(task, state):
         if (state.get("银票") or 0) >= TICKET_GOAL and task.in_map(地图.金库):
             save_trade(folder_for("trades"), clock.time(), task.ticket_id, "已交票", 地图=WORLD.scene(地图.金库)["name"])
         task.goto(人物.白虎堂总管)
-        task._set_tracker(True)
+        task._open_tracker()
         task.ticket.receive()
         state = {}
-    task._set_tracker(False)
     return state
 
 
@@ -47,7 +46,7 @@ class Ticket:
         """向总管提交任务，确认任务结束后再记录交票。"""
         task = self.task
         located = task.goto(人物.白虎堂总管)
-        task._set_tracker(True)
+        task._open_tracker()
         if not task.in_map(地图.金库) or not self.visible():
             raise RuntimeError("交票前未确认金库和白虎任务，请展开任务追踪")
         label = VAULT["receive"]
@@ -69,7 +68,7 @@ class Ticket:
                     task.log_info("请手动完成验证，等待验证窗口关闭")
                     task._wait(stable(lambda: not task.npc_vision.captcha(task.frame)),
                                "验证仍未完成，未发送操作", timeout=120)
-                task._set_tracker(True)
+                task._open_tracker()
             return task._wait(stable(read), "请展开任务追踪，核对白虎任务和验证窗口",
                               timeout=120 if after_submit else 4)
 

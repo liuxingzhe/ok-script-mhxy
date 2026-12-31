@@ -41,7 +41,7 @@ class TabMap:
         start = left + max(x, path_end)
         stop = cross.x - CLOSE["map_controls"].get(self.scene, -end)
         header = close_box((start, top+y, stop-start, height))
-        lower = [close_box((left, bottom+dy, right-left, h)) for dy, h in CLOSE["map_footer"][layout]]
+        lower = []
         if layout == "side_bar":
             dx, dy, w, extra = CLOSE["map_sidebar"]
             lower.append(close_box((right+dx, top+dy, w, bottom+extra-top-dy)))
@@ -49,6 +49,9 @@ class TabMap:
 
     def close_box_at(self, x, y, button):
         """按鼠标按键和落点查找命中的关闭区域。"""
+        left, top, right, bottom = self.bounds
+        if left <= x < right and top <= y < bottom:
+            return None
         for box, key in self.close_areas():
             if key == button and box.x <= x < box.x+box.width and box.y <= y < box.y+box.height:
                 return box
@@ -181,7 +184,7 @@ def map_area(frame, panel, x, y, vision):
     matches = [(text.strip(), box / 3 + (left, top)) for box, text, score in
                zip(boxes, result.txts, result.scores)
                if score >= .8 and text.strip() in labels] if boxes is not None and result.txts else []
-    logging.getLogger(__name__).info("地图 %s %s 目标 %s 投影 %s 局部OCR %s",
+    logging.getLogger("mhxy.background").info("地图 %s %s 目标 %s 投影 %s 局部OCR %s",
                                      panel.scene, point["name"], (x, y), (u, v),
                                      matches[0][0] if len(matches) == 1 else "未唯一匹配，使用坐标")
     # 出口名称常在光圈旁边，识别名称后仍以光圈为落点。

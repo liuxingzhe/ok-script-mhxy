@@ -64,15 +64,16 @@ def test_tab_projection_against_hover(name, scene, coord):
     header = areas[1][0]
     assert header.y == top-38 and header.width >= 48
     for u in (header.x, header.center()[0], header.x+header.width-1):
-        for v in (top-37, top-20, top-2):
+        for v in (top-37, top-30, top-21):
             assert panel.close_box_at(u, v, "right")
+        assert not panel.close_box_at(u, top-2, "right")
     assert not panel.close_box_at(cross.x, cross.y, "right")
-    assert panel.close_box_at(left+10, bottom+4, "right")
-    assert panel.close_box_at(right-10, bottom+4, "right")
+    assert not panel.close_box_at(left+10, bottom+4, "right")
+    assert not panel.close_box_at(right-10, bottom+4, "right")
     assert all(b.y+b.height <= top or b.y >= bottom or b.x >= right for b, _ in areas)
     if scene != "东海岩洞":
-        assert panel.close_box_at(right+3, top+200, "right")
-        assert panel.close_box_at(right+79, bottom+4, "right")
+        assert not panel.close_box_at(right+3, top+200, "right")
+        assert not panel.close_box_at(right+79, bottom+4, "right")
         assert panel.close_box_at(right+35, bottom-8, "right")
         assert not panel.close_box_at(right+35, top+185, "right")
     # 首次身份确认后，模拟公告同时遮挡标题和路径。
@@ -763,7 +764,7 @@ def test_map_close_rectangles_follow_panel(left, top):
         r, b = x+box.width-1, y+box.height-1
         assert box.width > 1 and box.height > 1
         if key == "right":
-            assert (x, y) in [(left+31, top-57), (left+246, top-38), (left, top+278), (left, top+309)]
+            assert (x, y) in [(left+31, top-57), (left+246, top-38)]
         else:
             assert (x, y) == (left+538, top-53)
         for u, v in [(x, y), (r, b), (x, b), (r, y)]:
@@ -774,7 +775,9 @@ def test_map_close_rectangles_follow_panel(left, top):
                 # 标题和路径栏相接，越过公共边界会进入相邻矩形。
                 assert key == "right" and {hit.y, box.y} == {top-57, top-38}
                 assert v in (top-39, top-38)
-    assert panel.close_box_at(left+246, top-2, "right")
+    assert panel.close_box_at(left+246, top-21, "right")
+    for x, y in [(421, 107), (410, 108), (440, 105), (393, 106)]:
+        assert not panel.close_box_at(left+x-48, top+y-110, "right")
     assert not panel.close_box_at(left+480, top-20, "right")
     assert panel.close_box_at(left+24, top, "right") is None
     assert panel.close_box_at(left+24, bottom+18, "right") is None
@@ -791,12 +794,50 @@ def test_close_uses_nearest_large_area_not_thin_bottom(tip, expected):
     capture = Mock(origin=(50, 30))
     capture.bot.hardware.last_tip = (capture.origin, tip, monotonic())
     attempt = Mock()
-    close_window(areas, attempt, capture)
+    with patch("mhxy.core.interaction.window.choices", side_effect=lambda boxes, **kw: boxes[-1:]):
+        close_window(areas, attempt, capture, include_title=True)
     box, button, retry = attempt.call_args.args
     assert button == "right" and not retry
     assert box is areas[{"title": 0, "header": 1, "side": -2}[expected]][0]
     assert not panel.close_box_at(503, 106, "right")
     assert not panel.close_box_at(555, 106, "right")
+
+
+def test_map_close_can_pick_top_title_from_below_header():
+    from time import monotonic
+    from mhxy.core.interaction.window import close_window
+
+    panel = changan_panel()
+    areas = panel.close_areas()
+    capture = Mock(origin=(0, 0))
+    capture.bot.hardware.last_tip = (capture.origin, (340, 210), monotonic())
+    attempt = Mock()
+    with patch("mhxy.core.interaction.window.choices", side_effect=lambda boxes, **kw: boxes[:1]):
+        close_window(areas, attempt, capture, include_title=True)
+    attempt.assert_called_once_with(areas[0][0], "right", False)
+
+
+def test_close_rechecks_same_map_before_one_cross_click(monkeypatch):
+    from mhxy.core.navigation.walker import Walker
+    panel = changan_panel()
+    walker = Walker(Mock(), Mock())
+    walker._panel_frame = Mock()
+    walker._scene_visible = Mock(return_value=True)
+    walker.vision.captcha.return_value = False
+    walker.vision.detect.return_value = []
+    monkeypatch.setattr("mhxy.core.navigation.walker.monotonic", Mock(side_effect=[0, .3, 1.1]))
+    monkeypatch.setattr("mhxy.core.navigation.walker.locate_tab", Mock(side_effect=[panel, panel, panel, None]))
+
+    def wait(check, *args):
+        for count in (1, 2, 2):
+            assert not check(Mock())
+            assert walker.interaction.click.call_count == count
+        assert check(Mock())
+
+    walker.wait = wait
+    walker.close_map(panel)
+    assert [c.kwargs["key"] for c in walker.interaction.click.call_args_list] == ["right", "left"]
+    assert walker.interaction.click.call_args.args == panel.close_areas()[-1][0].center()
 
 
 def test_chat_notice_blocks_only_covered_region():

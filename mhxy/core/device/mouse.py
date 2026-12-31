@@ -12,14 +12,32 @@ import serial
 
 from mhxy.config.device import BAUD, PORT, SCREEN, WINDOW
 from mhxy.core.diagnostics import save_timeout
-from mhxy.core.interaction.click import CLICK, CLOSE, box_bounds
+from mhxy.core.interaction.click import CLICK, CLOSE, SHOP, box_bounds
 from mhxy.core.navigation.map_aim import aim_map
 from mhxy.core.navigation.tab_map import locate_tab
 from mhxy.core.recovery import CursorLost, TargetChanged, confirm_window, recover
 from mhxy.core.vision.detector import locations, single_window
 from mhxy.core.vision.scene import chat_top, portal_glow_matches
 from mhxy.core.vision.templates import template
-from mhxy.core.vision.window import same_windows
+from mhxy.core.vision.window import same_windows, shop_origin
+
+
+def _quantity_cursor(game):
+    """交易数量框内箭头变为青色工字，按上横线中心定位。"""
+    if game.shape[:2] != (480, 640) or (offset := shop_origin(frame=game)) is None:
+        return None
+    x, y, w, h = SHOP["buy_input"]
+    x, y = x + offset[0] - 6, y + offset[1] - 4
+    b, g, r = cv2.split(game[y:y+h+30, x:x+w+12])
+    mask = (cv2.subtract(g, r) > 22) & (cv2.subtract(b, r) > 32)
+    stems = cv2.morphologyEx(mask.astype(np.uint8), cv2.MORPH_OPEN, np.ones((19, 1), np.uint8))
+    hits = []
+    for l, t, width, height, _ in cv2.connectedComponentsWithStats(stems)[2][1:]:
+        if 1 <= width <= 4 and 21 <= height <= 23 and t < h+8:
+            cx = l + (width-1)//2
+            if all(mask[row, max(0, cx-3):cx+4].sum() >= 4 for row in (t, t+height-1)):
+                hits.append((int(x+cx), int(y+t+1)))
+    return hits[0] if len(hits) == 1 else None
 
 
 def cursor_tip(frame, origin=None):
@@ -41,6 +59,11 @@ def cursor_tip(frame, origin=None):
             # 任务追踪箭头处只剩 9～12 列，缩小搜索带，保留竖向笔画。
             hits = [(right-12+i, top-y+j) for i, j in locations(
                 frame[top-y:bottom, right-12:right], "cursor.png", .97, rows=16, cols=9)]
+    if not hits:
+        ox, oy = origin or (0, 0)
+        game = frame[oy-y:oy-y+WINDOW[1], ox-x:ox-x+WINDOW[0]]
+        if tip := _quantity_cursor(game):
+            return ox+tip[0], oy+tip[1]
     if len(hits) != 1:
         return None
     left, top, _, _ = cv2.boundingRect(template("cursor.png")[:, :, 3])
@@ -426,7 +449,7 @@ class Mouse:
             if button != "left" or panel is None:
                 raise RuntimeError("未确认目标地图和投影位置")
             aim = x-self.origin[0], y-self.origin[1]
-            tip, _, _ = self._aim_map(panel, map_target, aim, map_area)
+            tip, _, actual = self._aim_map(panel, map_target, aim, map_area)
         else:
             if panel is not None:
                 option_box = panel.close_box_at(x-self.origin[0], y-self.origin[1], button)
@@ -445,6 +468,8 @@ class Mouse:
             if panel is not None:
                 if locate_tab(frame, panel) != panel:
                     raise TargetChanged("关窗前地图已变化")
+                if panel.close_box_at(tip[0]-self.origin[0], tip[1]-self.origin[1], button) is None:
+                    raise TargetChanged("实际光标不在地图关窗区，取消点击")
             elif not same_windows(self.reference, frame):
                 raise TargetChanged("鼠标移动期间窗口已变化，取消点击")
         if self.exit_event.is_set():
@@ -452,6 +477,10 @@ class Mouse:
         if self.trace is not None:
             self.trace.data["点击状态"] = "尝试发送，结果未知"
         self._click_button(button)
+        if map_target is not None:
+            logging.getLogger("mhxy.background").info(
+                "%s地图寻路 已发送 left 目标 %s 悬浮坐标 %s 实际落点 %s", panel.scene,
+                map_target, actual, (tip[0]-self.origin[0], tip[1]-self.origin[1]))
         if getattr(option_box, "name", None) == "关闭窗口":
             logging.getLogger("mhxy.background").info(
                 "%s关窗 已发送 %s 范围 %s 实际落点 %s",

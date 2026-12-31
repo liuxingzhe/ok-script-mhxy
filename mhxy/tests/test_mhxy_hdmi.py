@@ -52,6 +52,22 @@ class TestHdmi(unittest.TestCase):
         self.assertIs(self.capture.get_frame(busy_wait=.2), self.frame)
         self.assertEqual(self.capture.frame_id, 11)
 
+    def test_timeout_only_saves_crop_for_unique_title(self):
+        from time import monotonic
+        from mhxy.core.vision.templates import template
+
+        self.bot.capture.latest_frame.return_value = (self.full, 1, monotonic())
+        self.bot.vision.extract_windows.return_value = []
+        with patch("mhxy.core.diagnostics.save_timeout") as save:
+            self.assertIn("0 个游戏标题", self.capture.timeout_reason())
+            save.assert_not_called()
+            self.full[49:65, 98:207] = template("window_tab_logo.png")
+            self.assertIn("底部工具栏", self.capture.timeout_reason())
+            save.assert_called_once()
+            self.assertEqual(save.call_args.args[0].shape, (480, 640, 3))
+            self.assertIsNone(self.capture.origin)
+            self.assertIsNone(self.capture.decision_frame)
+
     def test_missing_frame_stops_before_recognition(self):
         task = Task.__new__(Task)
         with patch.object(Task, "executor", Mock(frame=None)):
