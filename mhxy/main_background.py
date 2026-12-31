@@ -50,9 +50,9 @@ def main():
     from PySide6.QtWidgets import QApplication, QMessageBox
     app = QApplication.instance() or QApplication([])
 
-    logs = ROOT / "mhxy/logs"
+    logs = ROOT /"mhxy/logs"
     logs.mkdir(parents=True, exist_ok=True)
-    handler = logging.FileHandler(logs / "background.log", encoding="utf8")
+    handler = logging.FileHandler(logs /"background.log", encoding="utf8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     logger = logging.getLogger("mhxy.background")
     logger.setLevel(logging.INFO)
