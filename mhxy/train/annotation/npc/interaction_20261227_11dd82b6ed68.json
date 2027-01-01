@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "station",
+      "description": "驿站老板",
+      "points": [
+        [
+          346,
+          226
+        ],
+        [
+          378,
+          226
+        ],
+        [
+          378,
+          303
+        ],
+        [
+          346,
+          303
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "interaction_20261227_11dd82b6ed68.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
