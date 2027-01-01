@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parent
 MODEL_PATH = ROOT.parent / "assets/models/best.pt"
 
 # 本次需要自动标注的图片目录
-IMAGE_DIR = ROOT / "annotation/npc-v2"
+IMAGE_DIR = ROOT / "annotation/npc"
 
 CONFIDENCE = 0.25
 DEVICE = 0 if torch.cuda.is_available() else "cpu"
@@ -73,7 +73,7 @@ def main():
                     [x2, y2]
                 ],
                 "group_id": None,
-                "description": "",
+                "description": NPC_NAMES[label],
                 "difficult": False,
                 "shape_type": "rectangle",
                 "flags": {},

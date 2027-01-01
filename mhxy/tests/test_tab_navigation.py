@@ -670,7 +670,7 @@ def test_tab_rejects_identical_but_wrong_title_and_path():
     assert locate_tab(frame) is None
 
 def test_tab_with_broadcast_over_path():
-    path = Path(__file__).resolve().parents[1] / "train/annotation/npc-v3/capture_1761.png"
+    path = Path(__file__).resolve().parents[1] / "train/annotation/npc/npc-v3_capture_1761.png"
     if not path.exists():
         pytest.skip("缺少公告遮挡截图")
     frame = cv2.imdecode(np.fromfile(path, np.uint8), 1)

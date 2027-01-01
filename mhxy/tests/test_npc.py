@@ -601,7 +601,7 @@ def test_terrain_uses_two_landmarks_and_only_clicks_ring(npc, sample, pid, expec
     import cv2
     from mhxy.core.vision.scene import terrain_portal
     from mhxy.core.interaction.click import npc_box, box_bounds
-    path = Path(__file__).parents[1] / f"train/annotation/npc-v3/capture_{sample:04d}.png"
+    path = Path(__file__).parents[1] / f"train/annotation/npc/npc-v3_capture_{sample:04d}.png"
     frame = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
     point = WORLD.points[pid]
     anchors = point["terrain"]

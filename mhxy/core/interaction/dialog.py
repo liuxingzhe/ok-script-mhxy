@@ -30,4 +30,6 @@ def transfer_option(task, edge):
             return None
         if not text_at(boxes, WORLD.points[pid]["name"], DIALOG["title"]):
             return None
-    return text_at(boxes, "^" + re.escape(label) + "$", DIALOG["transfer_exact"])
+    # 短选项末尾的句号可能被 OCR 省略，仍要求完整匹配。
+    suffix = r"[.。]?" if edge.get("allow_end_punctuation") else ""
+    return text_at(boxes, "^" + re.escape(label) + suffix + "$", DIALOG["transfer_exact"])

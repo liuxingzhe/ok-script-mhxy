@@ -90,7 +90,7 @@ def test_terrain_overlay_reuses_matches_and_expires(monkeypatch):
 
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
-    path = Path(__file__).parents[1] / "train/annotation/npc-v3/capture_1502.png"
+    path = Path(__file__).parents[1] / "train/annotation/npc/npc-v3_capture_1502.png"
     frame = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
     matches = []
     center = terrain_portal(frame, WORLD.points["aolai.huaguo_entrance"]["terrain"], matches)

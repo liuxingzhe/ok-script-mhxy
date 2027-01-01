@@ -8,7 +8,7 @@ import numpy as np
 from mhxy.config.npc_labels import NPC_NAMES
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
 from mhxy.core.interaction.click import DIALOG
-from mhxy.core.vision.scene import map_coordinates, map_label
+from mhxy.core.vision.scene import map_coordinates, map_label, terrain_frame
 from mhxy.core.vision.templates import template, template_group
 from mhxy.core.vision.window import shop_origin, window_hits
 
@@ -92,10 +92,21 @@ class Vision:
             hits = self._hits.get(frame, self._detect)
         return [hit.copy() for hit in hits]
 
-    def _detect(self, frame):
+    @cached_property
+    def terrain_model(self):
+        """仅在请求地形检测时加载独立权重。"""
+        from ultralytics import YOLO
+        return YOLO(str(ASSETS / "models" / "terrain.pt"))
+
+    def detect_terrain(self, frame):
+        """地形框仅用于判断位置，不能作为 NPC 点击框。"""
+        return self._detect(terrain_frame(frame), terrain=True)
+
+    def _detect(self, frame, *, terrain=False):
         """推理场景目标，保留模型的英文类别 ID。"""
         with self._predict_lock:
-            result = self.model.predict(frame, conf=.5, verbose=False)[0]
+            model = self.terrain_model if terrain else self.model
+            result = model.predict(frame, conf=.5, verbose=False)[0]
         return [dict(name=result.names[int(label)], confidence=float(score),
                      xyxy=tuple(round(v) for v in coords))
                 for *coords, score, label in result.boxes.data.tolist()]

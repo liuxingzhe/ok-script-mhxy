@@ -8,6 +8,7 @@ import numpy as np
 from mhxy.config.device import WINDOW
 from mhxy.core.navigation.world import WORLD
 from mhxy.core.vision.templates import template
+from mhxy.core.vision.window import tracker_open
 
 
 def npc_name_center(frame, name, vision):
@@ -102,6 +103,25 @@ def chat_top(frame):
     _, score, _, (_, y) = cv2.minMaxLoc(cv2.matchTemplate(
         roi, template("chat_notice.png"), cv2.TM_CCOEFF_NORMED))
     return 280 + y - 14 if score >= .89 else None
+
+
+def terrain_frame(frame):
+    """地形训练、验证和推理共用同一遮罩，保留 HDMI 原帧供 NPC 和地图识别。"""
+    if frame is None or frame.shape != (480, 640, 3):
+        raise ValueError("地形识别需要 640×480 BGR 游戏画面")
+    out = frame.copy()
+    out[:44, :160] = 114  # 时间、地名和坐标
+    out[44:70, :145] = 114  # 快捷图标
+    out[:55, 414:] = 114  # 头像、状态条
+    out[450:] = 114  # 操作栏
+    out[290:450, 580:] = 114  # 右侧快捷栏
+    out[110:136, 618:] = 114  # 追踪开关
+    if tracker_open(frame):
+        out[110:330, 480:] = 114
+    top = chat_top(frame)
+    if top is not None:
+        out[top:422, :274] = 114
+    return out
 
 
 def _portal_mask(frame, brightness=130):

@@ -14,12 +14,15 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import cv2
+import numpy as np
 import yaml
 
 ROOT = Path(__file__).resolve().parent
 
-SOURCE = ROOT / "annotation"
-TARGET = ROOT / "dataset-v3"
+SOURCE = ROOT / "annotation/npc"
+TARGET = ROOT / "dataset/npc"
+TERRAIN = ROOT / "dataset/terrain"
 
 VAL_RATIO = 0.2
 SEED = 42
@@ -32,6 +35,7 @@ if not __package__:
     sys.path.insert(0, str(ROOT.parents[1]))
 
 from mhxy.config.npc_labels import NPC_IDS, NPC_NAMES
+from mhxy.core.vision.scene import terrain_frame
 
 
 def is_template_label(label):
@@ -62,6 +66,131 @@ def split_samples(samples):
     return train, val
 
 
+def normalized_box(shape, width, height, path):
+    """两套标注共用矩形校验、边界裁剪和 YOLO 坐标转换。"""
+    points = shape["points"]
+    if shape["shape_type"] != "rectangle" or len(points) not in (2, 4):
+        raise ValueError(f"无效矩形: {path}")
+    xs, ys = zip(*points)
+    left, right = max(0, min(xs)), min(width, max(xs))
+    top, bottom = max(0, min(ys)), min(height, max(ys))
+    if right <= left or bottom <= top:
+        raise ValueError(f"无效标注框: {path}")
+    return ((left + right) / (2 * width), (top + bottom) / (2 * height),
+            (right - left) / width, (bottom - top) / height)
+
+
+def write_dataset(target, classes, train, val):
+    """只重建两个生成目录，原始标注保留在 annotation。"""
+    if target.resolve() not in {ROOT / "dataset/npc", ROOT / "dataset/terrain"} or target.resolve() != target:
+        raise ValueError(target)
+    class_ids = {label: i for i, label in enumerate(classes)}
+    precision = 9 if target == TERRAIN else 6
+    if target.exists():
+        print(f"清理旧数据集: {target}")
+        shutil.rmtree(target)
+
+    # ========================================
+    # 5. 生成图片和 YOLO 标签
+    # ========================================
+
+    for split, items in (
+        ("train", train),
+        ("val", val)
+    ):
+        image_dir = target / "images" / split
+        label_dir = target / "labels" / split
+
+        image_dir.mkdir(parents=True, exist_ok=True)
+        label_dir.mkdir(parents=True, exist_ok=True)
+
+        for image, boxes in items:
+
+            # 保留原文件名，便于从训练结果找回标注。
+            name = image.stem
+
+            dest = image_dir / f"{name}{image.suffix.lower()}"
+            if target == TERRAIN:
+                frame = cv2.imdecode(np.frombuffer(image.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+                if frame is None or frame.shape != (480, 640, 3):
+                    raise ValueError(f"地形图片缺失或尺寸错误: {image}")
+                ok, png = cv2.imencode(".png", terrain_frame(frame))
+                if not ok:
+                    raise OSError(f"无法生成地形图片: {dest}")
+                dest.write_bytes(png.tobytes())
+            else:
+                shutil.copy2(image, dest)
+
+            # 生成 YOLO 标签
+            lines = [
+                f"{class_ids[label]} "
+                f"{cx:.{precision}f} "
+                f"{cy:.{precision}f} "
+                f"{bw:.{precision}f} "
+                f"{bh:.{precision}f}"
+                for label, cx, cy, bw, bh in boxes
+            ]
+
+            (label_dir / f"{name}.txt").write_text(
+                "\n".join(lines),
+                encoding="utf-8"
+            )
+
+        print(f"{split} 数据集生成完成: {len(items)} 张")
+
+    # ========================================
+    # 6. 生成 data.yaml
+    # ========================================
+
+    config = {
+        "path": target.as_posix(),
+        "train": "images/train",
+        "val": "images/val",
+        "nc": len(classes),
+        "names": classes
+    }
+
+    (target / "data.yaml").write_text(
+        yaml.safe_dump(
+            config,
+            allow_unicode=True,
+            sort_keys=False
+        ),
+        encoding="utf-8"
+    )
+
+    # 生成类别文件
+    (target / "classes.txt").write_text(
+        "\n".join(classes),
+        encoding="utf-8"
+    )
+
+
+def build_terrain():
+    """保留原来的日期分组，避免相邻帧进入不同分区。"""
+    source = ROOT / "annotation/terrain"
+    classes = (source / "classes.txt").read_text("utf-8-sig").splitlines()
+    parts = {"train": [], "val": []}
+    # val_ 前缀保留独立验证批次，新增普通图片默认进入训练集。
+    for path in sorted(source.glob("*.json")):
+        split = "val" if path.name.startswith("val_") else "train"
+        data = json.loads(path.read_text("utf-8-sig"))
+        image = path.with_suffix(".png")
+        if not image.is_file():
+            raise FileNotFoundError(image)
+        boxes = []
+        for shape in data["shapes"]:
+            label = shape["label"]
+            if label not in classes:
+                raise ValueError(f"未知地形 {label}: {path}")
+            boxes.append((label, *normalized_box(shape, data["imageWidth"], data["imageHeight"], path)))
+        parts[split].append((image, boxes))
+    for split, samples in parts.items():
+        if not samples:
+            raise ValueError(f"缺少地形标注: {split}")
+    write_dataset(TERRAIN, classes, **parts)
+
+
 def main():
     samples = []
     class_counts = Counter()
@@ -70,10 +199,10 @@ def main():
         raise FileNotFoundError(f"标注目录不存在: {SOURCE}")
 
     # ========================================
-    # 1. 读取所有批次的 JSON 标注
+    # 1. 读取 NPC 目录的 JSON 标注
     # ========================================
 
-    json_files = sorted(SOURCE.rglob("*.json"))
+    json_files = sorted(SOURCE.glob("*.json"))
 
     print(f"JSON 文件数量: {len(json_files)}")
 
@@ -114,37 +243,7 @@ def main():
 
             if label not in NPC_NAMES:
                 raise ValueError(f"未配置的 NPC 类别 {label}，文件 {path}")
-            points = shape["points"]
-
-            # 兼容两个顶点和四个顶点
-            if len(points) not in (2, 4):
-                raise ValueError(
-                    f"矩形顶点数量异常: {path}, {points}"
-                )
-
-            x1 = min(p[0] for p in points)
-            y1 = min(p[1] for p in points)
-            x2 = max(p[0] for p in points)
-            y2 = max(p[1] for p in points)
-
-            # 限制坐标在图片范围内
-            x1 = max(0, min(x1, width))
-            x2 = max(0, min(x2, width))
-            y1 = max(0, min(y1, height))
-            y2 = max(0, min(y2, height))
-
-            if x2 <= x1 or y2 <= y1:
-                raise ValueError(
-                    f"无效标注框: {path}, {points}"
-                )
-
-            # 转换为 YOLO 归一化坐标
-            cx = (x1 + x2) / 2 / width
-            cy = (y1 + y2) / 2 / height
-            bw = (x2 - x1) / width
-            bh = (y2 - y1) / height
-
-            boxes.append((label, cx, cy, bw, bh))
+            boxes.append((label, *normalized_box(shape, width, height, path)))
             class_counts[label] += 1
 
         # 空标注图片也保留，作为负样本
@@ -159,10 +258,6 @@ def main():
 
     classes = list(NPC_NAMES)
 
-    class_ids = {
-        name: index
-        for index, name in enumerate(classes)
-    }
 
     print(f"有效图片数量: {len(samples)}")
     print(f"标注总数: {sum(class_counts.values())}")
@@ -178,82 +273,7 @@ def main():
     # 4. 清理旧数据集
     # ========================================
 
-    if TARGET.exists():
-        print(f"清理旧数据集: {TARGET}")
-        shutil.rmtree(TARGET)
-
-    # ========================================
-    # 5. 生成图片和 YOLO 标签
-    # ========================================
-
-    for split, items in (
-        ("train", train),
-        ("val", val)
-    ):
-        image_dir = TARGET / "images" / split
-        label_dir = TARGET / "labels" / split
-
-        image_dir.mkdir(parents=True, exist_ok=True)
-        label_dir.mkdir(parents=True, exist_ok=True)
-
-        for index, (image, boxes) in enumerate(items):
-
-            # 批次名 + 序号，防止文件重名
-            name = f"{image.parent.name}_{index:05d}"
-
-            # 复制原始图片
-            shutil.copy2(
-                image,
-                image_dir / f"{name}{image.suffix.lower()}"
-            )
-
-            # 生成 YOLO 标签
-            lines = [
-                f"{class_ids[label]} "
-                f"{cx:.6f} "
-                f"{cy:.6f} "
-                f"{bw:.6f} "
-                f"{bh:.6f}"
-                for label, cx, cy, bw, bh in boxes
-            ]
-
-            (label_dir / f"{name}.txt").write_text(
-                "\n".join(lines),
-                encoding="utf-8"
-            )
-
-        print(f"{split} 数据集生成完成: {len(items)} 张")
-
-    # ========================================
-    # 6. 生成 data.yaml
-    # ========================================
-
-    config = {
-        "path": TARGET.as_posix(),
-        "train": "images/train",
-        "val": "images/val",
-        "nc": len(classes),
-        "names": classes
-    }
-
-    (TARGET / "data.yaml").write_text(
-        yaml.safe_dump(
-            config,
-            allow_unicode=True,
-            sort_keys=False
-        ),
-        encoding="utf-8"
-    )
-
-    # 生成类别文件
-    (TARGET / "classes.txt").write_text(
-        "\n".join(classes),
-        encoding="utf-8"
-    )
-
-    # ========================================
-    # 7. 统计训练集和验证集
-    # ========================================
+    write_dataset(TARGET, classes, train, val)
 
     train_counts = Counter(
         box[0]
@@ -297,7 +317,8 @@ def main():
 
     print(f"\n数据集目录: {TARGET}")
     print(f"配置文件: {TARGET / 'data.yaml'}")
-    print("全部处理完成")
+    build_terrain()
+    print(f"地形数据集目录: {TERRAIN}")
 
 
 if __name__ == "__main__":

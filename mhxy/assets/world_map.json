@@ -70,6 +70,15 @@
       ]
     },
     {
+      "id": "lunhuisi",
+      "name": "轮回司",
+      "aliases": [],
+      "supports_tab_map": false,
+      "points": [
+        {"id": "lunhuisi.bai_wuchang", "name": "白无常", "type": "npc", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "bai_wuchang"}
+      ]
+    },
+    {
       "id": "diyu",
       "market_order": ["merchant", "goods_merchant"],
       "supports_tab_map": true,
@@ -78,6 +87,7 @@
       "points": [
         {"id": "diyu.merchant", "name": "地府商人", "type": "npc", "uses": ["trade"], "position": [88,8], "position_status": "verified", "yolo_class": "merchant"},
         {"id": "diyu.goods_merchant", "name": "地府货商", "type": "npc", "uses": ["trade"], "position": [68,50], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "diyu.lunhuisi_entrance", "name": "轮回司入口", "type": "portal", "uses": ["transfer"], "position": null, "position_status": "unknown", "yolo_class": "portal", "_说明": "截图中 [105,73] 是悬停坐标，后续 [104,56] 出现寻路线，实际入口待核实。"},
         {"id": "diyu.guojing_entrance", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [146, 4], "position_status": "verified", "map_labels": ["大唐国境", "大唐国坑"], "map_point": [441,389], "map_roi": [0.51,0.77,0.72,0.84], "yolo_class": "portal"}
       ]
     },
@@ -214,6 +224,8 @@
     "transfer_seconds": "预留的传送耗时记录。当前按过图次数规划路线，通过画面确认到达。"
   },
   "links": [
+    {"id": "diyu.lunhuisi_entrance.to_lunhuisi", "enabled": false, "from": "diyu.lunhuisi_entrance", "to_map": "lunhuisi", "action": "walk_to_entrance", "trading_allowed": true, "status": "pending"},
+    {"id": "lunhuisi.bai_wuchang.to_changan", "enabled": true, "from": "lunhuisi.bai_wuchang", "to_map": "changan", "action": "talk_transfer", "prompt": "送你回长安", "option_text": "好啊", "option_match": "exact", "allow_end_punctuation": true, "trading_allowed": true, "status": "configured"},
     {"id": "vault.guild_entrance.to_guild", "from": "vault.guild_entrance", "to_map": "guild", "action": "walk_to_entrance", "transfer_seconds": null, "trading_allowed": true, "status": "pending"},
     {"id": "guild.changan_entrance.to_changan", "enabled": true, "from": "guild.changan_entrance", "to_map": "changan", "action": "walk_to_entrance", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},
     {"id": "changan.guild_manager.to_guild", "enabled": true, "from": "changan.guild_manager", "to_map": "guild", "action": "talk_transfer", "option_text": "我要回自己帮派", "option_match": "contains", "transfer_seconds": null, "trading_allowed": true, "status": "configured"},

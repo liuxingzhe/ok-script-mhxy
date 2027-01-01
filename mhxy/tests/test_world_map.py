@@ -50,3 +50,21 @@ def test_portals_named_by_destination():
         for edge in edges:
             if WORLD.points[edge["from"]]["type"] == "portal":
                 assert edge["from"] == f'{source}.{edge["to_map"]}_entrance'
+
+
+def test_lunhuisi_transfer_requires_correct_dialog():
+    from types import SimpleNamespace
+    from mhxy.core.interaction.dialog import transfer_option
+    from mhxy.core.navigation.navigator import Navigator
+
+    (destination, edge), = plan_route("轮回司", "长安城", carrying_ticket=True, allowed=Navigator.routes)
+    assert destination == "长安城" and edge["from"] == "lunhuisi.bai_wuchang"
+    boxes = [SimpleNamespace(name=text, center=lambda y=y: (145, y))
+             for text, y in [("白无常", 217), ("我送你回长安吧。", 250), ("好啊.", 277)]]
+    task = SimpleNamespace(ocr=lambda **kwargs: boxes)
+    assert transfer_option(task, edge) is boxes[-1]
+    boxes[-1].name = "不用了"
+    assert transfer_option(task, edge) is None
+    boxes[-1].name = "好啊"
+    boxes[0].name = "黑无常"
+    assert transfer_option(task, edge) is None

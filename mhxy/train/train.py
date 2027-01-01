@@ -19,13 +19,10 @@ def main():
     if not torch.cuda.is_available():
         raise RuntimeError("当前环境未检测到 CUDA，请选择 GPU 版 PyTorch 解释器")
     print("训练设备", torch.cuda.get_device_name(0))
-    terrain = ROOT / "dataset-terrain" / "data.yaml"
-    if not terrain.is_file():
-        raise FileNotFoundError(terrain)
     trainlabels.main()
     for name, data, epochs, patience, scale in (
         ("npc", trainlabels.TARGET / "data.yaml", 150, 30, 0.2),
-        ("terrain", terrain, 100, 20, 0.1),
+        ("terrain", trainlabels.TERRAIN / "data.yaml", 100, 20, 0.1),
     ):
         # 两个任务均从基础权重开始，不继承上一轮的类别。
         model = YOLO(str(ROOT / "yolo26n.pt"))

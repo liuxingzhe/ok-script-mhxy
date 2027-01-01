@@ -4,6 +4,7 @@
 class 地图:
     长安城 = "changan"
     大唐国境 = "guojing"
+    轮回司 = "lunhuisi"
     地府 = "diyu"
     赤水洲 = "chishui"
     女魃墓 = "nvba"
@@ -26,6 +27,7 @@ class 人物:
     帮派接引人 = "changan.guild_teleporter"
     大唐国境驿站老板 = "guojing.station"
     接引守卫 = "guojing.guard"
+    白无常 = "lunhuisi.bai_wuchang"
     地府商人 = "diyu.merchant"
     地府货商 = "diyu.goods_merchant"
     船夫 = "donghai.boatman"
@@ -50,6 +52,7 @@ class 传送点:
     长安城到大唐国境入口 = "changan.guojing_entrance"
     地府入口 = "guojing.diyu_entrance"
     大唐国境到长安城入口 = "guojing.changan_entrance"
+    轮回司入口 = "diyu.lunhuisi_entrance"
     地府到大唐国境入口 = "diyu.guojing_entrance"
     女魃墓入口 = "chishui.nvba_entrance"
     东海岩洞入口 = "nvba.yandong_entrance"

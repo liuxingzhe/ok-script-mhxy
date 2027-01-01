@@ -9,14 +9,14 @@ from mhxy.core.vision.detector import Vision
 
 
 @pytest.mark.parametrize("pattern,name,cover", [
-    ("npc-v3/capture_0682.png", "对话窗口", (566, 225, 608, 257)),
-    ("npc-v3/capture_0582.png", "交易窗口", (160, 40, 210, 65)),
-    ("npc-v1/*_6_261.png", "地图窗口", None),
-    ("npc-v1/*_99_261.png", "输入窗口", None),
-    ("npc-v1/*_103_261.png", "飞行旗窗口", None),
+    ("npc-v3_capture_0682.png", "对话窗口", (566, 225, 608, 257)),
+    ("npc-v3_capture_0582.png", "交易窗口", (160, 40, 210, 65)),
+    ("npc-v1_*_6_261.png", "地图窗口", None),
+    ("npc-v1_*_99_261.png", "输入窗口", None),
+    ("npc-v1_*_103_261.png", "飞行旗窗口", None),
 ])
 def test_shifted_window(pattern, name, cover):
-    root = Path(__file__).resolve().parents[1] / "train/annotation"
+    root = Path(__file__).resolve().parents[1] / "train/annotation/npc"
     path = next(root.glob(pattern), None)
     if path is None:
         pytest.skip(f"缺少离线截图 {pattern}")
