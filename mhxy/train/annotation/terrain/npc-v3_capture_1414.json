@@ -1,6 +1,8 @@
 {
   "version": "2.5.0",
-  "flags": {},
+  "flags": {
+    "skip_terrain_training": true
+  },
   "shapes": [
     {
       "label": "yandong.donghai_entrance",

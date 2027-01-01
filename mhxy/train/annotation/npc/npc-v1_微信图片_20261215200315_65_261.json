@@ -2,7 +2,33 @@
   "version": "4.3.4",
   "flags": {},
   "checked": false,
-  "shapes": [],
+  "shapes": [
+    {
+      "label": "station",
+      "description": "驿站老板",
+      "points": [
+        [
+          264,
+          142
+        ],
+        [
+          294,
+          142
+        ],
+        [
+          294,
+          218
+        ],
+        [
+          264,
+          218
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
   "imagePath": "npc-v1_微信图片_20261215200315_65_261.png",
   "imageData": null,
   "imageHeight": 480,

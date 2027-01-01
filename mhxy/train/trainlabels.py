@@ -44,6 +44,14 @@ def is_template_label(label):
 
 def split_samples(samples):
     """先覆盖尽可能多的类别，再补足验证集。每个类别至少保留一张训练图。"""
+    # 连拍只放训练集，避免相似画面同时参与训练和验证。
+    thumbs = []
+    for path, _ in samples:
+        image = cv2.imdecode(np.frombuffer(path.read_bytes(), np.uint8), cv2.IMREAD_COLOR)
+        thumbs.append(cv2.resize(image, (32, 24), interpolation=cv2.INTER_AREA).ravel())
+    features = np.asarray(thumbs, dtype=np.float32)
+    distances, _ = cv2.batchDistance(features, features, cv2.CV_32F, normType=cv2.NORM_L1, K=2)
+    similar = {sample[0] for sample, pair in zip(samples, distances) if pair[1] < 3 * features.shape[1]}
     pool = list(samples)
     random.Random(SEED).shuffle(pool)
     remaining = Counter(label for _, boxes in pool for label in {box[0] for box in boxes})
@@ -53,7 +61,7 @@ def split_samples(samples):
         train = []
         for sample in pool:
             labels = {box[0] for box in sample[1]}
-            if (len(val) >= limit or (require_new and labels <= covered)
+            if (sample[0] in similar or len(val) >= limit or (require_new and labels <= covered)
                     or any(remaining[label] <= 1 for label in labels)):
                 train.append(sample)
                 continue
@@ -175,6 +183,8 @@ def build_terrain():
     for path in sorted(source.glob("*.json")):
         split = "val" if path.name.startswith("val_") else "train"
         data = json.loads(path.read_text("utf-8-sig"))
+        if data.get("flags", {}).get("skip_terrain_training"):
+            continue
         image = path.with_suffix(".png")
         if not image.is_file():
             raise FileNotFoundError(image)
