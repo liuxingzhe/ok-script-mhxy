@@ -243,9 +243,9 @@ def test_restart_checks_local_shop_before_following_old_cargo(logs):
 
 @pytest.mark.parametrize("now,prices,expected", [
     (120, {"盐": 5499}, "傲来国"),
-    (120, {"盐": 6500}, "傲来国"),
-    (120, {"盐": 6501, "蜡烛": 1900}, "傲来国"),
-    (120, {"盐": 6501, "蜡烛": 2100}, "长寿村"),
+    (120, {"盐": 5500}, "傲来国"),
+    (120, {"盐": 5501, "蜡烛": 1900}, "傲来国"),
+    (120, {"盐": 5501, "蜡烛": 2100}, "长寿村"),
     (519, {"酒": 4200}, "长寿村"),
     (520, {"酒": 4200}, "傲来国"),
 ])
@@ -258,7 +258,7 @@ def test_pass_aolai_read_only_then_go_changshou(logs):
     task.market.sample_aolai.side_effect = lambda: Market.sample_aolai(task.market)
     save_trade(logs / "trades", 100, "test", "核对", 银票=1200, 持货={"纸钱": 15})
     task.shop.open.return_value = {"盐": 0, "酒": 1}
-    task.shop.quotes.return_value = {"盐": 6501, "酒": 4200}
+    task.shop.quotes.return_value = {"盐": 5501, "酒": 4200}
     with patch.object(ps.Navigator, "_transfer") as move:
         ps.Task._transfer(task, {"from": "aolai.huaguo_entrance"}, "花果山")
         move.assert_called_once()
@@ -283,7 +283,7 @@ def test_survey_crossing_refresh_is_not_a_complete_shelf(logs, monkeypatch, end)
 
     def quote(*args, **kwargs):
         monkeypatch.setattr(clock, "time", lambda: end)
-        return {"盐": 6500 if task.shop.open.call_count == 1 else 5400}
+        return {"盐": 5500 if task.shop.open.call_count == 1 else 5400}
 
     task.shop.quotes.side_effect = quote
     task.npc_vision.captcha.return_value = False
@@ -295,8 +295,11 @@ def test_survey_crossing_refresh_is_not_a_complete_shelf(logs, monkeypatch, end)
     assert price_book(logs / "prices", end, clock.SECOND_REFRESH)["aolai.merchant"]["买价"] == {"盐": 5400}
 
 
-def test_changan_over_limit_then_purchase_diyu_without_empty_departure(logs):
+def test_changan_cached_poor_bid_then_purchase_diyu_without_empty_departure(logs):
     task = mock_task(ticket_id="test")
+    for pid in ("changan.merchant", "changan.goods_merchant"):
+        records.record_price("test", pid, "佛珠", 3500, selling=True)
+    task.trade.trial.side_effect = lambda *a: Trade.trial(task.trade, *a)
     task.market.run.side_effect = lambda *a: Market.run(task.market, *a)
     task.trade.purchase.side_effect = lambda *a: Trade.purchase(task.trade, *a)
     task.market.visit.side_effect = shop_visits([dict(cash=42000, cargo={}, slots={item: i for i, item in enumerate(prices)}, buy=prices, sell={})
@@ -849,7 +852,7 @@ def test_reuse_selected_item(logs):
 
 
 def test_salt_limit_and_same_price_prefer_open_shop():
-    quotes = {"a": {"盐": 6501, "蜡烛": 1800}, "b": {"蜡烛": 1800}}
+    quotes = {"a": {"盐": 5501, "蜡烛": 1800}, "b": {"蜡烛": 1800}}
     assert strategy.buy_offers("傲来国", quotes, "b") == [(1800, "b", "蜡烛"), (1800, "a", "蜡烛")]
     assert strategy.buy_offers("傲来国", {"a": quotes["a"]}) == []
     sales = strategy.compare_sales({"a": {"纸钱": 3200}, "b": {"纸钱": 3200}}, {"纸钱": (3, None)}, "b")
@@ -867,6 +870,93 @@ def test_purchase_changed_cycle_during_walk(logs):
     task.trade.buy.assert_not_called()
     task.shop.close.assert_called_once()
     assert not (logs / "prices/latest.json").exists()
+
+
+@pytest.mark.parametrize("bid,extra", [(2100, True), (2050, False), (1980, False)])
+def test_above_base_trials_one_before_restocking(logs, bid, extra):
+    task = mock_task(ticket_id="test")
+    pid = "changan.merchant"
+    task.trade.trial.side_effect = lambda *args: Trade.trial(task.trade, *args)
+    task.shop.quote.side_effect = lambda item, slot, selling=False: bid if selling else 4100
+    task.shop.state.return_value = 8200, {"武器": (17, 1)}
+    task.trade.buy.side_effect = [8200, 0]
+    view = ShopSnapshot(pid, 120, 12300, {}, {"武器": 1})
+    balance = Trade.purchase(task.trade, "长安城", {pid: {"武器": 4100}}, view)
+    orders = task.trade.buy.call_args_list
+    assert orders[0].kwargs == {"quantity": 1}
+    assert len(orders) == 1 + extra
+    assert balance == (0 if extra else 8200)
+    if extra:
+        assert orders[1].args[3] == 8200
+        assert orders[1].kwargs == {"capacity": 18, "estimate": 4200}
+
+
+def test_large_ticket_compares_margin_and_fills_with_cheaper_goods(logs):
+    task = mock_task(ticket_id="test")
+    pid = "changshou.merchant"
+    prices = {"鹿茸": 8000, "面粉": 3000}
+    bids = {"鹿茸": 4600, "面粉": 1800}
+    task.trade.trial.side_effect = lambda *args: Trade.trial(task.trade, *args)
+    task.shop.quote.side_effect = lambda item, slot, selling=False: (bids if selling else prices)[item]
+    task.shop.state.return_value = 96000, {"鹿茸": (17, 1), "面粉": (16, 1)}
+    task.trade.buy.side_effect = [99000, 96000, 24000, 0]
+    view = ShopSnapshot(pid, 120, 107000, {}, {"鹿茸": 0, "面粉": 1})
+    assert Trade.purchase(task.trade, "长寿村", {pid: prices}, view) == 0
+    orders = task.trade.buy.call_args_list
+    assert [(o.args[1], o.kwargs.get("quantity")) for o in orders] == [
+        ("鹿茸", 1), ("面粉", 1), ("鹿茸", 9), ("面粉", None)]
+    assert orders[-1].kwargs["capacity"] == 8
+
+
+def test_large_ticket_leaves_cash_when_extra_units_reduce_profit(logs):
+    task = mock_task(ticket_id="test")
+    pid = "changshou.merchant"
+    prices = {"鹿茸": 8000, "面粉": 3000}
+    task.trade.trial.return_value = (98000, set(prices), {"鹿茸": 9600, "面粉": 3200})
+    task.shop.quote.return_value = 8000
+    task.trade.buy.return_value = 2000
+    view = ShopSnapshot(pid, 120, 109000, {}, {"鹿茸": 0, "面粉": 1})
+    assert Trade.purchase(task.trade, "长寿村", {pid: prices}, view) == 2000
+    task.trade.buy.assert_called_once_with(pid, "鹿茸", view.slots, 98000, 8000, 120, capacity=17, estimate=9600)
+
+
+@pytest.mark.parametrize("now,refresh", [(20, "01:23"), (82, "01:23"), (120, None), (605, "01:23")])
+def test_no_trial_outside_second_refresh_window(logs, monkeypatch, now, refresh):
+    monkeypatch.setattr(clock, "SECOND_REFRESH", refresh)
+    monkeypatch.setattr(clock, "time", lambda: now)
+    task = mock_task(ticket_id="test")
+    pid = "aolai.merchant"
+    assert not strategy.premium_trial("傲来国", {pid: {"盐": 5800}}, 120000, now, refresh)
+    pair = [(6900, pid, "鹿茸"), (2700, pid, "面粉")]
+    assert not strategy.trial_items("长寿村", pair, 120000, now, refresh)
+    Trade.trial(task.trade, pid, {"盐": 5800}, {"盐": 0}, 120000, now)
+    task.trade.buy.assert_not_called()
+    task.shop.quote.assert_not_called()
+
+
+def test_before_second_refresh_skips_thin_margin_even_for_spare_slots(logs, monkeypatch):
+    monkeypatch.setattr(clock, "time", lambda: 20)
+    task = mock_task(ticket_id="test")
+    pid = "changshou.merchant"
+    view = ShopSnapshot(pid, 20, 100000, {}, {"鹿茸": 0, "面粉": 1})
+    task.shop.quote.return_value = 6900
+    task.trade.buy.return_value = 3400
+    prices = {pid: {"鹿茸": 6900, "面粉": 2950}}
+    assert Trade.purchase(task.trade, "长寿村", prices, view) == 3400
+    task.trade.trial.assert_not_called()
+    task.trade.buy.assert_called_once_with(pid, "鹿茸", view.slots, 100000, 6900, 20)
+
+
+def test_premium_trial_keeps_salt_priority_and_refresh_guard():
+    assert strategy.premium_trial("傲来国", {"a": {"盐": 5501}}, 42000, 120, "01:23") == strategy.Order("a", "盐", 5501, 1)
+    assert not strategy.premium_trial("傲来国", {"a": {"盐": 5500, "酒": 4200}}, 42000, 120, "01:23")
+    for scene, goods in REFERENCE_PRICES.items():
+        item, base = next(iter(goods.items()))
+        quotes = {"高": {item: base+100}, "低": {item: base+50}}
+        assert strategy.premium_trial(scene, quotes, 42000, 120, "01:23") == strategy.Order("低", item, base+50, 1)
+        assert not strategy.premium_trial(scene, quotes, base+50, 120, "01:23")
+        for now in (70, 600):
+            assert not strategy.premium_trial(scene, quotes, 42000, now, "01:23")
 
 
 @pytest.mark.parametrize("cached", [False, True])

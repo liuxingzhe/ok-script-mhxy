@@ -312,7 +312,10 @@ class NpcInteraction:
         self._click_once(ground, ground.name)
         self.sleep(1.5)
 
-    def _target(self, pid, *, portal_destination=None, retry=False, probe=False, walking=False):
+    def _at_landmark(self, pid):
+        return self.npc_vision is not None and self.npc_vision.locate(self.frame, (pid,)) == pid
+
+    def _target(self, pid, *, portal_destination=None, retry=False, probe=False, walking=False, nearby=False):
         """按地点 ID 定位可交互目标，传送入口可额外指定目的地。"""
         scene = WORLD.point_scene[pid]["id"]
         point = WORLD.points[pid]
@@ -321,7 +324,7 @@ class NpcInteraction:
         arrived = stable(lambda: self.in_map(portal_destination))
         source_name = WORLD.point_scene[pid]["name"]
         other_scene = stable(lambda: self.npc_vision.read_scene(self.frame))
-        if not retry and not portal_destination and (walking or WORLD.navigation(pid) != "coordinate"):
+        if not retry and not portal_destination and (nearby or walking or WORLD.navigation(pid) != "coordinate"):
             self.f9_used = False
         can_step = not retry and not probe and not self.f9_used
         hid_stalls = False
@@ -350,6 +353,10 @@ class NpcInteraction:
                     stopped = None
                     return
                 if scene_still(stopped[1], self.frame):
+                    if not far and not self.f9_used and self._at_landmark(pid):
+                        self._hide_players(.4)
+                        stopped = None
+                        return
                     if not far and point["type"] == "npc" and not retry:
                         if named := self._named_npc(point):
                             return named
@@ -417,6 +424,11 @@ class NpcInteraction:
             if isinstance(box, Box) and not probe:
                 if occluded(self.frame, box, portal_destination):
                     box = None
+            if nearby and box is None and not probe and not self.f9_used:
+                if not self.npc_vision.captcha(self.frame) and not self.npc_vision.detect(self.frame, windows_only=True):
+                    self._hide_players(.4)
+                previous = stopped = None
+                return None
             if (not hid_stalls and not probe and (box is None or portal_destination)
                     and stalls_visible(self.frame) and not self.npc_vision.captcha(self.frame)):
                 self.executor.interaction.press_alt_h()

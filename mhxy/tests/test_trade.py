@@ -64,7 +64,7 @@ def test_high_budget_uses_batch_saving(cash, remaining, price, winner):
 
 
 def test_high_budget_enforces_base_for_salt_and_diyu():
-    offers = buy_offers("傲来国", {"a": {"盐": 6501}, "b": {"酒": 3999}}, cash=120000)
+    offers = buy_offers("傲来国", {"a": {"盐": 5501}, "b": {"酒": 3999}}, cash=120000)
     assert offers == [(3999, "b", "酒")]
     quotes = {"a": {"夜明珠": 11000, "纸钱": 2700}}
     assert buy_offers("地府", quotes, cash=140000)[0][2] == "纸钱"
@@ -79,9 +79,9 @@ def test_basket_prefers_higher_profit_over_full_load():
 
 
 def test_salt_limit_includes_destination_bonus_without_changing_base():
-    order, = purchase_basket("傲来国", [(6500, "店", "盐")], 42000, 19)
-    assert order.quantity == 6
-    assert not purchase_basket("傲来国", [(6501, "店", "盐")], 42000, 19)
+    order, = purchase_basket("傲来国", [(5500, "店", "盐")], 42000, 19)
+    assert order.quantity == 7
+    assert not purchase_basket("傲来国", [(5501, "店", "盐")], 42000, 19)
 
 
 def test_aolai_profit_beats_filling_all_slots():
@@ -92,9 +92,19 @@ def test_aolai_profit_beats_filling_all_slots():
 def test_basket_uses_profit_before_spend_and_rechecks_estimates():
     offers = [(3500, "a", "扇子"), (3700, "b", "武器"), (7000, "b", "佛珠")]
     order, = purchase_basket("长安城", offers, 7400, 2)
-    assert (order.item, order.total) == ("武器", 7400)
-    order, = purchase_basket("长安城", offers, 7400, 2, {"扇子": 4000})
     assert (order.item, order.total) == ("扇子", 7000)
+    order, = purchase_basket("长安城", offers, 7400, 2, {"武器": 4200})
+    assert (order.item, order.total) == ("武器", 7400)
+
+
+def test_before_second_refresh_compares_batch_profit_and_skips_thin_margin():
+    offers = [(2700, "店", "面粉"), (6900, "店", "鹿茸")]
+    order, = purchase_basket("长寿村", offers, 140000, 19, before_second=True)
+    assert (order.item, order.quantity) == ("鹿茸", 19)
+    thin = [(2950, "店", "面粉"), (7450, "店", "鹿茸")]
+    assert not purchase_basket("长寿村", thin, 140000, 19, before_second=True)
+    order, = purchase_basket("长安城", [(6950, "店", "佛珠")], 42000, 19, before_second=True)
+    assert order.quantity == 6  # 去傲来有加成
 
 
 def test_purchase_keeps_current_shop_on_tie_and_skips_unprofitable_trial():
@@ -106,7 +116,7 @@ def test_purchase_keeps_current_shop_on_tie_and_skips_unprofitable_trial():
     assert (order.item, order.quantity) == ("酒", 2)
 
 
-def test_best_basket_matches_exhaustive_quantity_profit_and_spend():
+def test_best_basket_matches_exhaustive_profit_and_quantity():
     prices = (9, 6, 4, 2)
     gains = (5, 4, 4, 1)
     limits = (1, 2, 2, 4)
@@ -119,7 +129,8 @@ def test_best_basket_matches_exhaustive_quantity_profit_and_spend():
         assert all(0 < o.quantity <= limits[int(o.item)] for o in orders)
         actual = (sum(o.quantity*gains[int(o.item)] for o in orders), sum(o.quantity for o in orders),
                   sum(o.total for o in orders))
-        assert actual == max(s for s in scores if s[1] <= capacity and s[2] <= cash)
+        assert (actual[0], actual[1], -actual[2]) == max(
+            (gain, count, -cost) for gain, count, cost in scores if count <= capacity and cost <= cash)
 
 
 def test_trial_requires_same_shop_time_and_cash_to_add_more():

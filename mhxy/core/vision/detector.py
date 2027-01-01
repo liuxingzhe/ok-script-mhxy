@@ -5,9 +5,10 @@ from threading import Lock
 import cv2
 import numpy as np
 
-from mhxy.config.npc_labels import NPC_NAMES
+from mhxy.config.npc_labels import NPC_IDS, NPC_NAMES
 from mhxy.config.device import ASSETS, TITLE_OFFSET, WINDOW
 from mhxy.core.interaction.click import DIALOG
+from mhxy.core.vision.landmarks import nearby_landmark
 from mhxy.core.vision.scene import map_coordinates, map_label, terrain_frame
 from mhxy.core.vision.templates import template, template_group
 from mhxy.core.vision.window import shop_origin, window_hits
@@ -67,6 +68,7 @@ class Vision:
         self._window = _FrameResult()
         self._panels = _FrameResult()
         self._hits = _FrameResult()
+        self._terrain_hits = _FrameResult()
         self._text_cache = _FrameResult()
         self._map_label = _FrameResult()
         self._location = _FrameResult()
@@ -76,8 +78,10 @@ class Vision:
         """延迟加载本地 NPC 检测权重。"""
         from ultralytics import YOLO
         model = YOLO(str(ASSETS / "models" / "best.pt"))
-        if set(model.names.values()) != set(NPC_NAMES):
-            raise ValueError("NPC 模型类别不符，请用 train.py 训练的英文 NPC 权重更新 assets/models/best.pt")
+        names = {i: NPC_IDS.get(name, name) for i, name in model.names.items()}
+        if sorted(names.values()) != sorted(NPC_NAMES):
+            raise ValueError("NPC 模型类别不符，请检查 assets/models/best.pt")
+        model.model.names = names
         return model
 
     def warmup_yolo(self):
@@ -95,12 +99,30 @@ class Vision:
     @cached_property
     def terrain_model(self):
         """仅在请求地形检测时加载独立权重。"""
+        path = ASSETS / "models" / "terrain.pt"
+        if not path.is_file():
+            return None
         from ultralytics import YOLO
-        return YOLO(str(ASSETS / "models" / "terrain.pt"))
+        return YOLO(str(path))
 
     def detect_terrain(self, frame):
         """地形框仅用于判断位置，不能作为 NPC 点击框。"""
-        return self._detect(terrain_frame(frame), terrain=True)
+        if self.terrain_model is None:
+            return []
+        hits = self._terrain_hits.get(frame, lambda f: self._detect(terrain_frame(f), terrain=True))
+        return [hit.copy() for hit in hits]
+
+    def locate(self, frame, candidates):
+        """调用方已核对地图。地形冲突时不猜测地点，漏检时再查静态地标。"""
+        if self.detect(frame, windows_only=True):
+            return None
+        places = {hit["name"] for hit in self.detect_terrain(frame)}
+        if not places:
+            return nearby_landmark(frame, candidates)
+        if len(places) == 1:
+            pid = places.pop()
+            if pid in candidates:
+                return pid
 
     def _detect(self, frame, *, terrain=False):
         """推理场景目标，保留模型的英文类别 ID。"""

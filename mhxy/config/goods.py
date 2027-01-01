@@ -29,17 +29,21 @@ TRAVEL_SECONDS = {
 }
 
 TICKET_GOAL = 150000  # 白虎任务要求的银票金额（两）
-SALT_MAX_PRICE = 6500  # 傲来盐直购上限，含上限
+SALT_MAX_PRICE = 5500  # 傲来盐直购线，超过后先试价
 CAPACITY = 19  # 跑商可携带的商品件数上限
 # 每十分钟内的分:秒。例如 "05:10" 对应 11:05:10、11:15:10 ……
 SECOND_REFRESH = "01:23"
 SHOP_TRAVEL_SECONDS = 35  # 从关窗到另一家开店的预估时间，按实际路线耗时调整。
 RUSH_SELL_PERCENT = 125  # 临近刷新时，达到商品基准价的这个百分比就优先卖出。
 TRIAL_GAP_PERCENT = 5  # 二刷后，低于基准价的同店商品与首选商品的折扣最多相差 5 个百分点。
+PRE_REFRESH_MIN_RETURN = 5  # 二刷前，预计单件利润占买价的最低百分比，含目的地加成。
 
 
-def can_buy(scene: str, item: str, price: int) -> bool:
-    """傲来盐使用含边界的直购上限，其他货物须低于基准价。"""
-    if scene == "傲来国" and item == "盐":
-        return type(price) is int and 0 < price <= SALT_MAX_PRICE
-    return type(price) is int and 0 < price < REFERENCE_PRICES.get(scene, {}).get(item, 0)
+def can_buy(scene: str, item: str, price: int, *, estimate=None, trial=False) -> bool:
+    """超过直购范围只允许单件试价或按实测估价追加。"""
+    base = REFERENCE_PRICES.get(scene, {}).get(item)
+    if not base or type(price) is not int or price <= 0:
+        return False
+    if trial or estimate is not None:
+        return trial or price < estimate
+    return price <= SALT_MAX_PRICE if item == "盐" else price < base

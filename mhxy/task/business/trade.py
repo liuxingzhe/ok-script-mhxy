@@ -14,7 +14,7 @@ from mhxy.task.business import clock
 from mhxy.task.business.records import folder_for, price_book, record_price, save_trade
 from mhxy.task.business.route import sale_market
 from mhxy.task.business.shop import ShopSnapshot, cargo_slots, holdings, selected_price, shop_numbers
-from mhxy.task.business.strategy import buy_offers, purchase_basket, rush_sale, trial_items
+from mhxy.task.business.strategy import buy_offers, premium_trial, purchase_basket, rush_sale, trial_items, trial_window
 
 
 def select_max(task, origin, *, selling=False):
@@ -124,6 +124,8 @@ class Trade:
     def trial(self, pid, prices, slots, cash, quoted_at):
         """同店各买一件，留在包里随货运走。右侧只读取单价。"""
         task = self.task
+        if not clock.order_valid(quoted_at) or not trial_window(clock.time(), clock.SECOND_REFRESH, len(prices)):
+            return cash, set(), None
         book = price_book(folder_for("prices"), quoted_at, clock.SECOND_REFRESH, selling=True)
         bids = book.get(pid, {}).get("卖价", {})
         bought = set()
@@ -167,14 +169,18 @@ class Trade:
         compare = not cargo
         estimates = {}
         expected = set(cargo)
-        while offers:
+        before_second = clock.phase(quoted_at, 0, clock.SECOND_REFRESH) == "二刷前"
+        probe = premium_trial(scene, shelves, cash, quoted_at, clock.SECOND_REFRESH) if compare else None
+        while offers or probe:
             capacity = CAPACITY - purchased
-            basket = purchase_basket(scene, offers, cash, capacity, estimates)
+            basket = [probe] if probe else purchase_basket(
+                scene, offers, cash, capacity, estimates, before_second=before_second)
             if not basket:
                 break
             order = next((o for o in basket if o.merchant == active), basket[0])
             pid, item, price = order.merchant, order.item, order.price
-            offers.remove((price, pid, item))
+            if not probe:
+                offers.remove((price, pid, item))
             if not clock.order_valid(quoted_at):
                 if active:
                     task.shop.close()
@@ -191,15 +197,25 @@ class Trade:
                     return None
                 if balance != cash:
                     cash = balance
-                    offers.insert(0, (price, pid, item))
+                    if probe:
+                        probe = premium_trial(scene, shelves, cash, quoted_at, clock.SECOND_REFRESH)
+                    else:
+                        offers.insert(0, (price, pid, item))
                     continue
             if cash >= TICKET_GOAL:
                 save_trade(folder_for("trades"), clock.time(), task.ticket_id, "核对",
                            地图=scene, 商人ID=pid, 银票=cash)
                 break
+            trial = {item: price} if probe else {}
+            probe = None
             if item not in slots or cash < price:
                 continue
-            trial = trial_items(scene, [(price, pid, item), *offers], cash, quoted_at, clock.SECOND_REFRESH) if compare else {}
+            if compare:
+                rows = [(price, pid, item), *offers]
+                if trial:
+                    rows.extend((p, pid, k) for k, p in shelves[pid].items()
+                                if k != item and k in slots and can_buy(scene, k, p, trial=True))
+                trial = trial_items(scene, rows, cash, quoted_at, clock.SECOND_REFRESH) or trial
             compare = False
             if trial:
                 cash, bought, estimates = self.trial(pid, trial, slots, cash, quoted_at)
@@ -208,6 +224,12 @@ class Trade:
                 if estimates is None or not clock.order_valid(quoted_at):
                     task.shop.close()
                     return cash if bought else None
+                if item == "盐" and estimates[item] <= price:
+                    task.log_info(f"盐估价 {estimates[item]} 不高于买价 {price}，不追加，改看本店其他商品")
+                    rest = {k: slot for k, slot in slots.items() if k != item}
+                    prices = task.shop.quotes(rest, pid, since=quoted_at) if rest else {}
+                    offers = [(p, pid, k) for k, p in prices.items()]
+                    continue
                 offers = [(trial[k], pid, k) for k in trial] + [row for row in offers if row[2] not in trial]
                 continue
             live = task.shop.quote(item, slots[item])
@@ -215,7 +237,7 @@ class Trade:
                 task.shop.close()
                 return cash if expected else None
             record_price(task.ticket_id, pid, item, live, since=quoted_at)
-            if not can_buy(scene, item, live) or live > price:
+            if not can_buy(scene, item, live, estimate=estimates.get(item)) or live > price:
                 task.log_info(f"{item}报价 {price}，现价 {live}，跳过涨价商品")
                 continue
             if live < price:
@@ -224,6 +246,8 @@ class Trade:
             task.log_info(f"本批计划 {[(o.item, o.quantity) for o in basket]}，预计余票 {cash-sum(o.total for o in basket)}")
             # 只有需要为其他商品保留预算时才手动填数量。
             options = {"capacity": capacity} if purchased else {}
+            if not can_buy(scene, item, live):
+                options["estimate"] = estimates[item]
             if order.quantity < min(capacity, cash // live):
                 options["quantity"] = order.quantity
             balance = self.buy(pid, item, slots, cash, live, quoted_at, **options)
@@ -244,10 +268,11 @@ class Trade:
             task.shop.close()
         return cash
 
-    def buy(self, pid, item, slots, cash, price, quoted_at, *, quantity=None, capacity=CAPACITY):
+    def buy(self, pid, item, slots, cash, price, quoted_at, *, quantity=None, capacity=CAPACITY, estimate=None):
         """核对买入单后只提交一次。quantity 用于试买和需要预留预算的混合采购。"""
         task = self.task
-        if not can_buy(WORLD.point_scene[pid]["name"], item, price) or price > cash:
+        trial = quantity == 1 and trial_window(quoted_at, clock.SECOND_REFRESH)
+        if not can_buy(WORLD.point_scene[pid]["name"], item, price, estimate=estimate, trial=trial) or price > cash:
             return None
         origin = shop_origin(frame=task.frame)
         if origin is None:
