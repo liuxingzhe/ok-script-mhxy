@@ -87,7 +87,11 @@ def test_tab_projection_against_hover(name, scene, coord):
     assert read_hover(frame, tip) == coord
     assert max(abs(a-b) for a, b in zip(panel.project(*coord), tip)) <= 2
     for point in WORLD.scene(scene)["points"]:
-        panel.project(*WORLD.position(point["id"]))
+        if point["position_status"] == "verified":
+            panel.project(*WORLD.position(point["id"]))
+        else:
+            with pytest.raises(ValueError, match="地点坐标未确认"):
+                WORLD.position(point["id"])
 
 
 def test_diyu_entrance_reads_label_but_keeps_calibrated_ring():
@@ -464,6 +468,12 @@ def test_every_point_can_approach_without_player_coordinates(pid):
     nav._target = Mock()
     key = pid.split(".")[0]
     scene = WORLD.scene(key)
+    if scene["supports_tab_map"] and WORLD.points[pid]["position_status"] != "verified":
+        with pytest.raises(ValueError, match="地点坐标未确认"):
+            nav._approach(pid)
+        assert not nav.walker.mock_calls
+        nav._target.assert_not_called()
+        return
     assert nav._approach(pid) is nav._target.return_value
     if not scene["supports_tab_map"]:
         assert not nav.walker.mock_calls
@@ -727,6 +737,24 @@ def test_no_tab_entrance_retries_only_before_press(sent):
         nav._click_once.side_effect = [TargetChanged("尚未发送"), None]
         nav._transfer(edge, "长安城")
         assert [c.args[0].x for c in nav._click_once.call_args_list] == [400, 402]
+
+
+def test_portal_landmark_skips_tab_but_still_requires_ring():
+    nav = Navigator()
+    nav.frame = np.zeros((480, 640, 3), np.uint8)
+    nav.npc_vision = Mock()
+    pid = "aolai.huaguo_entrance"
+    nav.npc_vision.locate.return_value = pid
+    nav.in_map = Mock(return_value=True)
+    nav._near_portal = Mock(return_value=False)
+    nav.executor, nav.walker = Mock(), Mock()
+    nav._target = Mock(return_value=True)  # 等光圈时已经过图
+    nav.click_target = Mock()
+    edge = next(e for e in WORLD.links["aolai"] if e["from"] == pid)
+    nav._transfer(edge, "花果山")
+    nav._target.assert_called_once_with(pid, portal_destination="花果山", nearby=True)
+    nav.walker.start_walk.assert_not_called()
+    nav.click_target.assert_not_called()
 
 
 @pytest.mark.parametrize("same_scene, captcha", [(False, False), (True, True)])

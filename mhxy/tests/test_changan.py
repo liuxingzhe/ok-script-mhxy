@@ -510,6 +510,7 @@ def test_current_cheapest_shop_uses_max_when_stock_digits_missing(count):
 def test_purchase_maximizes_profit_then_quantity(cash, expected, balances):
     task = mock_task()
     offers = {"a": {"纸钱": 2900, "夜明珠": 6100}}
+    task.trade.trial.return_value = (cash, set(), {"夜明珠": 8000, "纸钱": 3000})
     task.shop.open.return_value = {"纸钱": 1, "夜明珠": 2}
     task.shop.state.return_value = cash, {}
     task.shop.quote.side_effect = lambda item, slot: offers["a"][item]
@@ -517,6 +518,10 @@ def test_purchase_maximizes_profit_then_quantity(cash, expected, balances):
     with patch("mhxy.task.business.clock.time", return_value=100):
         assert Trade.purchase(task.trade, "地府", offers, ShopSnapshot(None, 100, cash, {}, {})) == balances[-1]
     assert [call.args[1] for call in task.trade.buy.call_args_list] == expected
+    if cash == 115900:
+        assert task.trade.trial.call_args.args[1] == offers["a"]
+    else:
+        task.trade.trial.assert_not_called()
 
 
 def test_shelf_fast_path_reads_twice_without_full_ocr():

@@ -24,5 +24,28 @@ def test_terrain_mask(monkeypatch, opened, top):
     vision.terrain_model = Mock()
     vision.terrain_model.predict.return_value = [SimpleNamespace(boxes=SimpleNamespace(data=np.empty((0, 6))))]
     assert vision.detect_terrain(frame) == []
+    assert vision.detect_terrain(frame) == []
+    vision.terrain_model.predict.assert_called_once()
     np.testing.assert_array_equal(masked, vision.terrain_model.predict.call_args.args[0])
     assert "model" not in vars(vision)
+
+
+def test_locate_only_uses_unique_expected_place(monkeypatch, tmp_path):
+    vision = Vision()
+    frame = np.zeros((480, 640, 3), np.uint8)
+    shops = ("aolai.merchant", "aolai.goods_merchant")
+    monkeypatch.setattr("mhxy.core.vision.detector.ASSETS", tmp_path)
+    fallback = Mock(return_value=shops[1])
+    monkeypatch.setattr("mhxy.core.vision.detector.nearby_landmark", fallback)
+    vision.detect = Mock(return_value=[])
+    assert vision.locate(frame, shops) == shops[1]
+    vision.detect_terrain = Mock(return_value=[{"name": shops[0]}])
+    assert vision.locate(frame, shops) == shops[0]
+    assert vision.locate(frame, shops[1:]) is None
+    vision.detect_terrain.return_value.append({"name": shops[1]})
+    assert vision.locate(frame, shops) is None
+    vision.detect.return_value = [{"name": "地图窗口"}]
+    vision.detect_terrain.reset_mock()
+    assert vision.locate(frame, shops) is None
+    vision.detect_terrain.assert_not_called()
+    fallback.assert_called_once()

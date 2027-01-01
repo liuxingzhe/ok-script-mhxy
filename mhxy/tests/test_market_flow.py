@@ -116,14 +116,14 @@ def test_first_shop_is_cheaper_reopen_only_to_complete_it(task):
     low, high = "aolai.merchant", "aolai.goods_merchant"
     task.shop.open.side_effect = lambda pid: ({"帽子": 0, "酒": 1, "蜡烛": 2, "盐": 3} if pid == low
                                               else {"帽子": 0, "酒": 1, "蜡烛": 2})
-    task.shop.quote.side_effect = [6501, 2755, 3100, 3672, 1536]
+    task.shop.quote.side_effect = [43000, 2755, 3100, 3672, 1536]
     task.trade.purchase = Mock(return_value=100)
     task.market.run("aolai", "长寿村")
     assert [c.args[0] for c in task.shop.open.call_args_list] == [low, high, low]
     assert [c.args[0] for c in task.shop.quote.call_args_list] == ["盐", "帽子", "帽子", "酒", "蜡烛"]
     _, shelves, view = task.trade.purchase.call_args.args
     assert view.merchant == low and not shelves[high]
-    assert shelves[low] == {"盐": 6501, "帽子": 2755, "酒": 3672, "蜡烛": 1536}
+    assert shelves[low] == {"盐": 43000, "帽子": 2755, "酒": 3672, "蜡烛": 1536}
 
 
 def test_equal_sample_cannot_choose_shop(task):
@@ -177,15 +177,18 @@ def test_sold_out_sample_sells_in_current_shop_without_reopening(task):
 
 
 @pytest.mark.parametrize("nearby", ["changshou.merchant", "changshou.goods_merchant"])
-def test_start_with_nearby_shop_and_purchase_without_another_trip(task, nearby):
+def test_start_with_nearby_shop_and_purchase_without_another_trip(task, nearby, monkeypatch):
+    monkeypatch.setattr(clock, "SECOND_REFRESH", "01:23")
     task.nearby_shop = Mock(return_value=nearby)
     task.shop.open.return_value = {"面粉": 0, "符": 1}
-    task.trade.buy = Mock(return_value=200)
-    task.shop.quote.side_effect = [3267, 2800, 5500, 2800]
+    task.trade.buy = Mock(side_effect=[36500, 100])
+    task.shop.state.side_effect = [(42000, {}), (42000, {}), (36500, {"符": (17, 1)})]
+    task.shop.quote.side_effect = [3267, 2800, 5500, 5500, 2500, 2800]
     task.market.run("changshou", "傲来国")
     assert task.shop.open.call_args_list[0].args == (nearby,)
     assert task.shop.open.call_count == 2
-    task.trade.buy.assert_called_once()
+    assert [c.args[1] for c in task.trade.buy.call_args_list] == ["符", "面粉"]
+    assert task.trade.buy.call_args_list[0].kwargs == {"quantity": 1}
     assert task.trade.buy.call_args.args[:2] == (task.shop.open.call_args.args[0], "面粉")
 
 
@@ -194,26 +197,31 @@ def test_salt_at_limit_skips_cached_cheaper_shop(task):
     records.record_quotes(task.ticket_id, 120, pid, {"帽子": 3900, "盐": 5200}, {})
     records.record_quotes(task.ticket_id, 120, "aolai.goods_merchant", {"帽子": 2900}, {})
     task.shop.open.return_value = {"帽子": 0, "盐": 1}
-    task.shop.quote.return_value = 6500
-    task.trade.buy = Mock(return_value=3000)
+    task.shop.quote.return_value = 5500
+    task.trade.buy = Mock(return_value=3500)
     task.market.run("aolai", "长寿村")
     task.shop.open.assert_called_once_with(pid)
     task.shop.quote.assert_called_once_with("盐", 1)
-    task.trade.buy.assert_called_once_with(pid, "盐", task.shop.open.return_value, 42000, 6500, 120)
+    task.trade.buy.assert_called_once_with(pid, "盐", task.shop.open.return_value, 42000, 5500, 120)
     task.shop.close.assert_called_once()
 
 
-def test_live_salt_above_limit_overrides_cached_deal(task):
+@pytest.mark.parametrize("bid,restock", [(3100, "盐"), (2700, "帽子")])
+def test_live_salt_above_limit_overrides_cached_deal(task, bid, restock, monkeypatch):
+    monkeypatch.setattr(clock, "SECOND_REFRESH", "01:23")
     pid = 人物.傲来商人
     records.record_quotes(task.ticket_id, 120, pid, {"帽子": 3000, "盐": 5200}, {})
     records.record_quotes(task.ticket_id, 120, "aolai.goods_merchant", {"帽子": 3290}, {})
     task.shop.open.return_value = {"帽子": 0, "盐": 1}
-    task.shop.quote.return_value = 6501
-    task.trade.buy = Mock()
-    task.trade.purchase = Mock(return_value=700)
+    task.shop.state.side_effect = [(42000, {}), (36499, {"盐": (17, 1)})]
+    task.shop.quote.side_effect = [5501, 5501, bid, 5501 if restock == "盐" else 3000]
+    task.trade.buy = Mock(side_effect=[36499, 3493 if restock == "盐" else 499])
     task.market.run("aolai", "长寿村")
-    task.trade.buy.assert_not_called()
-    assert task.trade.purchase.call_args.args[1][pid]["盐"] == 6501
+    task.shop.open.assert_called_once_with(pid)
+    first, second = task.trade.buy.call_args_list
+    assert first.args[1] == "盐" and first.kwargs == {"quantity": 1}
+    assert second.args[1] == restock and second.args[3] == 36499
+    assert second.kwargs["capacity"] == 18
 
 
 def test_sell_then_buy_salt_in_open_window(task):
@@ -222,12 +230,12 @@ def test_sell_then_buy_salt_in_open_window(task):
     task.shop.open.return_value = slots
     task.shop.state.return_value = (500, {"棉布": (16, 15)})
     task.trade.sell = Mock(return_value=shop.ShopSnapshot(pid, 120, 42000, {}, slots))
-    task.trade.buy = Mock(return_value=3000)
-    task.shop.quote.side_effect = [3100, 2800, 6500]
+    task.trade.buy = Mock(return_value=3500)
+    task.shop.quote.side_effect = [3100, 2800, 5500]
     task.market.run("aolai", None)
     task.trade.sell.assert_called_once()
     assert task.shop.open.call_count == 2
-    task.trade.buy.assert_called_once_with(pid, "盐", slots, 42000, 6500, 120)
+    task.trade.buy.assert_called_once_with(pid, "盐", slots, 42000, 5500, 120)
 
 
 @pytest.mark.parametrize("scene", SELL_TO)

@@ -4,9 +4,9 @@ from fractions import Fraction
 
 from mhxy.config.goods import (
     BONUS_PERCENT, CAPACITY, REFERENCE_PRICES, RUSH_SELL_PERCENT, SELL_TO, TICKET_GOAL, TRIAL_GAP_PERCENT,
-    EXCLUSIVE_GOODS, can_buy,
+    EXCLUSIVE_GOODS, PRE_REFRESH_MIN_RETURN, can_buy,
 )
-from mhxy.task.business.clock import phase, until_refresh
+from mhxy.task.business.clock import phase
 
 
 @dataclass(frozen=True)
@@ -99,23 +99,61 @@ def lowest_offers(offers):
     return lowest
 
 
+def trial_window(now, refresh, count=1):
+    """仅使用二刷后新开的窗口，给试买、核价和追加留出时间。"""
+    seconds = 15 + 10 * count
+    return phase(now, seconds, refresh) == "二刷后"
+
+
+def premium_trial(scene, shelves, cash, now, refresh):
+    """优先试特产，预算充足看单价，普通预算看相对溢价。"""
+    if not trial_window(now, refresh):
+        return None
+    high = higher_shop(shelves)
+    base = REFERENCE_PRICES[scene]
+    choices = []
+    for pid, prices in shelves.items():
+        if pid == high:
+            continue
+        for item, price in prices.items():
+            if not can_buy(scene, item, price, trial=True):
+                continue
+            if item == "盐" and price <= cash and can_buy(scene, item, price):
+                return None
+            if not can_buy(scene, item, price) and 2 * price <= cash:
+                choices.append(Order(pid, item, price, 1))
+    full = cash >= CAPACITY * min(base.values())
+    return min(choices, key=lambda o: (-BONUS_PERCENT.get((o.item, SELL_TO[scene]), 0),
+                                       -o.price if full else 0,
+                                       o.price / base[o.item]), default=None)
+
+
 def trial_items(scene, offers, cash, now, refresh):
-    """只比较同店低于基准价且折扣接近的商品。"""
-    if not offers or phase(now, 0, refresh) != "二刷后":
+    """银票充足时比较高单价与高差价商品，普通预算只比较折扣接近的商品。"""
+    if not offers:
         return {}
     first, shop, item = offers[0]
     base = REFERENCE_PRICES[scene]
-    if item == "盐" or first >= base[item]:
+    if item == "盐":
+        return {}
+    lowest = lowest_offers(offers)
+    if cash >= CAPACITY * min(base.values()) and trial_window(now, refresh, 2):
+        others = [(p, k) for k, (p, pid) in lowest.items()
+                  if pid == shop and k not in (item, "盐") and first + p + max(first, p) <= cash]
+        if others:
+            # 首选已是高单价时，拿预计单件差价最大的另一款对照。
+            price, name = max(others, key=lambda row: (row[0] if row[0] > first else 0, base[row[1]] - row[0]))
+            return {item: first, name: price}
+    if first >= base[item]:
         return {}
     ratio = Fraction(first, base[item])
     gap = Fraction(TRIAL_GAP_PERCENT, 100)
-    lowest = lowest_offers(offers)
     prices = {name: price for price, pid, name in offers
               if pid == shop and price == lowest[name][0] and price < base[name]
               and abs(Fraction(price, base[name]) - ratio) <= gap}
     cost = sum(prices.values())
     if (len(prices) < 2 or cost + max(prices.values()) > cash
-            or until_refresh(now) <= 15 + 10 * len(prices)):
+            or not trial_window(now, refresh, len(prices))):
         return {}
     return prices
 
@@ -142,28 +180,31 @@ def candidate(shop, item, price, limit, estimate, bonus):
             "金额上限": limit * price, "加成%": bonus, "参考差价": gain}
 
 
-def purchase_basket(scene, offers, cash, capacity, estimates=None):
+def purchase_basket(scene, offers, cash, capacity, estimates=None, *, before_second=False):
     """实地采购优先使用试买估价，未试买的商品按基准价估算收益。"""
-    values = REFERENCE_PRICES[scene] | (estimates or {})
+    estimates = estimates or {}
+    values = REFERENCE_PRICES[scene] | estimates
     valid = ((price, shop, item) for price, shop, item in offers
-             if can_buy(scene, item, price) and price <= cash)
+             if can_buy(scene, item, price, estimate=estimates.get(item)) and price <= cash)
     candidates = [
         candidate(shop, item, price, capacity, values[item], BONUS_PERCENT.get((item, SELL_TO[scene]), 0))
         for item, (price, shop) in lowest_offers(valid).items()
-        if item not in (estimates or {}) or price < values[item]
     ]
+    if before_second:
+        candidates = [row for row in candidates
+                      if row["参考差价"] * 100 >= row["单价"] * PRE_REFRESH_MIN_RETURN]
     return best_basket(candidates, cash, capacity)
 
 
 def best_basket(candidates, cash, capacity):
-    """最多四种货、19 件。依次最大化参考总差价、件数、投入金额。"""
+    """最大化整批预计利润，同利润优先多带货，再选成本低的方案。"""
     best = (0, 0, 0)
     quantities = ()
 
     def search(index, cost, count, profit, amounts):
         nonlocal best, quantities
         if index == len(candidates) or count == capacity:
-            score = profit, count, cost
+            score = profit, count, -cost
             if score > best:
                 best, quantities = score, amounts
             return

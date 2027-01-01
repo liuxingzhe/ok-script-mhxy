@@ -361,6 +361,23 @@ def test_merchant_dialog_wait_is_short(npc):
     assert npc.wait_until.call_args.kwargs["time_out"] == 2.5
 
 
+def test_landmark_reveals_target_before_using_new_box(npc, monkeypatch):
+    del npc._target
+    target = Box(210, 160, 40, 80)
+    npc._npc = Mock(side_effect=[None, None, target, target])
+    monkeypatch.setattr("mhxy.core.interaction.npc.stalls_visible", lambda frame: True)
+
+    def wait(check, **kwargs):
+        for _ in range(3):
+            assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target("aolai.station", nearby=True) is target
+    assert [c[0] for c in npc.executor.interaction.method_calls] == ["press_f9", "press_alt_h"]
+    npc.click.assert_not_called()
+
+
 def test_station_hidden_by_stalls_then_players(npc, monkeypatch):
     del npc._target
     npc.frame = np.random.default_rng(4).integers(0, 255, npc.frame.shape, dtype=np.uint8)

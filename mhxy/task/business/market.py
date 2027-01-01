@@ -11,7 +11,7 @@ from mhxy.task.business.records import (
 from mhxy.task.business.route import RETURN_MARKETS, sale_market
 from mhxy.task.business.shop import ShopSnapshot, holdings
 from mhxy.task.business.strategy import (
-    compare_prices, compare_sales, first_shop, higher_shop, preferred_seller, rush_sale,
+    compare_prices, compare_sales, first_shop, higher_shop, preferred_seller, rush_sale, trial_window,
 )
 
 
@@ -33,7 +33,9 @@ def _begin(task, buying, opened):
 def _salt_available(view):
     price = view.buy.get("盐")
     return (view.merchant == 人物.傲来商人 and not view.cargo and "盐" in view.slots
-            and can_buy("傲来国", "盐", price) and price <= view.cash)
+            and can_buy("傲来国", "盐", price, trial=True) and price <= view.cash
+            and (can_buy("傲来国", "盐", price)
+                 or (2 * price <= view.cash and trial_window(view.opened_at, clock.SECOND_REFRESH))))
 
 
 def _record_state(ticket, scene, now, view):
@@ -167,7 +169,7 @@ class Market:
                 if (not by_shelf and market["name"] not in RETURN_MARKETS) or not stock or urgent:
                     return view
             elif pid == 人物.傲来商人 and "盐" in stock and compare_with is not None:
-                # 实读盐价并保持选中，合适就交给原窗最大数量下单。
+                # 先读盐价，原窗直购或试一件。
                 price = task.shop.quote("盐", stock["盐"])
                 record_price(task.ticket_id, pid, "盐", price, since=started)
                 view.buy["盐"] = price
@@ -251,7 +253,7 @@ def _compare(market, key, destination, opened):
     def choose_first():
         shelf = book.get(人物.傲来商人, {}).get("买价", {})
         if destination and key == 地图.傲来国 and (
-                not shelf or can_buy(scene, "盐", shelf.get("盐"))
+                not shelf or "盐" in shelf
                 or (人物.傲来商人 in partial and "盐" not in shelf)):
             return 人物.傲来商人
         return opened.merchant if opened else first_shop(*shops, book, not destination, state, nearby)
@@ -340,6 +342,12 @@ def _compare(market, key, destination, opened):
                 break
             if direct:
                 price = view.buy["盐"]
+                if not can_buy(scene, "盐", price):
+                    task.log_info(f"盐单价 {price}，先试一件核对回收价")
+                    balance = task.trade.purchase(scene, {pid: {"盐": price}}, view)
+                    if balance is None:
+                        return REQUOTE
+                    return None if balance < view.cash else {}
                 task.log_info(f"盐单价 {price}，按最大数量买入，成交后直去长寿村")
                 balance = task.trade.buy(pid, "盐", view.slots, view.cash, price, view.opened_at)
                 task.shop.close()

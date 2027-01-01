@@ -9,7 +9,6 @@ from mhxy.core.interaction.dialog import transfer_option
 from mhxy.core.interaction.npc import NpcInteraction, trace_task
 from mhxy.core.navigation.world import WORLD, is_merchant
 from mhxy.core.recovery import InteractionTimeout, NavigationBlocked, TargetChanged, recover
-from mhxy.core.vision.landmarks import nearby_landmark
 from mhxy.core.vision.scene import diyu_entrance_visible
 from ok.feature.Box import Box
 
@@ -77,7 +76,8 @@ class Navigator(NpcInteraction):
             for pid in shops:
                 if max(abs(a-b) for a, b in zip(pos[1:], WORLD.position(pid))) <= 10:
                     return pid
-        if pid := nearby_landmark(self.frame, shops):
+        pid = self.npc_vision.locate(self.frame, shops)
+        if pid in shops:
             return pid
         return next((p for p in shops if self._npc(WORLD.points[p]["name"], "merchant")), None)
 
@@ -128,8 +128,8 @@ class Navigator(NpcInteraction):
             if visible := self._visible_npc(pid):
                 return visible
             if (not attempt and self.npc_vision is not None and WORLD.points[pid]["type"] == "npc"
-                    and self.in_map(scene) and nearby_landmark(self.frame, (pid,)) == pid):
-                return self._target(pid)
+                    and self.in_map(scene) and self._at_landmark(pid)):
+                return self._target(pid, nearby=True)
             if attempt == 0 and mode == "coordinate":
                 located = self._walk_to(pid)
                 return located if located is not None else self._target(pid)
@@ -273,6 +273,8 @@ class Navigator(NpcInteraction):
                         raise InteractionTimeout(f"复核未找到{name}，取消再次点击")
                     if cliff:
                         cliff = diyu_entrance_visible(self.frame)
+                if not attempt and click and tab and not box and self.in_map(source) and self._at_landmark(pid):
+                    box = self._target(pid, portal_destination=destination, nearby=True)
                 if tab and not (box or cliff or relocate):
                     if trace:
                         self.executor.method.bot.hardware.trace = None
