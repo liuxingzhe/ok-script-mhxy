@@ -1,0 +1,40 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "val_shot_20261221_f4e1a73c50a7.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "lunhuisi.bai_wuchang",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          400,
+          0
+        ],
+        [
+          400,
+          301
+        ],
+        [
+          0,
+          301
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "轮回司白无常",
+      "difficult": false,
+      "attributes": {},
+      "score": null
+    }
+  ],
+  "description": ""
+}

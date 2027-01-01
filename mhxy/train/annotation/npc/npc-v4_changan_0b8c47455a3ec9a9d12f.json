@@ -1,0 +1,37 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "imagePath": "npc-v4_changan_0b8c47455a3ec9a9d12f.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "shapes": [
+    {
+      "label": "guild_manager",
+      "points": [
+        [
+          186,
+          3
+        ],
+        [
+          216,
+          3
+        ],
+        [
+          216,
+          50
+        ],
+        [
+          186,
+          50
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "帮派主管",
+      "difficult": false,
+      "attributes": {}
+    }
+  ]
+}

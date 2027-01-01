@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.land_god",
+      "points": [
+        [
+          123,
+          0
+        ],
+        [
+          609,
+          391
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山土地"
+    }
+  ],
+  "imagePath": "interaction_20261229_3f5749f1d755.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

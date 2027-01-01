@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.goods_merchant",
+      "points": [
+        [
+          40,
+          25
+        ],
+        [
+          501,
+          416
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安货商"
+    }
+  ],
+  "imagePath": "interaction_20261229_b0a020fb7063.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

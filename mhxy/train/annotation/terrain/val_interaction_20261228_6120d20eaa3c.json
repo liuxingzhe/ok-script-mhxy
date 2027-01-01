@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.station",
+      "points": [
+        [
+          25,
+          0
+        ],
+        [
+          507,
+          407
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板"
+    }
+  ],
+  "imagePath": "val_interaction_20261228_6120d20eaa3c.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,13 @@
+{
+  "version": "4.3.5",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "checked": false,
+  "imagePath": "1f39516f96c2b63e80e2.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [],
+  "description": "傲来国玩家重叠，无法确认商人位置"
+}

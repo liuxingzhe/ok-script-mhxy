@@ -1,0 +1,36 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault",
+      "points": [
+        [
+          0,
+          13
+        ],
+        [
+          467,
+          13
+        ],
+        [
+          467,
+          421
+        ],
+        [
+          0,
+          421
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派金库",
+      "score": null
+    }
+  ],
+  "imagePath": "val_shot_20261221_6e7211d1d89b.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

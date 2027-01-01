@@ -1,0 +1,32 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "guild_manager",
+      "points": [
+        [
+          443,
+          54
+        ],
+        [
+          471,
+          122
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "帮派主管",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084723_88_735.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

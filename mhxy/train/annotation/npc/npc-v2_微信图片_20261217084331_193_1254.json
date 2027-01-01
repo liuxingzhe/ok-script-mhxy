@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "land_god",
+      "score": null,
+      "points": [
+        [
+          346,
+          143
+        ],
+        [
+          408,
+          210
+        ]
+      ],
+      "group_id": null,
+      "description": "土地",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084331_193_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

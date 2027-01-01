@@ -1,0 +1,36 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          540,
+          0
+        ],
+        [
+          540,
+          385
+        ],
+        [
+          0,
+          385
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派金库",
+      "score": null
+    }
+  ],
+  "imagePath": "npc-v2_00073_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "donghai.boatman",
+      "points": [
+        [
+          266,
+          31
+        ],
+        [
+          640,
+          399
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "船夫"
+    }
+  ],
+  "imagePath": "npc-v2_00290_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "chishui.nvba_entrance",
+      "points": [
+        [
+          148,
+          0
+        ],
+        [
+          640,
+          350
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "女魃墓入口"
+    }
+  ],
+  "imagePath": "npc-v2_00353_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

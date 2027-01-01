@@ -1,0 +1,38 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "7da9d60d2ab0d46296eb.png",
+  "imageData": null,
+  "imageWidth": 640,
+  "imageHeight": 480,
+  "shapes": [
+    {
+      "label": "captcha",
+      "points": [
+        [
+          103,
+          32
+        ],
+        [
+          600,
+          32
+        ],
+        [
+          600,
+          359
+        ],
+        [
+          103,
+          359
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "交票时出现的文字验证面板，等待人工处理",
+      "difficult": false,
+      "attributes": {}
+    }
+  ]
+}

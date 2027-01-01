@@ -1,0 +1,66 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "3f5f5165be922c941d9e.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "merchant",
+      "points": [
+        [
+          230,
+          433
+        ],
+        [
+          251,
+          433
+        ],
+        [
+          251,
+          458
+        ],
+        [
+          230,
+          458
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "",
+      "difficult": false,
+      "attributes": {}
+    },
+    {
+      "label": "changan.goods_merchant",
+      "points": [
+        [
+          10,
+          273
+        ],
+        [
+          471,
+          273
+        ],
+        [
+          471,
+          480
+        ],
+        [
+          10,
+          480
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "地形范围",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

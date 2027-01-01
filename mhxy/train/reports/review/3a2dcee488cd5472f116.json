@@ -1,0 +1,13 @@
+{
+  "version": "4.3.5",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "checked": false,
+  "imagePath": "3a2dcee488cd5472f116.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [],
+  "description": "花果山玩家密集，未确认目标"
+}

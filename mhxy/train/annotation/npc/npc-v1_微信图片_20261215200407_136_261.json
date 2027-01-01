@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "station",
+      "score": null,
+      "points": [
+        [
+          307,
+          110
+        ],
+        [
+          333,
+          110
+        ],
+        [
+          333,
+          180
+        ],
+        [
+          307,
+          180
+        ]
+      ],
+      "group_id": null,
+      "description": "驿站老板",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v1_微信图片_20261215200407_136_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

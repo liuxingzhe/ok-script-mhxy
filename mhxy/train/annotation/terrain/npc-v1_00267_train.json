@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.land_god",
+      "points": [
+        [
+          88,
+          117
+        ],
+        [
+          587,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山土地"
+    }
+  ],
+  "imagePath": "npc-v1_00267_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "donghai.boatman",
+      "points": [
+        [
+          0,
+          38
+        ],
+        [
+          256,
+          418
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "船夫"
+    }
+  ],
+  "imagePath": "val_shot_20261221_ab3b7980c153.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

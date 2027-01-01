@@ -1,0 +1,38 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "0b76e17f6c9c8c8b912b.png",
+  "imageData": null,
+  "imageWidth": 640,
+  "imageHeight": 480,
+  "shapes": [
+    {
+      "label": "captcha",
+      "points": [
+        [
+          103,
+          32
+        ],
+        [
+          600,
+          32
+        ],
+        [
+          600,
+          359
+        ],
+        [
+          103,
+          359
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "领任务时出现的文字验证面板，等待人工处理",
+      "difficult": false,
+      "attributes": {}
+    }
+  ]
+}

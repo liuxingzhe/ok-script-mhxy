@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "portal",
+      "score": null,
+      "points": [
+        [
+          252,
+          31
+        ],
+        [
+          334,
+          31
+        ],
+        [
+          334,
+          112
+        ],
+        [
+          252,
+          112
+        ]
+      ],
+      "group_id": null,
+      "description": "传送点",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084131_65_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

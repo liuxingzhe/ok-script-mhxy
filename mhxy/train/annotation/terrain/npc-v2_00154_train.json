@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.goods_merchant",
+      "points": [
+        [
+          86,
+          0
+        ],
+        [
+          562,
+          252
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱货商"
+    }
+  ],
+  "imagePath": "npc-v2_00154_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "c71d3abbde6f207a51c8.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "station",
+      "points": [
+        [
+          590,
+          91
+        ],
+        [
+          616,
+          91
+        ],
+        [
+          616,
+          177
+        ],
+        [
+          590,
+          177
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "傲来海边驿站，传送东海湾",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

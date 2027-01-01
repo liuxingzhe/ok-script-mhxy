@@ -1,0 +1,13 @@
+{
+  "version": "4.3.5",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "checked": false,
+  "imagePath": "84c163cc7e0d892e6437.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [],
+  "description": "赤水洲过图残影"
+}

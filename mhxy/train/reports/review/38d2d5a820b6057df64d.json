@@ -1,0 +1,13 @@
+{
+  "version": "4.3.5",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "checked": false,
+  "imagePath": "38d2d5a820b6057df64d.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [],
+  "description": "金库与帮派叠帧"
+}

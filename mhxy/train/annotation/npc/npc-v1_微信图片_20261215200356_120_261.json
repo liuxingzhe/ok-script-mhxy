@@ -1,0 +1,72 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "automaton",
+      "score": null,
+      "points": [
+        [
+          257,
+          172
+        ],
+        [
+          293,
+          172
+        ],
+        [
+          293,
+          245
+        ],
+        [
+          257,
+          245
+        ]
+      ],
+      "group_id": null,
+      "description": "黄色机关人",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "vault_manager",
+      "score": null,
+      "points": [
+        [
+          337,
+          154
+        ],
+        [
+          378,
+          154
+        ],
+        [
+          378,
+          227
+        ],
+        [
+          337,
+          227
+        ]
+      ],
+      "group_id": null,
+      "description": "白虎堂总管",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v1_微信图片_20261215200356_120_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

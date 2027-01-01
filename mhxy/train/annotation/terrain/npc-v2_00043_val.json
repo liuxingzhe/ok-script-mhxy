@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.huaguo_entrance",
+      "points": [
+        [
+          257,
+          0
+        ],
+        [
+          640,
+          290
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山入口"
+    }
+  ],
+  "imagePath": "npc-v2_00043_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "val_shot_20261212_3f5f5165be92.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "changan.goods_merchant",
+      "points": [
+        [
+          10,
+          273
+        ],
+        [
+          471,
+          273
+        ],
+        [
+          471,
+          480
+        ],
+        [
+          10,
+          480
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "长安货商",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

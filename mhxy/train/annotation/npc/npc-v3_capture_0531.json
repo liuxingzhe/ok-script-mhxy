@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "merchant",
+      "points": [
+        [
+          270,
+          184
+        ],
+        [
+          292,
+          256
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "长安货商",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v3_capture_0531.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

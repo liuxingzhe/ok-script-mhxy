@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.didun_gui",
+      "points": [
+        [
+          88,
+          41
+        ],
+        [
+          554,
+          413
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地遁鬼"
+    }
+  ],
+  "imagePath": "val_shot_20261221_b859931842d1.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

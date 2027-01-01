@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "b0674487904f61d3d72a.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "portal",
+      "points": [
+        [
+          491,
+          364
+        ],
+        [
+          581,
+          364
+        ],
+        [
+          581,
+          415
+        ],
+        [
+          491,
+          415
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "赤水洲落脚点，只标光圈",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

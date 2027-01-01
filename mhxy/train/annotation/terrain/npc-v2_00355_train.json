@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.merchant",
+      "points": [
+        [
+          115,
+          44
+        ],
+        [
+          578,
+          427
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安商人"
+    }
+  ],
+  "imagePath": "npc-v2_00355_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

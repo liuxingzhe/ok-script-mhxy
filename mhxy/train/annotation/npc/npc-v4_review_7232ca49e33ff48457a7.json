@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "npc-v4_review_7232ca49e33ff48457a7.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "portal",
+      "points": [
+        [
+          415,
+          76
+        ],
+        [
+          518,
+          76
+        ],
+        [
+          518,
+          123
+        ],
+        [
+          415,
+          123
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "传送点",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

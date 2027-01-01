@@ -1,0 +1,38 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "b78d7ff220eaa70e7dfd.png",
+  "imageData": null,
+  "imageWidth": 640,
+  "imageHeight": 480,
+  "shapes": [
+    {
+      "label": "donghai.boatman",
+      "points": [
+        [
+          43,
+          21
+        ],
+        [
+          517,
+          21
+        ],
+        [
+          517,
+          383
+        ],
+        [
+          43,
+          383
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "过图帧，背景为东海湾船夫，标题已切换至傲来国，不入正式训练",
+      "difficult": false,
+      "attributes": {}
+    }
+  ]
+}

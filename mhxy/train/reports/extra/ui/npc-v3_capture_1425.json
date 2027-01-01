@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "donghai.boatman",
+      "points": [
+        [
+          0,
+          37
+        ],
+        [
+          320,
+          417
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "船夫 · 旧框复核"
+    }
+  ],
+  "imagePath": "npc-v3_capture_1425.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "0201460a7851da18d8c0.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "portal",
+      "points": [
+        [
+          415,
+          76
+        ],
+        [
+          518,
+          76
+        ],
+        [
+          518,
+          123
+        ],
+        [
+          415,
+          123
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "女魃墓右上传送圈",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

@@ -1,0 +1,42 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "didun_gui",
+      "score": null,
+      "points": [
+        [
+          296,
+          200
+        ],
+        [
+          322,
+          200
+        ],
+        [
+          322,
+          252
+        ],
+        [
+          296,
+          252
+        ]
+      ],
+      "group_id": null,
+      "description": "地遁鬼",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084130_63_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

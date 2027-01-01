@@ -1,0 +1,113 @@
+﻿待审核图,来源文件（相对 mhxy）,初筛地图（可能滞后）,候选类别（未确认）,原因
+2bb99671e8e3912fc0f5.png,train/annotation/npc/npc-v1_微信图片_20261215200233_5_261.png,,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+a23beec9e01a48702e73.png,train/annotation/npc/npc-v1_微信图片_20261215200429_166_261.png,,白无常,白无常所在区域未配置对应地形 ID
+5eb20daef2ff094a4470.png,train/annotation/npc/npc-v1_微信图片_20261215200430_167_261.png,,白无常,白无常所在区域未配置对应地形 ID
+1bc28df162be223f3aa4.png,train/annotation/npc/npc-v1_微信图片_20261215200431_168_261.png,,白无常,白无常所在区域未配置对应地形 ID
+2fd6c2c186841f4946d7.png,train/annotation/npc/npc-v1_微信图片_20261215200440_181_261.png,,传送点,传送方向未配置或不明确，未套用反向入口 ID
+96dd47499a7fcdbf9ae5.png,train/annotation/npc/npc-v2_微信图片_20261217084212_114_1254.png,,白无常,白无常所在区域未配置对应地形 ID
+a76ec81bde4bf3b9cf46.png,train/annotation/npc/npc-v2_微信图片_20261217084213_115_1254.png,,白无常,白无常所在区域未配置对应地形 ID
+03e092eb8548b9200a90.png,train/annotation/npc/npc-v2_微信图片_20261217084214_116_1254.png,,白无常,白无常所在区域未配置对应地形 ID
+4fae637bceff225c91b1.png,train/annotation/npc/npc-v2_微信图片_20261217084215_117_1254.png,,白无常,白无常所在区域未配置对应地形 ID
+69db24f1f17c6cec331c.png,train/annotation/npc/npc-v2_微信图片_20261217084227_129_1254.png,,传送点,传送方向未配置或不明确，未套用反向入口 ID
+9060e82ce7947d395ba9.png,train/annotation/npc/npc-v2_微信图片_20261217084228_130_1254.png,,传送点,传送方向未配置或不明确，未套用反向入口 ID
+664d9f3f5be805ed85b1.png,train/annotation/npc/npc-v2_微信图片_20261217084229_131_1254.png,,传送点,传送方向未配置或不明确，未套用反向入口 ID
+f1bb139aa21c5969ca5d.png,train/annotation/npc/npc-v2_微信图片_20261217084234_136_1254.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+a9a6a8538ce29a3c0d46.png,train/annotation/npc/npc-v2_微信图片_20261217084235_137_1254.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+377ef25d93d21dd0b7e7.png,train/annotation/npc/npc-v3_capture_0559.png,大唐国境,,原交互目标为地府入口，但截图未见洞口与光圈
+a4dfab6c573685cd0b5a.png,train/annotation/npc/npc-v3_capture_1373.png,赤水洲,传送点,传送方向未配置或不明确，未套用反向入口 ID
+b0674487904f61d3d72a.png,train/annotation/npc/npc-v3_capture_1374.png,赤水洲,传送点,传送方向未配置或不明确，未套用反向入口 ID
+87cd1f125ccc5b860464.png,train/annotation/npc/npc-v3_capture_1375.png,赤水洲,传送点,传送方向未配置或不明确，未套用反向入口 ID
+4d692c2b815de84c57bb.png,train/annotation/npc/npc-v3_capture_1376.png,赤水洲,传送点,传送方向未配置或不明确，未套用反向入口 ID
+0201460a7851da18d8c0.png,train/annotation/npc/npc-v3_capture_1391.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+b294fb394ae237f03f9f.png,train/annotation/npc/npc-v3_capture_1392.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+3f52cd9fed7aaede6339.png,train/annotation/npc/npc-v3_capture_1393.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+7b30837f1ce99c4fa2ce.png,train/annotation/npc/npc-v3_capture_1394.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+879693320c44763c3f3b.png,train/annotation/npc/npc-v3_capture_1441.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+a8c791b2a36436986adc.png,train/annotation/npc/npc-v3_capture_1442.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+f54e6fa37d62048882aa.png,train/annotation/npc/npc-v3_capture_1443.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+fb7a34e7669f6aec9f8e.png,train/annotation/npc/npc-v3_capture_1444.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+1604f4a7309e9e93f96c.png,train/annotation/npc/npc-v3_capture_1445.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+c902f501d3f3a647b527.png,logs/interactions/20261227_102745_508770_输入_点击/before.png,,地图窗口,界面遮挡或误检，背景依据不足
+2822dc7e96dad662ffa9.png,logs/interactions/20261227_102844_241313_交互_guild.changan_exit_成功/target.png,帮派,传送点、商人,两幅场景叠加，未确定唯一背景
+c3da27c50a59bfeef897.png,logs/interactions/20261227_110929_360006_交互_dialog_成功/result.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+9b17bc4af3ceb82d6b9c.png,logs/interactions/20261227_184017_853487_交互_dialog_失败/result.png,长安城,帮派主管,界面遮挡或误检，背景依据不足
+e320ffbb9619542f57d4.png,logs/interactions/20261227_184020_634449_交互_changan.guild_manager_失败/before.png,长安城,帮派主管、地图窗口,界面遮挡或误检，背景依据不足
+1b74ccf5e90c32e04b57.png,logs/interactions/20261227_184236_429935_交互_guild.changan_exit_成功/before.png,帮派,,两幅场景叠加，未确定唯一背景
+d181b4e6e8d77438aa0d.png,logs/interactions/20261227_185938_141863_交互_dialog_成功/result.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+b33faad5502c6ccb68d5.png,logs/interactions/20261228_190905_295550_交互_guild.changan_exit_失败/before.png,帮派,商人、传送点,两幅场景叠加，未确定唯一背景
+a8cbf78d85a9c3cf695c.png,logs/interactions/20261228_190905_295550_交互_guild.changan_exit_失败/result.png,帮派,商人、传送点,两幅场景叠加，未确定唯一背景
+5ffd7f81c8f6da17c421.png,logs/interactions/20261228_191525_725009_交互_dialog_成功/result.png,赤水洲,,地点或目标坐标无法可靠确认
+63edec9832a6b557379a.png,logs/interactions/20261228_191554_540527_交互_chishui.nvba_exit_成功/result.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+5c33e999e9842605edfa.png,logs/interactions/20261229_201649_982971_交互_dialog_成功/result.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+7232ca49e33ff48457a7.png,logs/interactions/20261230_201502_367835_交互_chishui.nvba_entrance_成功/result.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+38d2d5a820b6057df64d.png,logs/interactions/20261231_190452_561318_交互_guild.changan_entrance_成功/before.png,帮派,,两幅场景叠加，未确定唯一背景
+b78d7ff220eaa70e7dfd.png,logs/interactions/20261231_191241_579681_交互_dialog_成功/result.png,傲来国,donghai.boatman,过图帧，背景为东海湾船夫，标题已切换至傲来国，不入正式训练
+97c5ee42e9b58d3c4919.png,logs/interactions/20261231_194820_877637_交互_jiaowai.changshou_entrance_成功/result.png,长寿村,传送点,地点或目标坐标无法可靠确认
+b1a00666fcd95446bb2c.png,logs/screenshots/20261229_200315_685050_首错/first.png,大唐国境,地图窗口,界面遮挡或误检，背景依据不足
+862ec61047b4a5781243.png,tests/image/debug/paoshang_shots/win1_20261221_202719_958.png,帮派,传送点,两幅场景叠加，未确定唯一背景
+0b8c47455a3ec9a9d12f.png,tests/image/debug/paoshang_shots/win1_20261221_202805_966.png,,地图窗口,已确认长安帮派主管，已补 NPC 小框。地图覆盖背景，不作地形训练。
+82fab61e581bde2be013.png,tests/image/debug/paoshang_shots/win1_20261221_202809_034.png,,地图窗口,界面遮挡或误检，背景依据不足
+545d1bd185bb17875bbf.png,tests/image/debug/paoshang_shots/win1_20261221_202828_170.png,,地图窗口,界面遮挡或误检，背景依据不足
+a4c8fec0f555455d4f1b.png,tests/image/debug/paoshang_shots/win1_20261221_202947_924.png,长安城,商人,地点或目标坐标无法可靠确认
+e0d23359362535c602f9.png,tests/image/debug/paoshang_shots/win1_20261221_203359_081.png,,地图窗口,界面遮挡或误检，背景依据不足
+8434fa62e87a7b5b4cc1.png,tests/image/debug/paoshang_shots/win1_20261221_203417_485.png,,地图窗口,界面遮挡或误检，背景依据不足
+a272305cb1b1bb62ba3c.png,tests/image/debug/paoshang_shots/win1_20261221_203506_563.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+19c88a2e306fae01512b.png,tests/image/debug/paoshang_shots/win1_20261221_203614_044.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+da610378204a5f151246.png,tests/image/debug/paoshang_shots/win1_20261221_204010_221.png,长寿村,地图窗口,界面遮挡或误检，背景依据不足
+9f46654dfe695fa1f91c.png,tests/image/debug/paoshang_shots/win1_20261221_205044_208.png,傲来国,商人,地点或目标坐标无法可靠确认
+3a2dcee488cd5472f116.png,tests/image/debug/paoshang_shots/win1_20261221_205100_396.png,花果山,商人,地点或目标坐标无法可靠确认
+28f262439988adfd1603.png,tests/image/debug/paoshang_shots/win1_20261221_205411_632.png,,白无常,白无常所在区域未配置对应地形 ID
+f4e1a73c50a735e01a26.png,tests/image/debug/paoshang_shots/win1_20261221_205414_699.png,,白无常,白无常所在区域未配置对应地形 ID
+e6a00c0ecd680116756e.png,tests/image/debug/paoshang_shots/win1_20261221_205445_372.png,,黄色机关人,界面遮挡或误检，背景依据不足
+912294293babcfe66d9b.png,tests/image/debug/paoshang_shots/win1_20261221_205448_439.png,,黄色机关人,界面遮挡或误检，背景依据不足
+ef3733610b2dd4c85e87.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_183420_490.png,,驿站老板,界面遮挡或误检，背景依据不足
+bee7b0d18182d43b00c7.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_183518_754.png,,地图窗口,界面遮挡或误检，背景依据不足
+7b10e25ca346a0fe6062.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_183549_416.png,长安城,商人,地点或目标坐标无法可靠确认
+1a4556417c9d247c08db.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_183933_310.png,女魃墓,传送点,两幅场景叠加，未确定唯一背景
+c71d3abbde6f207a51c8.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_184013_176.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+b6bfbbdd4010fd4f65ee.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_184615_056.png,赤水洲,传送点,传送方向未配置或不明确，未套用反向入口 ID
+6a89d615b7b095305ee4.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_184621_189.png,赤水洲,驿站老板,地点或目标坐标无法可靠确认
+cb8aa209c4fba82fbb4a.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_184737_857.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+3901dba1a56a42874bbb.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185026_530.png,北俱芦洲,驿站老板、对话窗口,界面遮挡或误检，背景依据不足
+fe9eda7c47f110d41ce0.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185327_464.png,赤水洲,传送点,传送方向未配置或不明确，未套用反向入口 ID
+d7002c695dac04348a81.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185348_928.png,女魃墓,传送点,传送方向未配置或不明确，未套用反向入口 ID
+34718bd45668a636caef.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185441_058.png,傲来国,驿站老板,海边驿站或码头，与配置的傲来驿站位置不符
+9dce3bd8e1093bb8f741.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185729_734.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+6cdbef25a7caef4a2e2e.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185742_002.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+15cd59a8a20209c3c7c3.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185745_068.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+0b76e17f6c9c8c8b912b.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185821_867.png,,白虎堂总管,界面遮挡或误检，背景依据不足
+7da9d60d2ab0d46296eb.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185824_934.png,,白虎堂总管,交票验证面板，已标注 captcha，仅供人工验证提示
+8ad6cf5627c9c2c71027.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185834_132.png,,帮派主管,界面遮挡或误检，背景依据不足
+824d4ec57d4dbac90336.png,tests/image/debug/paoshang_shots/地府跑北俱/win1_20261212_185837_199.png,,白虎堂总管,界面遮挡或误检，背景依据不足
+5bf7c6cd82715b5ada7a.png,tests/image/debug/paoshang_shots/地府跑北俱/win2_20261212_183411_289.png,,地图窗口,界面遮挡或误检，背景依据不足
+b8a592fbbc156b98c111.png,tests/image/debug/paoshang_shots/地府跑北俱/win2_20261212_183414_357.png,,地图窗口,界面遮挡或误检，背景依据不足
+f2a49a1b2c7091491554.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181354_479.png,帮派,帮派主管,地点或目标坐标无法可靠确认
+138c8bbbe1472aeef6d7.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181357_547.png,帮派,地图窗口,界面遮挡或误检，背景依据不足
+3f5f5165be922c941d9e.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181501_982.png,长安城,商人,地点或目标坐标无法可靠确认
+8045b0ffccd36b9de440.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181535_748.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+f65f7025489cb2e36661.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181538_813.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+477dbfe164350b45e88c.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181554_146.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+7c6b62d8c0815ce89963.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181557_213.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+350009913157c0cf0e64.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181615_617.png,无名城,驿站老板,地点或目标坐标无法可靠确认
+a1ee1a4945d9caf686ba.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181643_216.png,长安城,地图窗口,界面遮挡或误检，背景依据不足
+52638650222fc637caf3.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181732_283.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+1ff4ceb54fda8137c298.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181756_814.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+5ece2f0d11af7fda87e7.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181815_220.png,长安城,商人,地点或目标坐标无法可靠确认
+97435ba1859dea756c6b.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181818_325.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+38e541f8ee6cbd1a3eee.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181904_326.png,大唐国境,地图窗口,界面遮挡或误检，背景依据不足
+7a66a1c84055c759af57.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181907_394.png,大唐国境,地图窗口,界面遮挡或误检，背景依据不足
+cf6cac938808d08b7714.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181913_527.png,大唐国境,地图窗口,界面遮挡或误检，背景依据不足
+84c163cc7e0d892e6437.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_181931_928.png,赤水洲,传送点,传送方向未配置或不明确，未套用反向入口 ID
+4809504507db403f75e6.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182149_934.png,傲来国,地图窗口,界面遮挡或误检，背景依据不足
+fc1d728e5eae92927944.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182239_006.png,长寿郊外,地图窗口,界面遮挡或误检，背景依据不足
+bab9fcd6fe5c4eacc175.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182242_073.png,长寿郊外,地图窗口,界面遮挡或误检，背景依据不足
+9293d76c951b60d17ef8.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182536_880.png,,地图窗口,界面遮挡或误检，背景依据不足
+3ae15027a05d11ab5a07.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182558_347.png,长安城,地图窗口,界面遮挡或误检，背景依据不足
+694f8ea25d67449ff1e8.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182601_414.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+1caaa80adba058c2642a.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182635_151.png,大唐国境,驿站老板,地点或目标坐标无法可靠确认
+fa8cf6ac619fd359ca77.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182816_349.png,,地图窗口,界面遮挡或误检，背景依据不足
+5a0a4564bd85e67e8c8a.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182933_011.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+299ee91514511a4c2bc7.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182936_079.png,长安城,商人,候选与商人相像，无法定位到配置的两家店
+7e7385227dcfd621b4c7.png,tests/image/debug/paoshang_shots/跑商/win1_20261212_182954_477.png,,黄色机关人,界面遮挡或误检，背景依据不足
+1f39516f96c2b63e80e2.png,logs/check_open.png,,,地点或目标坐标无法可靠确认
+f3f2e0b5f83d737716ee.png,logs/verify_nvba.png,,,传送方向未配置或不明确，未套用反向入口 ID

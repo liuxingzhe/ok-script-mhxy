@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "0b8c47455a3ec9a9d12f.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "guild_manager",
+      "points": [
+        [
+          186,
+          3
+        ],
+        [
+          216,
+          3
+        ],
+        [
+          216,
+          50
+        ],
+        [
+          186,
+          50
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

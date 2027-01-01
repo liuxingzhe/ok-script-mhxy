@@ -1,0 +1,42 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "guild_teleporter",
+      "score": null,
+      "points": [
+        [
+          368,
+          155
+        ],
+        [
+          416,
+          155
+        ],
+        [
+          416,
+          226
+        ],
+        [
+          368,
+          226
+        ]
+      ],
+      "group_id": null,
+      "description": "帮派接引人",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v1_微信图片_20261215200336_95_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

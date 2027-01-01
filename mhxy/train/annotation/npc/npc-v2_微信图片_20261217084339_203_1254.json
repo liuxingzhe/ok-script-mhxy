@@ -1,0 +1,42 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "land_god",
+      "score": null,
+      "points": [
+        [
+          205,
+          79
+        ],
+        [
+          246,
+          79
+        ],
+        [
+          246,
+          153
+        ],
+        [
+          205,
+          153
+        ]
+      ],
+      "group_id": null,
+      "description": "土地",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084339_203_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

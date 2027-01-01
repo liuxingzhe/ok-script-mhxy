@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.land_god",
+      "points": [
+        [
+          133,
+          13
+        ],
+        [
+          640,
+          412
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "花果山土地 · 过图复核"
+    }
+  ],
+  "imagePath": "add_3833_797520bb.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.merchant",
+      "points": [
+        [
+          55,
+          0
+        ],
+        [
+          535,
+          371
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安商人"
+    }
+  ],
+  "imagePath": "npc-v3_capture_0537.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

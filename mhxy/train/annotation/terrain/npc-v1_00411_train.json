@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.diyu_entrance",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          531,
+          351
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地府入口"
+    }
+  ],
+  "imagePath": "npc-v1_00411_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

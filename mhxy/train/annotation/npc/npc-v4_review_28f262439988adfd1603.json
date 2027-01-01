@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "npc-v4_review_28f262439988adfd1603.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "bai_wuchang",
+      "points": [
+        [
+          164,
+          58
+        ],
+        [
+          193,
+          58
+        ],
+        [
+          193,
+          142
+        ],
+        [
+          164,
+          142
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "白无常",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

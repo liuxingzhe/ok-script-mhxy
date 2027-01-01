@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.diyu_entrance",
+      "points": [
+        [
+          42,
+          0
+        ],
+        [
+          613,
+          352
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地府入口"
+    }
+  ],
+  "imagePath": "interaction_20261227_61ac77037750.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

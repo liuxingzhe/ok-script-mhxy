@@ -1,0 +1,36 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild.arrival",
+      "points": [
+        [
+          16,
+          50
+        ],
+        [
+          589,
+          50
+        ],
+        [
+          589,
+          467
+        ],
+        [
+          16,
+          467
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派车夫与长安入口",
+      "score": null
+    }
+  ],
+  "imagePath": "shot_20261212_8c12044dd83a.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

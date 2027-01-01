@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "val_shot_20261212_1a4556417c9d.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "nvba.yandong_entrance",
+      "points": [
+        [
+          0,
+          213
+        ],
+        [
+          436,
+          213
+        ],
+        [
+          436,
+          480
+        ],
+        [
+          0,
+          480
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "东海岩洞入口",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

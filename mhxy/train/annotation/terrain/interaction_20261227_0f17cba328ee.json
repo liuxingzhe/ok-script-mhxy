@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "nvba.yandong_entrance",
+      "points": [
+        [
+          0,
+          234
+        ],
+        [
+          436,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海岩洞入口"
+    }
+  ],
+  "imagePath": "interaction_20261227_0f17cba328ee.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

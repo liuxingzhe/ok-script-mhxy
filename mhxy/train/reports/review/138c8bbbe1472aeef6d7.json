@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "138c8bbbe1472aeef6d7.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "merchant",
+      "points": [
+        [
+          30,
+          106
+        ],
+        [
+          53,
+          106
+        ],
+        [
+          53,
+          178
+        ],
+        [
+          30,
+          178
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "帮派车夫，包裹挡住右侧",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

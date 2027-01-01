@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guard",
+      "score": null,
+      "points": [
+        [
+          417,
+          145
+        ],
+        [
+          491,
+          234
+        ]
+      ],
+      "group_id": null,
+      "description": "接引守卫",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084216_118_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

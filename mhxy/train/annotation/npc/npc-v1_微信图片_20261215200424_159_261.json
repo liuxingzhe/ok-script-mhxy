@@ -1,0 +1,32 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "merchant",
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "attributes": {},
+      "description": "商人",
+      "points": [
+        [
+          307,
+          192
+        ],
+        [
+          328,
+          219
+        ]
+      ],
+      "score": null
+    }
+  ],
+  "imagePath": "npc-v1_微信图片_20261215200424_159_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

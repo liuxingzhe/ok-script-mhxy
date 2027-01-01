@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "chishui.nvba_entrance",
+      "points": [
+        [
+          115,
+          0
+        ],
+        [
+          632,
+          404
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "女魃墓入口"
+    }
+  ],
+  "imagePath": "interaction_20261227_2c0dee97bcce.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

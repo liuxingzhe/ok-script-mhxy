@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.land_god",
+      "points": [
+        [
+          119,
+          0
+        ],
+        [
+          600,
+          356
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱芦洲土地"
+    }
+  ],
+  "imagePath": "npc-v3_capture_1539.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

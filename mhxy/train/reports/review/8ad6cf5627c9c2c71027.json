@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "8ad6cf5627c9c2c71027.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "captcha",
+      "points": [
+        [
+          103,
+          12
+        ],
+        [
+          600,
+          12
+        ],
+        [
+          600,
+          359
+        ],
+        [
+          103,
+          359
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "文字验证面板，人工处理",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

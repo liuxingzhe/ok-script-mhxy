@@ -1,0 +1,37 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "portal",
+      "points": [
+        [
+          415,
+          76
+        ],
+        [
+          518,
+          76
+        ],
+        [
+          518,
+          123
+        ],
+        [
+          415,
+          123
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "传送点",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v3_capture_1392.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

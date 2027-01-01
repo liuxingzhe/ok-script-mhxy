@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.guard",
+      "points": [
+        [
+          6,
+          50
+        ],
+        [
+          560,
+          476
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "接引守卫"
+    }
+  ],
+  "imagePath": "val_shot_20261221_19c5f2bbc7ff.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

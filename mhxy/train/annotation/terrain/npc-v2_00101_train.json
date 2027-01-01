@@ -1,0 +1,36 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild.arrival",
+      "points": [
+        [
+          48,
+          0
+        ],
+        [
+          604,
+          0
+        ],
+        [
+          604,
+          368
+        ],
+        [
+          48,
+          368
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派车夫与长安入口",
+      "score": null
+    }
+  ],
+  "imagePath": "npc-v2_00101_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

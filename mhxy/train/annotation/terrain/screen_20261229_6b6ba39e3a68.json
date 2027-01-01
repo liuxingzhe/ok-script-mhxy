@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.merchant",
+      "points": [
+        [
+          70,
+          3
+        ],
+        [
+          571,
+          413
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来商人"
+    }
+  ],
+  "imagePath": "screen_20261229_6b6ba39e3a68.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

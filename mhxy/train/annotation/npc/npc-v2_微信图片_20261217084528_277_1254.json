@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "portal",
+      "points": [
+        [
+          193,
+          24
+        ],
+        [
+          308,
+          191
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "传送点",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084528_277_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

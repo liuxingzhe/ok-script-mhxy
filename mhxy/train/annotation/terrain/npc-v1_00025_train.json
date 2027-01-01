@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guojing.guard",
+      "points": [
+        [
+          42,
+          0
+        ],
+        [
+          551,
+          404
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "接引守卫"
+    }
+  ],
+  "imagePath": "npc-v1_00025_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

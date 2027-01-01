@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault_manager",
+      "score": null,
+      "points": [
+        [
+          363,
+          124
+        ],
+        [
+          404,
+          197
+        ]
+      ],
+      "group_id": null,
+      "description": "白虎堂总管",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    },
+    {
+      "label": "automaton",
+      "score": null,
+      "points": [
+        [
+          286,
+          141
+        ],
+        [
+          312,
+          214
+        ]
+      ],
+      "group_id": null,
+      "description": "黄色机关人",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084409_224_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

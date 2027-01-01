@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.merchant",
+      "points": [
+        [
+          0,
+          41
+        ],
+        [
+          482,
+          455
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地府商人"
+    }
+  ],
+  "imagePath": "val_shot_20261212_ecfd0f68bb1c.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

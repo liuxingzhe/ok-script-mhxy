@@ -1,0 +1,34 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "merchant",
+      "score": null,
+      "points": [
+        [
+          182,
+          136
+        ],
+        [
+          216,
+          188
+        ]
+      ],
+      "group_id": null,
+      "description": "商人",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v1_微信图片_20261215200236_8_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

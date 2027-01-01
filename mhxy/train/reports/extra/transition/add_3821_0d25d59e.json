@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "nvba.yandong_entrance",
+      "points": [
+        [
+          0,
+          205
+        ],
+        [
+          440,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海岩洞入口 · 过图复核"
+    }
+  ],
+  "imagePath": "add_3821_0d25d59e.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "aolai.goods_merchant",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          369,
+          383
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来货商"
+    }
+  ],
+  "imagePath": "interaction_20261231_a34c7b26afb8.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

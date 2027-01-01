@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.merchant",
+      "points": [
+        [
+          10,
+          33
+        ],
+        [
+          472,
+          425
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地府商人"
+    }
+  ],
+  "imagePath": "npc-v3_capture_1027.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

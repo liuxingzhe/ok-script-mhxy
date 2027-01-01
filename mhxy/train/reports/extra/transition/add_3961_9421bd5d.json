@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "yandong.donghai_entrance",
+      "points": [
+        [
+          0,
+          210
+        ],
+        [
+          532,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海湾入口 · 过图复核"
+    }
+  ],
+  "imagePath": "add_3961_9421bd5d.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

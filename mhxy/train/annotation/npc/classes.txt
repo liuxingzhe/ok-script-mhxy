@@ -1,0 +1,12 @@
+portal
+merchant
+land_god
+didun_gui
+guild_manager
+guild_teleporter
+guard
+bai_wuchang
+vault_manager
+vault_entrance
+station
+automaton

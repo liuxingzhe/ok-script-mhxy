@@ -1,0 +1,50 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "merchant",
+      "score": null,
+      "points": [
+        [
+          56,
+          207
+        ],
+        [
+          76,
+          270
+        ]
+      ],
+      "group_id": null,
+      "description": "商人",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    },
+    {
+      "label": "portal",
+      "score": null,
+      "points": [
+        [
+          340,
+          378
+        ],
+        [
+          439,
+          437
+        ]
+      ],
+      "group_id": null,
+      "description": "传送点",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084351_209_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

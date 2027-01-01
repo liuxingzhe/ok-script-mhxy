@@ -1,0 +1,37 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "bai_wuchang",
+      "points": [
+        [
+          279,
+          134
+        ],
+        [
+          309,
+          134
+        ],
+        [
+          309,
+          215
+        ],
+        [
+          279,
+          215
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "白无常",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084215_117_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

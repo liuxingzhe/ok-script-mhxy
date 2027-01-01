@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "npc-v4_review_7b10e25ca346a0fe6062.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "merchant",
+      "points": [
+        [
+          286,
+          304
+        ],
+        [
+          310,
+          304
+        ],
+        [
+          310,
+          361
+        ],
+        [
+          286,
+          361
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "商人",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

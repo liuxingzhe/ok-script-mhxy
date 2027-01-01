@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "vault_entrance",
+      "score": null,
+      "points": [
+        [
+          358,
+          73
+        ],
+        [
+          413,
+          73
+        ],
+        [
+          413,
+          200
+        ],
+        [
+          358,
+          200
+        ]
+      ],
+      "group_id": null,
+      "description": "金库入口",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v1_微信图片_20261215200351_114_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

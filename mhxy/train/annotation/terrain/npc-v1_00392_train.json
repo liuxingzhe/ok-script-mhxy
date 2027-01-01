@@ -1,0 +1,36 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          367,
+          0
+        ],
+        [
+          367,
+          377
+        ],
+        [
+          0,
+          377
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派金库",
+      "score": null
+    }
+  ],
+  "imagePath": "npc-v1_00392_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

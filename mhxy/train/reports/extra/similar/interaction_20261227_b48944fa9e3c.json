@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.goods_merchant",
+      "points": [
+        [
+          102,
+          55
+        ],
+        [
+          583,
+          469
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安货商 · 地形复核"
+    }
+  ],
+  "imagePath": "interaction_20261227_b48944fa9e3c.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,41 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "review_status": "pending",
+      "label": "guard",
+      "score": null,
+      "points": [
+        [
+          358,
+          114
+        ],
+        [
+          431,
+          114
+        ],
+        [
+          431,
+          209
+        ],
+        [
+          358,
+          209
+        ]
+      ],
+      "group_id": null,
+      "description": "接引守卫",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v1_微信图片_20261215200437_176_261.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

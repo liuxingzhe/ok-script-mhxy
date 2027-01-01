@@ -1,0 +1,36 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "vault",
+      "points": [
+        [
+          0,
+          98
+        ],
+        [
+          501,
+          98
+        ],
+        [
+          501,
+          480
+        ],
+        [
+          0,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派金库",
+      "score": null
+    }
+  ],
+  "imagePath": "interaction_20261230_9f58e0f379d9.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

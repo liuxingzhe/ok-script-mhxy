@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.didun_gui",
+      "points": [
+        [
+          59,
+          34
+        ],
+        [
+          540,
+          438
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地遁鬼 · 过图复核"
+    }
+  ],
+  "imagePath": "add_4472_e2480024.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

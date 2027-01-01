@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "merchant",
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "attributes": {},
+      "description": "商人",
+      "points": [
+        [
+          333,
+          200
+        ],
+        [
+          358,
+          228
+        ]
+      ],
+      "score": null
+    }
+  ],
+  "imagePath": "npc-v3_capture_0760.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "merchant",
+      "points": [
+        [
+          251,
+          146
+        ],
+        [
+          278,
+          189
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": true,
+      "score": null,
+      "description": "商人",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "supplement_aolai_20261226_blocked.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

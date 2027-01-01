@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "jiaowai.station",
+      "points": [
+        [
+          40,
+          0
+        ],
+        [
+          515,
+          385
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "驿站老板"
+    }
+  ],
+  "imagePath": "npc-v1_00017_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

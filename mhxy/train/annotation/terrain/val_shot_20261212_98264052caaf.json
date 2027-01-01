@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "yandong.donghai_entrance",
+      "points": [
+        [
+          0,
+          214
+        ],
+        [
+          341,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海湾入口"
+    }
+  ],
+  "imagePath": "val_shot_20261212_98264052caaf.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

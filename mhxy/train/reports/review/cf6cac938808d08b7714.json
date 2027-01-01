@@ -1,0 +1,13 @@
+{
+  "version": "4.3.5",
+  "flags": {
+    "skip_npc_training": true
+  },
+  "checked": false,
+  "imagePath": "cf6cac938808d08b7714.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [],
+  "description": "包裹遮挡，未见可确认的目标"
+}

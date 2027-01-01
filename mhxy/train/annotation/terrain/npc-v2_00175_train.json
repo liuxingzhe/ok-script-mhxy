@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.goods_merchant",
+      "points": [
+        [
+          142,
+          0
+        ],
+        [
+          606,
+          279
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿货商"
+    }
+  ],
+  "imagePath": "npc-v2_00175_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.merchant",
+      "points": [
+        [
+          120,
+          0
+        ],
+        [
+          580,
+          360
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长寿商人"
+    }
+  ],
+  "imagePath": "screen_20261231_1d1b599a6f8a.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

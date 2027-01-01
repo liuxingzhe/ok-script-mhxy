@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guard",
+      "points": [
+        [
+          122,
+          104
+        ],
+        [
+          197,
+          186
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "接引守卫",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v3_capture_1365.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

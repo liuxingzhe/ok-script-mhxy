@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "a76ec81bde4bf3b9cf46.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "bai_wuchang",
+      "points": [
+        [
+          285,
+          136
+        ],
+        [
+          311,
+          136
+        ],
+        [
+          311,
+          217
+        ],
+        [
+          285,
+          217
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "轮回司白无常",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

@@ -1,0 +1,53 @@
+﻿类别,中文名称,标注范围
+captcha,验证码窗口,整个验证面板，人工处理
+portal,传送点,目标可见小框
+merchant,商人,目标可见小框
+land_god,土地,目标可见小框
+didun_gui,地遁鬼,目标可见小框
+guild_manager,帮派主管,目标可见小框
+guild_teleporter,帮派接引人,目标可见小框
+guard,接引守卫,目标可见小框
+bai_wuchang,白无常,目标可见小框
+vault_manager,白虎堂总管,目标可见小框
+vault_entrance,金库入口,目标可见小框
+station,驿站老板,目标可见小框
+automaton,黄色机关人,目标可见小框
+changan.merchant,长安城 · 长安商人,地形大框
+changan.goods_merchant,长安城 · 长安货商,地形大框
+changan.guild_manager,长安城 · 帮派主管,地形大框
+changan.station,长安城 · 驿站老板,地形大框
+changan.guojing_entrance,长安城 · 大唐国境入口,地形大框
+changan.guild_teleporter,长安城 · 帮派接引人,地形大框
+guojing.diyu_entrance,大唐国境 · 地府入口,地形大框
+guojing.changan_entrance,大唐国境 · 长安城入口,地形大框
+guojing.station,大唐国境 · 驿站老板,地形大框
+guojing.guard,大唐国境 · 接引守卫,地形大框
+diyu.merchant,地府 · 地府商人,地形大框
+diyu.goods_merchant,地府 · 地府货商,地形大框
+diyu.guojing_entrance,地府 · 大唐国境入口,地形大框
+chishui.nvba_entrance,赤水洲 · 女魃墓入口,地形大框
+nvba.yandong_entrance,女魃墓 · 东海岩洞入口,地形大框
+yandong.donghai_entrance,东海岩洞 · 东海湾入口,地形大框
+donghai.boatman,东海湾 · 船夫,地形大框
+aolai.merchant,傲来国 · 傲来商人,地形大框
+aolai.goods_merchant,傲来国 · 傲来货商,地形大框
+aolai.huaguo_entrance,傲来国 · 花果山入口,地形大框
+aolai.station,傲来国 · 驿站老板,地形大框
+huaguo.land_god,花果山 · 花果山土地,地形大框
+huaguo.aolai_entrance,花果山 · 傲来国入口,地形大框
+beiju.merchant,北俱芦洲 · 北俱商人,地形大框
+beiju.goods_merchant,北俱芦洲 · 北俱货商,地形大框
+beiju.station,北俱芦洲 · 驿站老板,地形大框
+beiju.land_god,北俱芦洲 · 北俱芦洲土地,地形大框
+beiju.didun_gui,北俱芦洲 · 地遁鬼,地形大框
+jiaowai.station,长寿郊外 · 驿站老板,地形大框
+jiaowai.changshou_entrance,长寿郊外 · 长寿村入口,地形大框
+changshou.merchant,长寿村 · 长寿商人,地形大框
+changshou.goods_merchant,长寿村 · 长寿货商,地形大框
+changshou.jiaowai_entrance,长寿村 · 长寿郊外入口,地形大框
+guild.driver,帮派 · 帮派车夫,地形大框
+guild.changan_entrance,帮派 · 长安城入口,地形大框
+guild.vault_entrance,帮派 · 金库入口,地形大框
+vault.manager,无名城 · 白虎堂总管,地形大框
+vault.automaton,无名城 · 黄色机关人,地形大框
+vault.guild_entrance,无名城 · 帮派入口,地形大框

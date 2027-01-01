@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.goods_merchant",
+      "points": [
+        [
+          44,
+          164
+        ],
+        [
+          506,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "长安货商"
+    }
+  ],
+  "imagePath": "npc-v2_00000_val.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

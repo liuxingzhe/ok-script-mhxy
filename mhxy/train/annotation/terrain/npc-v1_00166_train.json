@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild.vault_entrance",
+      "points": [
+        [
+          138,
+          0
+        ],
+        [
+          633,
+          360
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "金库入口"
+    }
+  ],
+  "imagePath": "npc-v1_00166_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

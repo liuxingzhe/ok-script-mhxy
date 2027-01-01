@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.merchant",
+      "points": [
+        [
+          138,
+          0
+        ],
+        [
+          624,
+          374
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "北俱商人"
+    }
+  ],
+  "imagePath": "val_screen_20261228_b46e3dcb5648.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

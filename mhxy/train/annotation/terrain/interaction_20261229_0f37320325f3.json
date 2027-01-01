@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "yandong.donghai_entrance",
+      "points": [
+        [
+          25,
+          211
+        ],
+        [
+          562,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "东海湾入口"
+    }
+  ],
+  "imagePath": "interaction_20261229_0f37320325f3.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

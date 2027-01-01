@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_manager",
+      "points": [
+        [
+          40,
+          0
+        ],
+        [
+          512,
+          335
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派主管"
+    }
+  ],
+  "imagePath": "npc-v2_00027_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

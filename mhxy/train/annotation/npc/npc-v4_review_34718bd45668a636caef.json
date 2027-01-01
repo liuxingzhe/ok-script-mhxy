@@ -1,0 +1,39 @@
+{
+  "version": "4.3.5",
+  "flags": {},
+  "checked": false,
+  "imagePath": "npc-v4_review_34718bd45668a636caef.png",
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "imageData": null,
+  "shapes": [
+    {
+      "label": "station",
+      "points": [
+        [
+          590,
+          98
+        ],
+        [
+          616,
+          98
+        ],
+        [
+          616,
+          184
+        ],
+        [
+          590,
+          184
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "驿站老板",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "description": ""
+}

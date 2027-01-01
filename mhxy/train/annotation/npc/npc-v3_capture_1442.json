@@ -1,0 +1,37 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "station",
+      "points": [
+        [
+          490,
+          90
+        ],
+        [
+          516,
+          90
+        ],
+        [
+          516,
+          176
+        ],
+        [
+          490,
+          176
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "description": "驿站老板",
+      "difficult": false,
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v3_capture_1442.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

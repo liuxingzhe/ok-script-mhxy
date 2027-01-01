@@ -1,0 +1,30 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "land_god",
+      "points": [
+        [
+          281,
+          164
+        ],
+        [
+          311,
+          221
+        ]
+      ],
+      "shape_type": "rectangle",
+      "group_id": null,
+      "flags": {},
+      "difficult": false,
+      "score": null,
+      "description": "土地",
+      "attributes": {}
+    }
+  ],
+  "imagePath": "npc-v3_capture_1656.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

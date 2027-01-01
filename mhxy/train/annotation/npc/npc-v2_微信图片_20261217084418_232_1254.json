@@ -1,0 +1,63 @@
+{
+  "version": "4.3.4",
+  "flags": {},
+  "checked": false,
+  "shapes": [
+    {
+      "label": "merchant",
+      "score": null,
+      "points": [
+        [
+          366,
+          291
+        ],
+        [
+          389,
+          345
+        ]
+      ],
+      "group_id": null,
+      "description": "商人",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    },
+    {
+      "review_status": "pending",
+      "label": "guild_manager",
+      "score": null,
+      "points": [
+        [
+          308,
+          5
+        ],
+        [
+          334,
+          5
+        ],
+        [
+          334,
+          66
+        ],
+        [
+          308,
+          66
+        ]
+      ],
+      "group_id": null,
+      "description": "帮派主管",
+      "difficult": false,
+      "shape_type": "rectangle",
+      "flags": {},
+      "attributes": {},
+      "kie_linking": []
+    }
+  ],
+  "imagePath": "npc-v2_微信图片_20261217084418_232_1254.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640,
+  "description": ""
+}

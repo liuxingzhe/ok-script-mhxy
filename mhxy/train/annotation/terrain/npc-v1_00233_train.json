@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.didun_gui",
+      "points": [
+        [
+          64,
+          91
+        ],
+        [
+          530,
+          479
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "地遁鬼"
+    }
+  ],
+  "imagePath": "npc-v1_00233_train.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

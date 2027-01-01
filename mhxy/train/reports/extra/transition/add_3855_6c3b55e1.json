@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_manager",
+      "points": [
+        [
+          9,
+          0
+        ],
+        [
+          508,
+          334
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派主管 · 过图复核"
+    }
+  ],
+  "imagePath": "add_3855_6c3b55e1.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

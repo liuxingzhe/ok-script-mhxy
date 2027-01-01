@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_manager",
+      "points": [
+        [
+          22,
+          0
+        ],
+        [
+          509,
+          333
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "帮派主管"
+    }
+  ],
+  "imagePath": "screen_20261229_9cba8d1f856a.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

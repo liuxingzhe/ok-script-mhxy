@@ -1,0 +1,27 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.aolai_entrance",
+      "points": [
+        [
+          0,
+          113
+        ],
+        [
+          333,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {},
+      "description": "傲来国入口"
+    }
+  ],
+  "imagePath": "val_shot_20261221_07d2acdc3454.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
