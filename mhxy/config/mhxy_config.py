@@ -10,6 +10,8 @@ SAVE_INTERACTIONS = "all"  # all 全部，error 仅失败，off 关闭交互和�
 if SAVE_INTERACTIONS not in ("all", "error", "off"):
     raise ValueError("SAVE_INTERACTIONS 只能是 all、error 或 off")
 
+GPS_MONITOR = True  # 只读采样，不参与寻路或输入
+
 TASKS = ("paoshang",)  # 对应 mhxy/task/ 下的模块名
 
 config = {

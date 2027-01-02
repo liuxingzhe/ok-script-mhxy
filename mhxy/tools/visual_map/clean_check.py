@@ -3,18 +3,7 @@ import csv
 from collections import defaultdict
 from extend import NEW,FRAMES,cv,np,json,read,extract,shift,holdout
 
-class CoordinateGPS:
-    def __init__(self,scene):
-        with np.load(NEW/scene/'features.npz') as z:
-            self.ref=z['xy'],z['desc']
-        self.index=cv.FlannBasedMatcher(dict(algorithm=1,trees=4),dict(checks=48))
-        self.index.add([self.ref[1]])
-        self.index.train()
-
-    def locate(self,frame):
-        hit=shift(extract(frame),self.ref,'SIFT',self.index)
-        if hit and len(hit[1])>=12 and np.prod(np.ptp(hit[1],axis=0))>13000:
-            return hit[0],len(hit[1])
+from gps import CoordinateGPS
 
 def overview():
     board=np.zeros((4*200,4*280,3),np.uint8)

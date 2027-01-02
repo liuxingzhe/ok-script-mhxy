@@ -2,7 +2,10 @@
 import csv
 import json
 from collections import defaultdict
-from locate import ROOT, VIDEO, OUT, cv, np, features, shift, window_hits
+if __package__:
+    from .locate import ROOT, VIDEO, OUT, cv, np, features, shift, window_hits
+else:
+    from locate import ROOT, VIDEO, OUT, cv, np, features, shift, window_hits
 from mhxy.core.vision.detector import Vision
 
 BASE=OUT/'atlas'

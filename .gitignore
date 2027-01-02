@@ -74,3 +74,4 @@ tmp_install/
 
 # Local HDMI recordings
 /mhxy/video/
+/mhxy/logs/gps/

@@ -5,7 +5,8 @@ import logging
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QApplication, QLabel
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QWidget
+from mhxy.config.mhxy_config import GPS_MONITOR
 
 from mhxy.config.device import WINDOW
 from mhxy.config.npc_labels import NPC_NAMES
@@ -120,15 +121,87 @@ def render(frame, number, hits, tip, target, stats, bounds=None, terrain=None):
     return pixmap
 
 
+class TaskView(QWidget):
+    """左侧保持原始预览尺寸，右侧只显示后台已完成的 GPS 快照。"""
+    def __init__(self, capture, enabled):
+        super().__init__()
+        self.capture = capture
+        self.game = QLabel(self)
+        self.game.setAlignment(Qt.AlignCenter)
+        self.game.setFixedSize(WINDOW[0], WINDOW[1]+STATUS_HEIGHT)
+        self.setStyleSheet("QWidget {background:#121b25;color:#e4edf5;font:14px 'Microsoft YaHei';}"
+                           "QPushButton {background:#22384b;border-radius:5px;}"
+                           "QPushButton:hover {background:#30526c;}")
+        self.panel = QLabel(self)
+        self.panel.setGeometry(WINDOW[0],0,520,self.game.height())
+        self.panel.setAlignment(Qt.AlignCenter)
+        self.panel.hide()
+        self.setFixedSize(self.game.size())
+        self.last_panel = None
+        if enabled:
+            self.toggle = QPushButton(self)
+            self.toggle.setGeometry(10,self.game.height()+4,150,30)
+            self.toggle.setCheckable(True)
+            self.toggle.toggled.connect(self.show_map)
+            self.toggle.setChecked(True)
+
+    def show_map(self, visible):
+        self.capture.gps_visible = visible
+        self.panel.setVisible(visible)
+        self.setFixedSize(self.game.width() + (520 if visible else 0),self.game.height()+38)
+        self.toggle.setText("隐藏 GPS 地图" if visible else "显示 GPS 地图")
+        self.last_panel = None
+        self.refresh_map()
+
+    def refresh_map(self, message=""):
+        if self.panel.isHidden():
+            return
+        data = getattr(self.capture, "gps_panel", None)
+        if message or not data or monotonic()-data[0] > 2:
+            self.last_panel = None
+            self.panel.setText(message or getattr(self.capture, "gps_notice", "") or "等待最新 GPS 定位")
+            return
+        if data is self.last_panel:
+            return
+        self.last_panel = data
+        _, tile, scene, status, target, x, y, distance, matches, seq = data
+        pix = QPixmap(self.panel.size())
+        pix.fill(QColor("#16212d"))
+        with QPainter(pix) as pen:
+            def label(left, top, text, color="#e4edf5", size=15):
+                font = pen.font()
+                font.setPixelSize(size)
+                pen.setFont(font)
+                pen.setPen(QColor(color))
+                pen.drawText(left, top, text)
+
+            label(18,34,scene,size=21)
+            label(170,33,status,"#63dfcb")
+            label(340,33,f"匹配点 {matches or '—'}   帧 {seq}","#a3bbcc",13)
+            if tile is not None:
+                pen.drawImage(10,55,QImage(tile.data,500,370,tile.strides[0],QImage.Format_BGR888))
+            else:
+                label(185,240,"等待地图更新" if matches else status)
+            label(18,454,"●  人物与轨迹","#36daff")
+            label(202,454,"◇  目标","#ffbc3c")
+            label(364,454,"□  当前视野")
+            coord = f"({x}, {y})" if x != "" else "—"
+            dist = f"{distance} px" if distance != "" else "—"
+            if status == "地图定位" and distance != "":
+                dist += f"  ≈ {distance/20:.1f} 格"
+            for left, name, value in [(18,"人物位置",coord),(185,"导航目标",target),(340,"直线距离",dist)]:
+                label(left,503,name,"#9ab2c4",14)
+                label(left,537,value)
+        self.panel.setPixmap(pix)
+
+
 def monitor(capture, task):
     """显示任务监控窗口，结束时通知预览线程退出。"""
     app = QApplication.instance() or QApplication([])
-    view = QLabel("正在连接 HDMI…")
+    view = TaskView(capture, bool(task) and GPS_MONITOR)
     title = "梦幻西游 · HDMI " + ("任务监视" if task else "只读预览")
     view.setWindowTitle(title + " · 正在加载 YOLO，尚未操作游戏")
-    view.setText("正在连接 HDMI 并加载 YOLO…")
-    view.setAlignment(Qt.AlignCenter)
-    view.setFixedSize(WINDOW[0], WINDOW[1]+STATUS_HEIGHT)
+    view.game.setText("正在连接 HDMI 并加载 YOLO…")
     view.show()
     stop, bot = capture.exit_event, capture.bot
     rate = FrameRate()
@@ -156,10 +229,11 @@ def monitor(capture, task):
                     next_view = monotonic() + 1 / PREVIEW_FPS
                     result = pending.result()
                     if result is None or isinstance(result, str):
+                        view.refresh_map("等待游戏窗口")
                         message = result or "HDMI 已收到画面，请保持一个完整的游戏窗口和可见的标题栏\n首次定位或移动窗口后，请露出底部工具栏以便校准"
-                        if view.text() != message:
+                        if view.game.text() != message:
                             logger.warning(message.replace("\n", "，"))
-                            view.setText(message)
+                            view.game.setText(message)
                         overlay = None
                         after = bot.capture.sequence
                     else:
@@ -180,7 +254,11 @@ def monitor(capture, task):
                         terrain = capture.terrain_overlay
                         if not isinstance(terrain, TerrainOverlay) or not terrain.visible(origin, after, now):
                             terrain = None
-                        view.setPixmap(render(frame, after, hits, tip, target, stats, bounds, terrain))
+                        view.game.setPixmap(render(frame, after, hits, tip, target, stats, bounds, terrain))
+                        view.refresh_map()
+                        if job is not None:
+                            stamp_gps, status = getattr(capture, "gps_status", (0, ""))
+                            view.setWindowTitle(title + (" · " + status if status and now-stamp_gps < 2 else ""))
                         if overlay and overlay[0] == origin and job is None:
                             view.setWindowTitle(title)
                             if task:

@@ -23,6 +23,7 @@ from mhxy.task.business.route import purchase_route, sale_market
 from mhxy.task.business.shop import Shop, holdings
 from mhxy.task.business.ticket import Ticket, VAULT, ensure_ticket
 from mhxy.task.business.trade import Trade
+from mhxy.tools.visual_map.observer import observe_gps
 from ok.task.task import BaseTask
 
 
@@ -93,8 +94,10 @@ class Task(Navigator, BaseTask):
         """让寻路与 NPC 识别共用当前 HDMI 设备。"""
         self.walker = Walker(capture, interaction)
         self.npc_vision = capture.bot.vision
+        self.gps_capture = capture
 
     @monitor_run
+    @observe_gps
     def run(self):
         """恢复当前票，按银票和持货选择交票、卖货或采购。"""
         state = self._resume()

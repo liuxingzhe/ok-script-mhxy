@@ -121,6 +121,7 @@ class Navigator(NpcInteraction):
 
     def _approach(self, pid):
         """接近目标地点，无法继续寻路时向任务层报告阻塞。"""
+        self.navigation_target = pid
         scene = WORLD.point_scene[pid]["id"]
         mode = WORLD.navigation(pid)
         if mode == "visible":
@@ -208,6 +209,7 @@ class Navigator(NpcInteraction):
     def _transfer(self, edge, destination):
         """按路线配置走到入口或与传送 NPC 对话，并确认抵达目标地图。"""
         pid = edge["from"]
+        self.navigation_target = pid
         if edge["action"] == "walk_to_entrance":
             return self._walk_to_entrance(edge, destination)
 

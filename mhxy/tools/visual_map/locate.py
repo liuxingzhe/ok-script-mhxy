@@ -5,13 +5,15 @@ import cv2 as cv
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT.parent))
+if not __package__:
+    sys.path.insert(0, str(ROOT.parent))
 from mhxy.core.vision.window import window_hits
 
 OUT = Path(__file__).resolve().parent / "output"
 VIDEO = ROOT / "video"
-cv.setNumThreads(4)
-cv.setRNGSeed(7)
+if not __package__:
+    cv.setNumThreads(4)
+    cv.setRNGSeed(7)
 MASK = np.full((480,640),255,np.uint8)
 for x,y,r,b in [(0,0,148,166),(403,0,640,65),(476,99,640,420),
                 (0,418,640,480),(0,315,265,480),(265,151,382,304)]:
