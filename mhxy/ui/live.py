@@ -185,6 +185,7 @@ class TaskView(QWidget):
             label(18,454,"●  人物与轨迹","#36daff")
             label(202,454,"◇  目标","#ffbc3c")
             label(364,454,"□  当前视野")
+            label(18,478,"●  参考点       ○  配置落脚点","#a5cdbb",13)
             coord = f"({x}, {y})" if x != "" else "—"
             dist = f"{distance} px" if distance != "" else "—"
             if status == "地图定位" and distance != "":

@@ -10,3 +10,6 @@
 !/output/atlas/clean/*/marked.jpg
 !/output/atlas/clean/cross_summary.csv
 !/output/atlas/clean/monitor.jpg
+!/output/atlas/clean/landmarks.csv
+!/output/atlas/clean/landmarks.json
+!/output/atlas/clean/official.png

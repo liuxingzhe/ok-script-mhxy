@@ -68,3 +68,31 @@ def test_lunhuisi_transfer_requires_correct_dialog():
     boxes[-1].name = "好啊"
     boxes[0].name = "黑无常"
     assert transfer_option(task, edge) is None
+
+
+def test_trading_transfers_use_npcs():
+    from mhxy.core.navigation.navigator import Navigator
+
+    for start, end, npc in [
+        ("长安城", "大唐国境", "changan.station"),
+        ("大唐国境", "长安城", "guojing.station"),
+        ("金库", "帮派", "vault.automaton"),
+    ]:
+        (_, edge), = plan_route(start, end, carrying_ticket=True, allowed=Navigator.routes)
+        assert edge["action"] == "talk_transfer" and edge["from"] == npc
+
+
+def test_guojing_station_dialog():
+    from types import SimpleNamespace
+    from mhxy.core.interaction.dialog import transfer_option
+    from mhxy.core.navigation.navigator import Navigator
+
+    (_, edge), = plan_route("guojing", "changan", carrying_ticket=True, allowed=Navigator.routes)
+    # tests/image/debug/paoshang_shots/win1_20261221_203239_165.png
+    boxes = [SimpleNamespace(name=text, center=lambda y=y: (145, y)) for text, y in [
+        ("驿站老板", 217), ("我可以送你去长安城，你要不要去呢？", 252),
+        ("是的，我要去", 279), ("我还要逛逛", 300)]]
+    task = SimpleNamespace(ocr=lambda **kwargs: boxes)
+    assert transfer_option(task, edge) is boxes[2]
+    boxes[1].name = "我可以送你去酆都，你要不要去呢？"
+    assert transfer_option(task, edge) is None
