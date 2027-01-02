@@ -73,6 +73,28 @@ def test_record_segments(tmp_path, monkeypatch):
     assert not (tmp_path / "empty").exists()
 
 
+def test_record_character_selection_then_game_without_toolbar():
+    from mhxy.config.device import TITLE_OFFSET
+    from mhxy.core.vision.templates import template
+
+    locator = recorder.RecordingWindow()
+    title = template("window_tab_logo.png")
+    for w, h in [(800, 600), (640, 480)]:
+        full = np.zeros((1080, 1920, 3), np.uint8)
+        full[50:50+title.shape[0], 100:100+title.shape[1]] = title
+        x, y = 100 + TITLE_OFFSET[0], 50 + TITLE_OFFSET[1]
+        full[y:y+h, x:x+w] = 80
+        full[y+h-20:y+h, x+w-20:x+w] = 200
+        full[y:y+h, x+w+1] = 180
+        assert locator.find(full)[0] is None
+        full[y+h+1, x:x+w] = 180
+        frame, _ = locator.find(full)
+        assert frame.shape == (480, 640, 3)
+        assert frame[0, 0, 0] == 80 and frame[-1, -1, 0] == 200
+        full[:100] = 0
+        assert locator.find(full)[0] is None
+
+
 def test_record_without_title():
     from mhxy.core.vision.templates import template
 

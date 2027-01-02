@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if not __package__:
     sys.path.insert(0, str(ROOT.parent))
 
-from mhxy.config.device import WINDOW
+from mhxy.config.device import TITLE_OFFSET, WINDOW
 from mhxy.core.vision.detector import Vision, locations, single_window
 from mhxy.core.device.camera import Camera
 from mhxy.core.vision.templates import template
@@ -26,10 +26,37 @@ MIN_FREE_GB = 2       # 剩余空间不足时停止并保存
 
 
 class RecordingWindow:
-    """优先使用正式定位器。标题样式不匹配时，用工具栏和地图名校准。"""
+    """录制允许选角和加载界面，独立于跑商的输入校准。"""
     def __init__(self):
         self.vision = Vision()
         self.origin = None
+        self.title = None
+
+    def _border_frame(self, full):
+        """唯一标题加右、下两条窗口边框。选角画面等比缩放，切回游戏不用重开视频。"""
+        name = "window_tab_logo.png"
+        if self.title is not None:
+            x, y = self.title
+            h, w = template(name).shape[:2]
+            if not locations(full[y:y+h, x:x+w], name, .90):
+                self.title = None
+        if self.title is None:
+            hits = locations(full, name, .90)
+            if len(hits) != 1:
+                return None
+            self.title = hits[0]
+        x, y = self.title[0] + TITLE_OFFSET[0], self.title[1] + TITLE_OFFSET[1]
+        for width, height in ((800, 600), WINDOW):
+            r, b = x + width, y + height
+            if r + 2 > full.shape[1] or b + 2 > full.shape[0]:
+                continue
+            # 窗口外框紧邻的两条线一暗一亮，排除桌面纯色区域。
+            right = full[y+16:b-16, r:r+2, 1]
+            bottom = full[b:b+2, x+16:r-16, 1].T
+            if all(edge.std(axis=0).max() < 15 and edge[:, 1].mean() - edge[:, 0].mean() > 50
+                   for edge in (right, bottom)):
+                crop = full[y:b, x:r]
+                return crop.copy() if (width, height) == WINDOW else cv2.resize(crop, WINDOW, interpolation=cv2.INTER_AREA)
 
     def find(self, full):
         width, height = WINDOW
@@ -42,15 +69,19 @@ class RecordingWindow:
                 return crop.copy(), "工具栏定位"
             self.origin = None
 
-        _, window = single_window(self.vision, full)
-        if window:
-            return window["frame"], "标题栏定位"
+        frame = self._border_frame(full)
+        if frame is not None:
+            return frame, "标题及边框定位"
+        if self.title is not None:
+            _, window = single_window(self.vision, full)
+            if window:
+                return window["frame"], "标题栏定位"
 
         # 只搜索能容纳完整游戏窗口的区域。
         region = full[ty:full.shape[0]-height+ty+h, tx:full.shape[1]-width+tx+w]
         hits = locations(region, "toolbar.png", .85)
         if not hits:
-            return None, "未找到完整窗口，请露出游戏标题和底部工具栏"
+            return None, "请露出游戏标题及右下边框，或地图名和底部工具栏"
         if len(hits) != 1:
             return None, "发现多个工具栏，请只保留一个游戏窗口"
         x, y = hits[0]
