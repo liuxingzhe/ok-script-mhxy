@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild_manager",
+      "description": "帮派主管",
+      "points": [
+        [
+          198,
+          2
+        ],
+        [
+          227,
+          2
+        ],
+        [
+          227,
+          71
+        ],
+        [
+          198,
+          71
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_3_005968.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

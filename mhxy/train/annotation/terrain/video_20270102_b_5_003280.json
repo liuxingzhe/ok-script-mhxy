@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changshou.goods_merchant",
+      "description": "长寿货商",
+      "points": [
+        [
+          43,
+          10
+        ],
+        [
+          508,
+          10
+        ],
+        [
+          508,
+          405
+        ],
+        [
+          43,
+          405
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_5_003280.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

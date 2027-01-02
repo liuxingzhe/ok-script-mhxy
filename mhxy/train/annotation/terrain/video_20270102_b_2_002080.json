@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "jiaowai.changshou_entrance",
+      "description": "长寿村入口",
+      "points": [
+        [
+          93,
+          0
+        ],
+        [
+          620,
+          0
+        ],
+        [
+          620,
+          279
+        ],
+        [
+          93,
+          279
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_2_002080.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

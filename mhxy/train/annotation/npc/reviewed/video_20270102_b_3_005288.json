@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guild_teleporter",
+      "description": "帮派接引人",
+      "points": [
+        [
+          265,
+          208
+        ],
+        [
+          311,
+          208
+        ],
+        [
+          311,
+          266
+        ],
+        [
+          265,
+          266
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_3_005288.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.guojing_entrance",
+      "description": "大唐国境入口",
+      "points": [
+        [
+          126,
+          237
+        ],
+        [
+          640,
+          237
+        ],
+        [
+          640,
+          480
+        ],
+        [
+          126,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_4_001832.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

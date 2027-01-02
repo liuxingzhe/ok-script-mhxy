@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "land_god",
+      "description": "土地",
+      "points": [
+        [
+          366,
+          172
+        ],
+        [
+          415,
+          172
+        ],
+        [
+          415,
+          241
+        ],
+        [
+          366,
+          241
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_5_000088.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

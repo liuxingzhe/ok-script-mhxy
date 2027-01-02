@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.station",
+      "description": "驿站老板",
+      "points": [
+        [
+          0,
+          38
+        ],
+        [
+          389,
+          38
+        ],
+        [
+          389,
+          428
+        ],
+        [
+          0,
+          428
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_1_002728.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.guild_manager",
+      "description": "帮派主管",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          447,
+          0
+        ],
+        [
+          447,
+          231
+        ],
+        [
+          0,
+          231
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_3_005968.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "huaguo.aolai_entrance",
+      "description": "傲来国入口",
+      "points": [
+        [
+          0,
+          107
+        ],
+        [
+          309,
+          107
+        ],
+        [
+          309,
+          480
+        ],
+        [
+          0,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_5_000600.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

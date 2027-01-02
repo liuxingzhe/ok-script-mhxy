@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "jiaowai.station",
+      "description": "驿站老板",
+      "points": [
+        [
+          18,
+          64
+        ],
+        [
+          496,
+          64
+        ],
+        [
+          496,
+          470
+        ],
+        [
+          18,
+          470
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_2_004032.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

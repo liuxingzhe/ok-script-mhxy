@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.goods_merchant",
+      "description": "北俱货商",
+      "points": [
+        [
+          67,
+          0
+        ],
+        [
+          535,
+          0
+        ],
+        [
+          535,
+          261
+        ],
+        [
+          67,
+          261
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_b_4_006336.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
