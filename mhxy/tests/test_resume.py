@@ -1094,11 +1094,12 @@ def test_entire_cargo_goes_to_high_shop_then_buy_low(logs, cached):
         reads.append((visits[-1], item))
         return {"盐": 8000, "酒": 5000, "符": 4100}[item]
     task.shop.quote.side_effect = quote
-    with patch.object(trade, "shop_origin", return_value=(0, 0)), patch.object(trade, "select_max"), patch.object(
+    with patch.object(trade, "shop_origin", return_value=(0, 0)), patch.object(trade, "select_max") as maximum, patch.object(
             trade, "selected_price", side_effect=lambda frame, boxes, slot, **kw: {16: 8000, 17: 5000}[slot]), patch.object(
             trade, "cargo_slots", return_value=cargo), patch.object(
             trade, "order_quantity", side_effect=[2, 2, 1, 1]):
         Market.run(task.market, "changshou", None)
+    maximum.assert_called_once_with(task, (0, 0), selling=True)  # 两件盐点最大，单件酒直接卖。
     assert visits == ([high, low] if cached else [low, high, low])
     assert reads == [(high, "盐"), (high, "酒"), (low, "符")]
     assert task.shop.quotes.call_count == (0 if cached else 2)

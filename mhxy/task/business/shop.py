@@ -11,7 +11,7 @@ from mhxy.core.interaction.click import CLOSE, DIALOG, dialog_roi, shop_box
 from mhxy.core.interaction.window import close_areas, close_box, close_window
 from mhxy.core.navigation.world import WORLD, is_merchant
 from mhxy.core.recovery import InteractionTimeout
-from mhxy.core.vision.digits import amount, stock_count
+from mhxy.core.vision.digits import amount, stock_count, unmarked_slot
 from mhxy.core.vision.window import shop_origin
 from mhxy.task.business import clock
 from mhxy.task.business.records import folder_for, latest_trade, record_price, save_trade, shelf_prices
@@ -60,7 +60,7 @@ def shop_numbers(boxes, stock, frame=None, vision=None, *, origin=None):
 
 
 def cargo_slots(frame, boxes, vision, *, target=None, origin=None):
-    """开窗时看全包，点最大数量后只核对目标商品所在格。"""
+    """开窗时看全包，提交前只核对目标商品所在格。"""
     dx, dy = origin or shop_origin(boxes)
     bag = frame[dy+69:dy+274, dx+327:dx+583]
     cargo = {}
@@ -75,11 +75,14 @@ def cargo_slots(frame, boxes, vision, *, target=None, origin=None):
             # 没有现成文字时读角标字模，读不清仍保留货物和格子。
             x, y = dx+329+51*col, dy+70+51*row
             count = text_at(boxes, r"^[1-9][0-9]?$", (x, y, x+28, y+20))
-            n = int(count.name) if count else stock_count(frame[y:y+21, x:x+37])
+            corner = frame[y:y+21, x:x+37]
+            n = int(count.name) if count else stock_count(corner)
             if n and n <= CAPACITY:
                 quantity = n
             elif item == "铃铛":  # 普通铃铛同图标，需确认有数量角标。
                 continue
+            elif n is None and unmarked_slot(corner):
+                quantity = 1
         cargo[item] = (row*5+col, quantity)
     return cargo
 

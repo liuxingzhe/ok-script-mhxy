@@ -46,6 +46,15 @@ def amount(crop):
             return int("".join(map(str, errors.argmin(axis=1))))
 
 
+def unmarked_slot(crop):
+    """数量首位是带黑边的白字。残缺数字仍按未知处理。"""
+    if crop.shape[:2] != (21, 37):
+        return False
+    corner = crop[:16, :15]
+    dark = cv2.erode(corner.max(axis=2), np.ones((3, 3), np.uint8)) < 90
+    return np.count_nonzero((corner.min(axis=2) > 145) & dark) < 6
+
+
 def stock_count(crop):
     """读取货架数量，超出库存上限的读数作未知处理。"""
     white = (crop.min(axis=2) > 145).astype(np.uint8)

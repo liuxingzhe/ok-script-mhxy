@@ -88,7 +88,8 @@ class Trade:
             if origin is None:
                 raise RuntimeError("卖出前交易窗口未确认")
             dx, dy = origin
-            select_max(task, origin, selling=True)
+            if cargo[item][1] != 1:
+                select_max(task, origin, selling=True)
 
             def ready():
                 if (shop_origin(frame=task.frame) != origin

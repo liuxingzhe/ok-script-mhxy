@@ -302,6 +302,14 @@ def test_walk_clicks_once_and_confirms_twice(mode):
         assert not changan_panel().close_box_at(x, 425, "right")
 
 
+def test_merchant_switches_to_visual_approach_before_stopping():
+    walker = Walker(Mock(origin=(0, 0), exit_event=Event()), Mock())
+    walker.vision.read_location.side_effect = [("长安城", (406, 172)), ("长安城", (403, 172))]
+    walker.wait = lambda check, *_: check(None) or check(None)
+    assert walker._wait_arrival("长安城", 396, 172, 7, 90, approach=True) is None
+    assert walker.vision.read_location.call_count == 2
+
+
 def test_walk_retries_stopped_character_once():
     capture = Mock(origin=(100, 50), exit_event=Event())
     walker = Walker(capture, Mock())
@@ -595,6 +603,7 @@ def test_diyu_entrance_waits_until_stopped_to_step_then_hide():
     nav = Navigator()
     nav.executor = Mock()
     nav.npc_vision = Mock()
+    nav.npc_vision.detect.return_value = []
     nav.npc_vision.is_battle_scene.return_value = False
     nav.in_map = lambda scene: scene == "guojing"
     nav._npc = Mock(return_value=None)

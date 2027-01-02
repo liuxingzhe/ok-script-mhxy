@@ -1,0 +1,7 @@
+{"时间": "2027-01-01 19:39:05", "地点": "chishui.nvba_entrance", "类别": "portal", "图片": "chishui.nvba_entrance_84f45b6cac4307d87bb6.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:39:21", "地点": "nvba.yandong_entrance", "类别": "portal", "图片": "nvba.yandong_entrance_ca8571c49c37b2c189d7.png", "模型": "7a0faeb0b4f8", "原因": "传送圈已离开原区域，取消点击并重新定位", "交互": "20270101_193921_390206_交互_nvba.yandong_entrance_失败"}
+{"时间": "2027-01-01 19:39:25", "地点": "nvba.yandong_entrance", "类别": "portal", "图片": "nvba.yandong_entrance_9b9a7b41d844ac5af5fc.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:39:25", "地点": "nvba.yandong_entrance", "类别": "portal", "图片": "nvba.yandong_entrance_52b866fa6ec6384dd8ea.png", "模型": "7a0faeb0b4f8", "原因": "停步后未找到东海岩洞入口", "交互": "20270101_193925_330220_交互_nvba.yandong_entrance_失败"}
+{"时间": "2027-01-01 19:42:08", "地点": "yandong.donghai_entrance", "类别": "portal", "图片": "yandong.donghai_entrance_19b940a67dcf36c567e8.png", "模型": "7a0faeb0b4f8", "原因": "传送圈已离开原区域，取消点击并重新定位", "交互": "20270101_194208_152509_交互_yandong.donghai_entrance_失败"}
+{"时间": "2027-01-01 19:45:45", "地点": "aolai.huaguo_entrance", "类别": "portal", "图片": "aolai.huaguo_entrance_9959bd1285a56a6ed8df.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:53:49", "地点": "changshou.jiaowai_entrance", "类别": "portal", "图片": "changshou.jiaowai_entrance_9123d3a4b699f1567274.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}

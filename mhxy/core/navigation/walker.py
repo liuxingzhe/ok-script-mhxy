@@ -51,7 +51,7 @@ class Walker:
         error.evidence = save_timeout(frame, reason, self.vision)
         raise error
 
-    def walk(self, scene, x, y, tolerance=3):
+    def walk(self, scene, x, y, tolerance=3, *, approach=False):
         """有坐标时确认到达。返回 None 表示已提交，调用方还必须确认画面目标。"""
         scene = _calibrated_scene(scene)
         position = self.vision.read_position(self.frame())
@@ -66,9 +66,9 @@ class Walker:
             # 刚走进范围时可能还在移动，沿用到达验证，不重复开图。
         else:
             self.start_walk(scene, x, y)
-        return self._wait_arrival(scene, x, y, tolerance, timeout=90)
+        return self._wait_arrival(scene, x, y, tolerance, timeout=90, approach=approach)
 
-    def _wait_arrival(self, scene, x, y, tolerance, timeout):
+    def _wait_arrival(self, scene, x, y, tolerance, timeout, *, approach=False):
         """有坐标时核对目标距离，无坐标时使用画面反馈判断。"""
         last = None
         stopped_at = monotonic()
@@ -81,6 +81,9 @@ class Walker:
                 raise RuntimeError(f"意外进入 {location[0]}")
             position = (scene, *location[1]) if location and location[1] is not None else None
             if location == (scene, None) or self.arrived(position, scene, x, y, tolerance):
+                if approach:
+                    # 进入商人附近后交给场景定位，保留到达前侧移的时间。
+                    return scene, None
                 last = None
                 # 60 FPS 下连续两帧可能仍在同一格，跨过走路动画再确认。
                 self.capture.exit_event.wait(.5)

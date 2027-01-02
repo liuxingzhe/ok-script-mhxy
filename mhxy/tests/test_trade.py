@@ -237,6 +237,10 @@ def test_paper_trade_frames():
         assert cargo_slots(after, boxes, vision, target="纸钱") == {"纸钱": (11, None)}
         assert match.call_count == 1
     assert cargo_slots(after, boxes[:-1], vision) == {"纸钱": (11, None)}
+    single = after.copy()
+    single[172:193, 380:417] = 180
+    with patch.object(vision, "goods_icon", side_effect=lambda bag, item: (75, 125) if item in ("纸钱", "铃铛") else None):
+        assert cargo_slots(single, (), vision, origin=(0, 0)) == {"纸钱": (11, 1)}
     assert money - cost*14 == shop_numbers(boxes, {})[0]
     assert selected_price(after, boxes, 11, selling=True) == 1479
     assert selected_price(after, boxes, 16, selling=True) is None

@@ -1,4 +1,4 @@
-"""固定 NPC 周边地形只用于选择寻路目标，不生成点击坐标。"""
+"""从成功交互的背景特征估算 NPC 位置，地形模型独立复核。"""
 from functools import cache
 
 import cv2
@@ -30,6 +30,28 @@ def _references():
 
 
 def nearby_landmark(frame, candidates):
+    match = _match(frame, candidates)
+    return match[0] if match else None
+
+
+def terrain_npc_center(frame, pid, vision):
+    """地形框被裁切或标注偏心时，不能直接点地形中心。"""
+    if pid not in _references() or vision.detect(frame, windows_only=True):
+        return None
+    hits = vision.detect_terrain(frame)
+    if not isinstance(hits, list) or len(hits) != 1 or hits[0]["name"] != pid or hits[0]["confidence"] < .85:
+        return None
+    match = _match(frame, (pid,), precise=True)
+    if not match:
+        return None
+    _, x, y = match
+    l, t, r, b = hits[0]["xyxy"]
+    cx, cy = (l+r)//2, (t+b)//2
+    if abs(x-cx) <= 10 and abs(y-cy) <= 14 and 60 <= x <= 470 and 100 <= y <= 395:
+        return (x+cx)//2, (y+cy)//2
+
+
+def _match(frame, candidates, *, precise=False):
     if not isinstance(frame, np.ndarray) or frame.shape[:2] != (480, 640):
         return None
     refs = _references()
@@ -52,8 +74,8 @@ def nearby_landmark(frame, candidates):
         # 多处背景反推的 NPC 位置应一致，排除摊位、玩家和重复纹理。
         centers = points[src] - ref[dst, :2]
         x, y = np.median(centers, axis=0)
-        aligned = points[src[np.max(np.abs(centers - (x, y)), axis=1) <= 18]]
-        if (10 < x < 630 and 20 < y < 455 and len(aligned) >= 10
+        aligned = points[src[np.max(np.abs(centers - (x, y)), axis=1) <= (6 if precise else 18)]]
+        if (10 < x < 630 and 20 < y < 455 and len(aligned) >= (20 if precise else 10)
                 and np.ptp(aligned, axis=0).min() >= 75):
-            found.append(pid)
+            found.append((pid, round(x), round(y)))
     return found[0] if len(found) == 1 else None

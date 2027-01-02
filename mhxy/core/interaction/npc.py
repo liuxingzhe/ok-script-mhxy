@@ -4,13 +4,14 @@ from time import monotonic
 
 import cv2
 
-from mhxy.core.checks import scene_still, stable
+from mhxy.core.checks import scene_shifted, scene_still, stable
 from mhxy.core.device.ch9329 import CH9329Interaction
 from mhxy.core.diagnostics import Incident, InteractionTrace, save_npc_review, save_timeout, trace_interaction
 from mhxy.core.interaction.click import CLICK, GROUND, behind_tracker, nearby_ground, npc_box, occluded
 from mhxy.core.interaction.dialog import dialog_option
 from mhxy.core.navigation.world import WORLD, is_merchant
 from mhxy.core.recovery import InteractionTimeout, TargetChanged, recover
+from mhxy.core.vision.landmarks import terrain_npc_center
 from mhxy.core.vision.scene import (
     TerrainOverlay, npc_name_center, portal_glow_matches, portal_side, stalls_visible, terrain_portal,
     tracker_portal,
@@ -26,7 +27,8 @@ def trace_task(task, pid, name, attempt=0, box=None):
 
 
 class NpcInteraction:
-    f9_used = False  # 记录已使用的隐藏玩家操作，避免重复切换
+    f9_used = False
+    _f9_origin = None, None  # 按键时的坐标和背景，无坐标地图只比较背景
 
     dialog_ocr = ()
 
@@ -47,10 +49,12 @@ class NpcInteraction:
         scene = WORLD.point_scene[pid]["id"]
         x, y = WORLD.position(pid)
         point = WORLD.points[pid]
-        position = self.walker.walk(scene, x, y, tolerance=7 if "trade" in point["uses"] else 3)
+        merchant = is_merchant(point)
+        position = self.walker.walk(scene, x, y, tolerance=7 if merchant else 3, approach=merchant)
         if position is None:
             return self._target(pid, walking=True)
-        self.f9_used = False
+        if self.f9_used and self._f9_origin[0] != position:
+            self.f9_used = False
         self.next_frame()
         if point["type"] != "npc" or not self.in_map(scene):
             return
@@ -60,13 +64,15 @@ class NpcInteraction:
         save_npc_review(pid, self.frame, "坐标到达后未识别或与角色重叠", self.npc_vision)
         self._step_aside()
         self.next_frame()
-        if self.in_map(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.captcha(self.frame):
-            self._hide_players()
+        if (not self.f9_used and self._can_relocate(scene) and not self._npc(point["yolo_class"])
+                and not self.npc_vision.detect(self.frame, windows_only=True)):
+            self._hide_players(.4)
 
     def _hide_players(self, settle=0):
         """发送隐藏玩家快捷键并标记本次操作。"""
         self.executor.interaction.press_f9()
         self.f9_used = True
+        self._f9_origin = self.npc_vision.read_position(self.frame), self.frame
         if settle:
             self.sleep(settle)
 
@@ -93,7 +99,9 @@ class NpcInteraction:
             if not point:
                 return False
             try:
-                return self._click_once(point, "走到 NPC 旁", after_sleep=1.6)
+                self._click_once(point, "走到 NPC 旁", after_sleep=1.6)
+                self.f9_used = False
+                return True
             except TargetChanged as error:
                 self.next_frame()
                 scene = self.npc_vision.read_scene(before)
@@ -311,6 +319,7 @@ class NpcInteraction:
         gy = h//2 + int((y-h//2)*sy)
         ground = Box(gx-gw//2, gy-gh//2, gw, gh, name="车夫上方空地")
         self._click_once(ground, ground.name)
+        self.f9_used = False
         self.sleep(1.5)
 
     def _at_landmark(self, pid):
@@ -325,44 +334,62 @@ class NpcInteraction:
         arrived = stable(lambda: self.in_map(portal_destination))
         source_name = WORLD.point_scene[pid]["name"]
         other_scene = stable(lambda: self.npc_vision.read_scene(self.frame))
-        if not retry and not portal_destination and (nearby or walking or WORLD.navigation(pid) != "coordinate"):
+        if walking and not retry and not portal_destination:
             self.f9_used = False
-        can_step = not retry and not probe and not self.f9_used
+        can_step = not nearby and not retry and not probe and not self.f9_used
         hid_stalls = False
         obstruction = Incident(f"遮挡 {pid}")
         stopped = None
 
         def on_miss(now, far):
             nonlocal stopped, can_step
-            if probe:
+            if probe or far:
+                stopped = None
                 return
             # 路上看不到目标很正常。停稳让位后仍未找到，才使用本次 F9。
             if not self.f9_used and not can_step:
-                if not self.npc_vision.captcha(self.frame):
+                if not self.npc_vision.captcha(self.frame) and not has_window(self.npc_vision.detect(self.frame, windows_only=True)):
                     self._hide_players(.25)
                     stopped = None
                 return
-            if not can_step and not (walking or portal_destination):
+            infer = self.f9_used and not retry and point["type"] == "npc"
+            if not can_step and not (walking or portal_destination or infer):
                 return
 
             # 移动中继续观察，不提前消耗到达后的遮挡处理。
             stamp = now if now is not None else monotonic()
             if stopped is None:
                 stopped = stamp, self.frame
-            elif stamp - stopped[0] >= (1.2 if can_step else 2.5):
+            elif stamp - stopped[0] >= (1.2 if can_step or infer else 2.5):
                 if self.npc_vision.captcha(self.frame):
                     stopped = None
                     return
+                # 地图导航可能让自己压住 NPC。先让位，下一帧仍被挡才按 F9。
+                if walking and can_step and self._at_landmark(pid):
+                    if scene_still(stopped[1], self.frame) or (
+                            not scene_shifted(stopped[1], self.frame)
+                            and self.npc_vision.locate(stopped[1], (pid,)) == pid):
+                        save_npc_review(pid, self.frame, "导航到达目标地形，侧移前未找到目标", self.npc_vision)
+                        can_step = False
+                        self._step_aside()
+                    stopped = None
+                    return
+                if not walking and not self.f9_used and self._at_landmark(pid):
+                    save_npc_review(pid, self.frame, "地形已确认，隐藏玩家前未找到目标", self.npc_vision)
+                    self._hide_players(.4)
+                    stopped = None
+                    return
                 if scene_still(stopped[1], self.frame):
-                    if not far:
-                        save_npc_review(pid, self.frame, "停稳后未确认目标", self.npc_vision)
-                    if not far and not self.f9_used and self._at_landmark(pid):
-                        self._hide_players(.4)
-                        stopped = None
-                        return
-                    if not far and point["type"] == "npc" and not retry:
+                    save_npc_review(pid, self.frame, "停稳后未确认目标", self.npc_vision)
+                    if point["type"] == "npc" and not retry:
                         if named := self._named_npc(point):
                             return named
+                        if infer and (center := terrain_npc_center(self.frame, pid, self.npc_vision)):
+                            x, y = center
+                            body = Box(x-10, y-16, 20, 32, name="地形推算躯干")
+                            if not (can_step and self._overlaps_player(body)) and not occluded(self.frame, body, False):
+                                save_npc_review(pid, self.frame, "地形与背景特征推算躯干", self.npc_vision)
+                                return body
                     if not can_step:
                         raise InteractionTimeout(f"停步后未找到{point['name']}")
                     can_step = False
@@ -378,11 +405,21 @@ class NpcInteraction:
 
         def stationary(box, position, now):
             """普通目标对比相邻帧。寻路途中还要确认人物坐标或场景已停稳。"""
-            nonlocal previous
+            nonlocal previous, can_step
             x, y = box.center()
             if previous:
                 px, py, pos, since, frame = previous
                 drift = max(abs(px-x), abs(py-y))
+                if walking and merchant and can_step and 5 <= drift <= 64:
+                    # 商人正向角色靠近时，提前点靠自己一侧的空地，旧框不能用于对话。
+                    h, w = self.frame.shape[:2]
+                    cx, cy = w//2, h//2-40
+                    distance = max(abs(x-cx), abs(y-cy))
+                    if (24 < distance <= 96 and distance+5 <= max(abs(px-cx), abs(py-cy))
+                            and self._walk_beside(box, -1 if x > cx else 1)):
+                        can_step = False
+                        previous = None
+                        return False
                 if not walking and not merchant and drift <= 4 and not (position and pos and position != pos):
                     return True
                 if not walking and merchant and position and position == pos and drift <= 5:
@@ -427,6 +464,13 @@ class NpcInteraction:
             if isinstance(box, Box) and not probe:
                 if occluded(self.frame, box, portal_destination):
                     box = None
+            if box is None and not probe and self.f9_used:
+                origin, before = self._f9_origin
+                if (position and origin and position != origin) or (before is not None and
+                        not (position and origin) and scene_shifted(before, self.frame)):
+                    self.f9_used = False
+                    previous = stopped = None
+                    return None
             if nearby and box is None and not probe and not self.f9_used:
                 if not self.npc_vision.captcha(self.frame) and not self.npc_vision.detect(self.frame, windows_only=True):
                     save_npc_review(pid, self.frame, "地形已确认，隐藏玩家前未找到目标", self.npc_vision)

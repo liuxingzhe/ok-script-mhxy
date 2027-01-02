@@ -4,6 +4,18 @@ import cv2
 import numpy as np
 
 
+def scene_shifted(before, after):
+    """检测大块背景一致平移，局部人物动画或低纹理不足以证明移动。"""
+    def gray(frame):
+        return cv2.cvtColor(frame[92:308, 72:456], cv2.COLOR_BGR2GRAY).astype(np.float32)
+
+    a, b = gray(before), gray(after)
+    if min(a.std(), b.std()) < 10:
+        return False
+    (dx, dy), score = cv2.phaseCorrelate(a, b)
+    return score >= .3 and max(abs(dx), abs(dy)) >= 4
+
+
 def scene_still(before, after):
     """比较游戏中部地形，避开顶部 HUD、右侧任务栏与底部聊天框。"""
     def tiles(frame):

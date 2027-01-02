@@ -5,7 +5,7 @@ import pytest
 
 from mhxy.config.npc_labels import NPC_IDS
 from mhxy.core.interaction.npc import NpcInteraction
-from mhxy.core.navigation.world import WORLD
+from mhxy.core.navigation.world import WORLD, is_merchant
 from mhxy.core.recovery import InteractionTimeout
 from ok.feature.Box import Box
 
@@ -47,7 +47,7 @@ def test_direct_interaction_without_offset(npc):
     npc._npc = Mock(return_value=Box(200, 100, 40, 80))
     npc._walk_to("changan.merchant")
     assert npc.interact("changan.merchant", Mock(), "失败") == "我要交易"
-    npc.walker.walk.assert_called_once_with("changan", 299, 114, tolerance=7)
+    npc.walker.walk.assert_called_once_with("changan", 299, 114, tolerance=7, approach=True)
     npc.executor.interaction.press_f9.assert_not_called()
     npc.click.assert_not_called()
     npc.click_box.assert_called_once()
@@ -58,6 +58,7 @@ def test_direct_interaction_without_offset(npc):
     (False, (293, 115), True),
 ])
 def test_step_before_hiding_players(npc, visible, position, move):
+    npc.npc_vision.locate.return_value = "changan.merchant"
     npc._npc = Mock(side_effect=[None, visible])
     npc.npc_vision.read_position.return_value = ("长安城", *position)
     npc._walk_to("changan.merchant")
@@ -199,6 +200,46 @@ def test_driver_approach_relocates_partial_merchant_once(npc, monkeypatch):
     npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or check()
     assert npc._target("aolai.goods_merchant", walking=True) is visible
     npc.click_box.assert_called_once()
+
+
+@pytest.mark.parametrize("pid", [pid for pid, p in WORLD.points.items() if is_merchant(p)])
+def test_approaching_merchant_steps_early_and_relocates(npc, monkeypatch, pid):
+    del npc._target
+    npc.npc_vision.read_position.return_value = None
+    far, near, new = [Box(x, 160, 40, 80) for x in (410, 370, 210)]
+    npc._npc = Mock(side_effect=[far, near, None, new, new])
+    actions = npc.executor.interaction
+    npc._walk_beside = actions.step
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, .2, 2, 3, 3.6]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.scene_still", lambda *args: True)
+
+    def wait(check, **kwargs):
+        assert check() is None
+        actions.step.assert_not_called()
+        assert check() is None
+        actions.step.assert_called_once_with(near, -1)
+        assert check() is None
+        assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    assert npc._target(pid, walking=True) is new
+    assert [c[0] for c in actions.method_calls] == ["step", "press_f9"]
+
+
+@pytest.mark.parametrize("pid,centers", [
+    ("vault.manager", (430, 390)),     # 总管也有交易用途
+    ("diyu.merchant", (370, 395)),     # 正在远离
+    ("diyu.merchant", (480, 440)),     # 仍在远处
+])
+def test_no_early_step_outside_merchant_approach(npc, pid, centers):
+    del npc._target
+    npc.npc_vision.read_position.return_value = None
+    npc._npc = Mock(side_effect=[Box(x-20, 160, 40, 80) for x in centers])
+    npc._walk_beside = Mock()
+    npc.wait_until.side_effect = lambda check, **kw: check() or check() or True
+    npc._target(pid, walking=True)
+    npc._walk_beside.assert_not_called()
 
 
 def test_walking_merchant_requires_stable_background(npc, monkeypatch):
@@ -360,6 +401,85 @@ def test_merchant_wait_budget(npc, options, seconds):
 def test_merchant_dialog_wait_is_short(npc):
     npc.interact("diyu.goods_merchant", Mock(), "未确认", located=Box(224, 187, 49, 96))
     assert npc.wait_until.call_args.kwargs["time_out"] == 2.5
+
+
+def test_f9_expires_after_step_even_without_coordinates(npc, monkeypatch):
+    del npc._target
+    npc.npc_vision.read_position.return_value = None
+    npc._npc = Mock(return_value=None)
+    npc.wait_until.side_effect = lambda check, **kw: check() or True
+    monkeypatch.setattr("mhxy.core.interaction.npc.nearby_ground", lambda *args: (234, 258))
+    npc._target("jiaowai.station", nearby=True)
+    npc._target("jiaowai.station", nearby=True)
+    npc.executor.interaction.press_f9.assert_called_once()
+    assert npc._step_aside()
+    npc._target("jiaowai.station", nearby=True)
+    assert npc.executor.interaction.press_f9.call_count == 2
+
+
+def test_f9_reapplies_after_position_change(npc):
+    del npc._target
+    npc._npc = Mock(return_value=None)
+    npc.npc_vision.read_position.return_value = ("长安城", 299, 114)
+    npc.wait_until.side_effect = lambda check, **kw: check() or check() or True
+    npc._target("changan.merchant", nearby=True)
+    npc.npc_vision.read_position.return_value = ("长安城", 300, 114)
+    npc._target("changan.merchant", nearby=True)
+    assert npc.executor.interaction.press_f9.call_count == 2
+
+
+def test_f9_expires_on_background_shift_but_not_local_animation(npc):
+    del npc._target
+    npc._npc = Mock(return_value=None)
+    npc.npc_vision.read_position.return_value = None
+    npc.frame = np.random.default_rng(7).integers(0, 255, npc.frame.shape, dtype=np.uint8)
+    npc.wait_until.side_effect = lambda check, **kw: check() or check() or True
+    npc._target("changshou.merchant", nearby=True)
+    npc.frame = npc.frame.copy()
+    npc.frame[165:300, 265:375] = 0
+    npc._target("changshou.merchant", nearby=True)
+    npc.executor.interaction.press_f9.assert_called_once()
+    npc.frame = np.roll(npc.frame, (60, -40), axis=(0, 1))
+    npc._target("changshou.merchant", nearby=True)
+    assert npc.executor.interaction.press_f9.call_count == 2
+
+
+@pytest.mark.parametrize("moving", [True, False])
+def test_navigation_steps_before_f9_at_crowded_landmark(npc, monkeypatch, moving):
+    del npc._target
+    npc._npc = Mock(return_value=None)
+    npc.npc_vision.locate.return_value = "jiaowai.station"
+    npc.npc_vision.read_position.return_value = None
+    actions = npc.executor.interaction
+    npc._step_aside = actions.step
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, 1.3, 2]))
+    monkeypatch.setattr("mhxy.core.interaction.npc.scene_still", lambda *args: False)
+    monkeypatch.setattr("mhxy.core.interaction.npc.scene_shifted", lambda *args: moving)
+    npc.wait_until.side_effect = lambda check, **kw: check() or check() or check() or True
+    npc._target("jiaowai.station", walking=True)
+    assert [c[0] for c in actions.method_calls] == ([] if moving else ["step", "press_f9"])
+
+
+def test_missing_npc_uses_small_terrain_box_only_after_f9(npc, monkeypatch):
+    del npc._target
+    npc._npc = Mock(return_value=None)
+    npc._named_npc = Mock(return_value=None)
+    npc.npc_vision.read_position.return_value = None
+    monkeypatch.setattr("mhxy.core.interaction.npc.scene_still", lambda *args: True)
+    monkeypatch.setattr("mhxy.core.interaction.npc.monotonic", Mock(side_effect=[0, .5, 1.8]))
+    center = Mock(return_value=(347, 184))
+    monkeypatch.setattr("mhxy.core.interaction.npc.terrain_npc_center", center)
+
+    def wait(check, **kwargs):
+        assert check() is None
+        npc.executor.interaction.press_f9.assert_called_once()
+        center.assert_not_called()
+        assert check() is None
+        return check()
+
+    npc.wait_until.side_effect = wait
+    box = npc._target("changshou.merchant", nearby=True)
+    assert box.center() == (347, 184) and (box.width, box.height) == (20, 32)
 
 
 def test_landmark_reveals_target_before_using_new_box(npc, monkeypatch):

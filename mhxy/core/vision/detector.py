@@ -1,3 +1,4 @@
+import logging
 import re
 from hashlib import sha256
 from functools import cached_property
@@ -88,9 +89,12 @@ class Vision:
         return model
 
     def warmup_yolo(self):
-        """用空白游戏帧完成首次推理初始化。"""
+        """预热 NPC 和地形模型，避免到达后才加载权重。"""
         with self._predict_lock:
-            self.model.predict(np.zeros((480, 640, 3), np.uint8), verbose=False)
+            frame = np.zeros((480, 640, 3), np.uint8)
+            self.model.predict(frame, verbose=False)
+            if self.terrain_model is not None:
+                self.terrain_model.predict(frame, verbose=False)
 
     def detect(self, frame, *, windows_only=False):
         """按需只检测窗口，返回检测结果副本以免改动缓存。"""
@@ -101,12 +105,16 @@ class Vision:
 
     @cached_property
     def terrain_model(self):
-        """仅在请求地形检测时加载独立权重。"""
+        """独立加载地形权重，缺失时明确记录降级。"""
         path = ASSETS / "models" / "terrain.pt"
+        log = logging.getLogger("mhxy.background")
         if not path.is_file():
+            log.warning("未找到地形模型 %s，仅使用静态地标", path)
             return None
         from ultralytics import YOLO
-        return YOLO(str(path))
+        model = YOLO(str(path))
+        log.info("已加载地形模型 %s，%d 类", path, len(model.names))
+        return model
 
     def detect_terrain(self, frame):
         """地形框仅用于判断位置，不能作为 NPC 点击框。"""

@@ -1,0 +1,28 @@
+{"时间": "2027-01-01 19:34:54", "地点": "guild.driver", "类别": "merchant", "图片": "guild.driver_53429439eabfe638e234.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:35:35", "地点": "changan.goods_merchant", "类别": "merchant", "图片": "changan.goods_merchant_4fa8df236d8b7a6da782.png", "模型": "7a0faeb0b4f8", "原因": "坐标到达后未识别或与角色重叠", "交互": null}
+{"时间": "2027-01-01 19:36:31", "地点": "changan.goods_merchant", "类别": "merchant", "图片": "changan.goods_merchant_654e4ae065b0535c7363.png", "模型": "7a0faeb0b4f8", "原因": "坐标到达后未识别或与角色重叠", "交互": null}
+{"时间": "2027-01-01 19:36:37", "地点": "changan.goods_merchant", "类别": "merchant", "图片": "changan.goods_merchant_ac3bd322d905dadd2ac5.png", "模型": "7a0faeb0b4f8", "原因": "检测框缺失，姓名复核成功", "交互": null}
+{"时间": "2027-01-01 19:36:49", "地点": "changan.goods_merchant", "类别": "merchant", "图片": "changan.goods_merchant_9cc85bd315a3d8fb0e72.png", "模型": "7a0faeb0b4f8", "原因": "未确认长安货商对话：我要交易", "交互": "20270101_193649_390951_交互_changan.goods_merchant_失败"}
+{"时间": "2027-01-01 19:42:40", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_fb84df586a11316e50e5.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:42:55", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_6024b58fa6f470103274.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:44:02", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_76b9b25071989edee973.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:44:06", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_e162677cfe786d093b8b.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:44:13", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_af57feb391ed1f8e9951.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:44:16", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_f44ac2a74818ab9618d5.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:44:23", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_d6659212de22c43d4463.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:44:23", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_54977029c737f4b331e8.png", "模型": "7a0faeb0b4f8", "原因": "地形已确认，隐藏玩家前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:45:08", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_ea02c3cb6c8c69a03f01.png", "模型": "7a0faeb0b4f8", "原因": "检测框缺失，姓名复核成功", "交互": null}
+{"时间": "2027-01-01 19:48:29", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_a83219beae4d95345faf.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:48:38", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_b840ba0d23c07da76742.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:48:46", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_95afa5e80420567e1251.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:48:56", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_838831e5023b8048ea11.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:48:58", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_c5905ba764c36329efa1.png", "模型": "7a0faeb0b4f8", "原因": "未稳定识别 长寿商人", "交互": "20270101_194857_974899_交互_changshou.merchant_失败"}
+{"时间": "2027-01-01 19:49:00", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_8139e5e81f48b40b85b9.png", "模型": "7a0faeb0b4f8", "原因": "未稳定识别 长寿商人", "交互": "20270101_194900_331513_交互_changshou.merchant_失败"}
+{"时间": "2027-01-01 19:52:10", "地点": "changshou.goods_merchant", "类别": "merchant", "图片": "changshou.goods_merchant_87ac99774d9ce7fb61e8.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:52:18", "地点": "changshou.goods_merchant", "类别": "merchant", "图片": "changshou.goods_merchant_fc10e6761bdb37e7e393.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:52:53", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_80a982617df9f514a8cc.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:53:12", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_a2484a8ae2f46c027c6c.png", "模型": "7a0faeb0b4f8", "原因": "未确认长寿商人对话：我要交易", "交互": "20270101_195312_134082_交互_changshou.merchant_失败"}
+{"时间": "2027-01-01 19:53:27", "地点": "changshou.merchant", "类别": "merchant", "图片": "changshou.merchant_e132e85482f6e6f49301.png", "模型": "7a0faeb0b4f8", "原因": "未确认长寿商人对话：我要交易", "交互": "20270101_195327_559738_交互_changshou.merchant_失败"}
+{"时间": "2027-01-01 19:56:35", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_2bedd6fe55cc683cdea7.png", "模型": "7a0faeb0b4f8", "原因": "隐藏摊位前未找到目标", "交互": null}
+{"时间": "2027-01-01 19:56:43", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_ece885fcdf7dd9d14729.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}
+{"时间": "2027-01-01 19:57:57", "地点": "aolai.merchant", "类别": "merchant", "图片": "aolai.merchant_fa41f70b7c08369a9214.png", "模型": "7a0faeb0b4f8", "原因": "停稳后未确认目标", "交互": null}

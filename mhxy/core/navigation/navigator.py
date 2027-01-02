@@ -172,7 +172,9 @@ class Navigator(NpcInteraction):
                         if attempt:
                             raise
                         start = actual
+                        self.f9_used = False
                         break
+                self.f9_used = False
             else:
                 break
         if point:
@@ -231,8 +233,6 @@ class Navigator(NpcInteraction):
         scene = WORLD.point_scene[pid]
         source, tab = scene["id"], scene["supports_tab_map"]
         click = edge.get("click_portal")
-        if click:
-            self.f9_used = False
         relocate = submitted = False
         box = None
 
@@ -282,6 +282,7 @@ class Navigator(NpcInteraction):
                         self.executor.method.bot.hardware.trace = None
                     try:
                         self.walker.start_walk(source, *WORLD.position(pid))
+                        self.f9_used = False
                     finally:
                         if trace:
                             self.executor.method.bot.hardware.trace = trace
