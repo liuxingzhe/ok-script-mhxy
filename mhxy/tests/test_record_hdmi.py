@@ -15,15 +15,31 @@ def test_record_segments(tmp_path, monkeypatch):
     stop = Event()
     frame = np.zeros((1080, 1920, 3), np.uint8)
 
+    from mhxy.core.vision.templates import template
+    from mhxy.config.device import TITLE_OFFSET
+
+    def desktop(x):
+        full = frame.copy()
+        left, top = x + TITLE_OFFSET[0], 50 + TITLE_OFFSET[1]
+        full[top:top+480, left:left+640] = 190
+        for key, px, py in [("window_tab_logo.png", x, 50), ("toolbar.png", left+269, top+453)]:
+            icon = template(key)
+            full[py:py+icon.shape[0], px:px+icon.shape[1]] = icon[:, :, None] if icon.ndim == 2 else icon[:, :, :3]
+        return full
+
+    before, moved = desktop(100), desktop(650)
+
     class Camera:
         closed = False
 
         def wait_frame(self, after, timeout):
-            if after == 62:
+            if after == 63:
                 stop.set()
                 return None
             seq = after + (2 if after == 2 else 1)
-            return frame, seq, 100 + (seq - 1) / 60
+            if seq == 10:
+                return frame, seq, 100.15
+            return (before if seq < 10 else moved), seq, 100 + (seq - 1) / 60 + (5 if seq > 10 else 0)
 
         def close(self):
             self.closed = True
@@ -36,12 +52,17 @@ def test_record_segments(tmp_path, monkeypatch):
         rows = list(csv.DictReader(f))
     assert len(rows) == 62
     assert [r["camera_seq"] for r in rows[:4]] == ["1", "2", "2", "4"]
+    assert all(row["camera_seq"] != "10" for row in rows)
+    assert float(rows[9]["capture_ms"]) > 5000
     for name, count in [("001.mp4", 60), ("002.mp4", 2)]:
         video = cv2.VideoCapture(str(folder / name))
         try:
             assert video.get(cv2.CAP_PROP_FRAME_COUNT) == count
             assert video.get(cv2.CAP_PROP_FPS) == 60
-            assert video.read()[1].shape == frame.shape
+            for _ in range(count):
+                image = video.read()[1]
+                assert image.shape == (480, 640, 3)
+                assert image.mean() > 175
         finally:
             video.release()
 
