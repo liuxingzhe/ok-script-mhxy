@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "jiaowai.station",
+      "description": "郊外驿站",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          343,
+          0
+        ],
+        [
+          343,
+          384
+        ],
+        [
+          0,
+          384
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_3_000720.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

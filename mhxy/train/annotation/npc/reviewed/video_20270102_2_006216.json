@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "portal",
+      "description": "传送点",
+      "points": [
+        [
+          4,
+          266
+        ],
+        [
+          92,
+          266
+        ],
+        [
+          92,
+          323
+        ],
+        [
+          4,
+          323
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_2_006216.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

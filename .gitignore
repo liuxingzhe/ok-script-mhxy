@@ -74,3 +74,7 @@ tmp_install/
 
 # Local HDMI recordings
 /mhxy/video/raw/
+
+/mhxy/video/extracted/
+/mhxy/video/*.mp4
+/mhxy/video/frames.csv

@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "station",
+      "description": "驿站老板",
+      "points": [
+        [
+          364,
+          228
+        ],
+        [
+          397,
+          228
+        ],
+        [
+          397,
+          308
+        ],
+        [
+          364,
+          308
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_3_003360.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

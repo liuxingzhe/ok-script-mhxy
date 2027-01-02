@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "didun_gui",
+      "description": "地遁鬼",
+      "points": [
+        [
+          325,
+          200
+        ],
+        [
+          353,
+          200
+        ],
+        [
+          353,
+          271
+        ],
+        [
+          325,
+          271
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_3_003448.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

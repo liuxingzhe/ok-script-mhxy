@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "diyu.merchant",
+      "description": "地府商人",
+      "points": [
+        [
+          0,
+          31
+        ],
+        [
+          384,
+          31
+        ],
+        [
+          384,
+          426
+        ],
+        [
+          0,
+          426
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_1_006784.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

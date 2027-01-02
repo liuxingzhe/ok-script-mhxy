@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "guard",
+      "description": "接引守卫",
+      "points": [
+        [
+          283,
+          17
+        ],
+        [
+          360,
+          17
+        ],
+        [
+          360,
+          101
+        ],
+        [
+          283,
+          101
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_2_002104.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

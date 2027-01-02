@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "donghai.boatman",
+      "description": "东海湾船夫",
+      "points": [
+        [
+          0,
+          4
+        ],
+        [
+          319,
+          4
+        ],
+        [
+          319,
+          399
+        ],
+        [
+          0,
+          399
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_2_003456.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

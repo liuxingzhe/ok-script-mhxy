@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "changan.station",
+      "description": "长安驿站",
+      "points": [
+        [
+          0,
+          116
+        ],
+        [
+          405,
+          116
+        ],
+        [
+          405,
+          480
+        ],
+        [
+          0,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_1_006048.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
