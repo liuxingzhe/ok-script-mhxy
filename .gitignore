@@ -71,3 +71,6 @@ tmp_install/
 # Installed plugins and queued update/deletion data
 /ok_import/
 /logs/
+
+# Local HDMI recordings
+/mhxy/video/raw/
