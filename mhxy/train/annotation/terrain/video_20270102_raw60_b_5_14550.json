@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "beiju.didun_gui",
+      "description": "地遁鬼",
+      "points": [
+        [
+          262,
+          135
+        ],
+        [
+          640,
+          135
+        ],
+        [
+          640,
+          480
+        ],
+        [
+          262,
+          480
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_raw60_b_5_14550.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}

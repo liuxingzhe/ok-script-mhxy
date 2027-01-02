@@ -1,0 +1,35 @@
+{
+  "version": "2.5.0",
+  "flags": {},
+  "shapes": [
+    {
+      "label": "merchant",
+      "description": "商人",
+      "points": [
+        [
+          324,
+          264
+        ],
+        [
+          353,
+          264
+        ],
+        [
+          353,
+          342
+        ],
+        [
+          324,
+          342
+        ]
+      ],
+      "group_id": null,
+      "shape_type": "rectangle",
+      "flags": {}
+    }
+  ],
+  "imagePath": "video_20270102_raw60_b_4_12600.png",
+  "imageData": null,
+  "imageHeight": 480,
+  "imageWidth": 640
+}
