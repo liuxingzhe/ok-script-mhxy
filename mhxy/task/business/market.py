@@ -357,7 +357,7 @@ def _compare(market, key, destination, opened):
             else:
                 partial.discard(pid)
                 record_quotes(task.ticket_id, now, pid, view.buy, view.sell, previous)
-            observed[pid] = {"买价": view.buy, "卖价": view.sell}
+            observed[pid] = {"买价": view.buy, "卖价": view.sell, "现货": view.slots.keys()}
             if by_shelf:
                 previous = previous or {}
                 book[pid] = {"买价": view.buy or previous.get("买价", {}),
@@ -429,7 +429,12 @@ def _deal(market, view, observed, now, *, buying, shelf_book, partial):
     other = b if low == a else a
     if not high or any(can_buy(scene, k, v) and v <= view.cash for k, v in shelves[low].items()):
         shelves[other] = {}
-    cash = task.trade.purchase(scene, shelves, view)
+    if high in partial and shelves[other]:
+        # 高价店只读过一个样品。优先用本次看到的货架，避免为售罄商品折返。
+        stock = observed[high].get("现货", REFERENCE_PRICES[scene].keys() - EXCLUSIVE_GOODS)
+        cash = task.trade.purchase(scene, shelves, view, stock)
+    else:
+        cash = task.trade.purchase(scene, shelves, view)
     if cash is None:
         return REQUOTE if not clock.order_valid(view.opened_at) else None
     if cash >= view.cash and cash < TICKET_GOAL:

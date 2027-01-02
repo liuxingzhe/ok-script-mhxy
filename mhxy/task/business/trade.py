@@ -14,7 +14,9 @@ from mhxy.task.business import clock
 from mhxy.task.business.records import folder_for, price_book, record_price, save_trade
 from mhxy.task.business.route import sale_market
 from mhxy.task.business.shop import ShopSnapshot, cargo_slots, holdings, selected_price, shop_numbers
-from mhxy.task.business.strategy import buy_offers, premium_trial, purchase_basket, rush_sale, trial_items, trial_window
+from mhxy.task.business.strategy import (
+    buy_offers, cheaper_missing, higher_shop, premium_trial, purchase_basket, rush_sale, trial_items, trial_window,
+)
 
 
 def select_max(task, origin, *, selling=False):
@@ -122,7 +124,7 @@ class Trade:
                 break
         return ShopSnapshot(active, quoted_at, cash, cargo, slots)
 
-    def trial(self, pid, prices, slots, cash, quoted_at):
+    def trial(self, pid, prices, slots, cash, quoted_at, existing=()):
         """同店各买一件，留在包里随货运走。右侧只读取单价。"""
         task = self.task
         if not clock.order_valid(quoted_at) or not trial_window(clock.time(), clock.SECOND_REFRESH, len(prices)):
@@ -146,7 +148,7 @@ class Trade:
             bought.add(item)
         if bought:
             balance, bag = task.shop.state(pid, record=False)
-            if balance != cash or bag.keys() != bought:
+            if balance != cash or bag.keys() != bought.union(existing):
                 raise InteractionTimeout("试买后银票或行囊不符，保留成交记录，停止追加")
             for item in prices:
                 if item not in bought:
@@ -155,15 +157,23 @@ class Trade:
                     return cash, bought, None
                 bids[item] = task.shop.quote(item, bag[item][0], selling=True)
                 record_price(task.ticket_id, pid, item, bids[item], selling=True, since=quoted_at)
-        ratios = {item: 2 * bids[item] / price for item, price in prices.items()}
-        task.log_info(f"{pid} 本地回收价 {bids}，回收价×2/买价 {ratios}")
-        return cash, bought, {item: 2 * bids[item] for item in prices}
+        estimates = {item: 2 * bids[item] for item in prices}
+        margins = {item: estimates[item] - price for item, price in prices.items()}
+        task.log_info(f"{pid} 试价买入价 {prices}，本地回收价 {bids}，加成前预计每件利润 {margins}")
+        return cash, bought, estimates
 
-    def purchase(self, scene, shelves, current: ShopSnapshot):
+    def purchase(self, scene, shelves, current: ShopSnapshot, high_stock=None):
         """按可用资金和剩余货位逐笔执行，每次扣款后重算。"""
         active, quoted_at = current.merchant, current.opened_at
         cash, cargo, slots = current.cash, current.cargo, current.slots
         task = self.task
+        high = higher_shop(shelves)
+        missing = set()
+        if high and not cargo:
+            low = next(pid for pid in shelves if pid != high)
+            missing = cheaper_missing(scene, shelves[low], shelves[high] if high_stock is None else high_stock)
+            if missing:
+                shelves = {low: shelves[low], high: {}}
         purchased = sum(qty or 0 for _, qty in cargo.values())
         offers = buy_offers(scene, shelves, active, cargo,
                             cash=cash, remaining=CAPACITY - purchased)
@@ -172,12 +182,39 @@ class Trade:
         expected = set(cargo)
         before_second = clock.phase(quoted_at, 0, clock.SECOND_REFRESH) == "二刷前"
         probe = premium_trial(scene, shelves, cash, quoted_at, clock.SECOND_REFRESH) if compare else None
-        while offers or probe:
+
+        def restock(pid, prices):
+            available = [(p, pid, k) for k, p in prices.items() if can_buy(scene, k, p) and p <= cash]
+            trial = None if available else premium_trial(scene, {pid: prices}, cash, quoted_at, clock.SECOND_REFRESH)
+            return available, trial
+
+        while offers or probe or missing:
             capacity = CAPACITY - purchased
             basket = [probe] if probe else purchase_basket(
                 scene, offers, cash, capacity, estimates, before_second=before_second)
             if not basket:
-                break
+                if (not missing or not capacity or not cash or not clock.order_valid(quoted_at)
+                        or clock.refresh_wait(clock.time(), switching=True)):
+                    break
+                if active != high:
+                    if active:
+                        task.shop.close()
+                    slots = task.shop.open(high)
+                    active = high
+                balance, bag = task.shop.state(high)
+                if balance != cash or set(bag) != expected or not clock.order_valid(quoted_at):
+                    task.shop.close()
+                    return None
+                stock = {k: slot for k, slot in slots.items() if k in missing}
+                if not stock:
+                    break
+                missing.clear()
+                task.log_info(f"低价店无合适追加订单，在{high}只查缺货品种 {list(stock)}")
+                prices = task.shop.quotes(stock, high, since=quoted_at, fresh=True)
+                shelves = {high: prices}
+                offers, probe = restock(high, prices)
+                compare = True
+                continue
             order = next((o for o in basket if o.merchant == active), basket[0])
             pid, item, price = order.merchant, order.item, order.price
             if not probe:
@@ -219,7 +256,7 @@ class Trade:
                 trial = trial_items(scene, rows, cash, quoted_at, clock.SECOND_REFRESH) or trial
             compare = False
             if trial:
-                cash, bought, estimates = self.trial(pid, trial, slots, cash, quoted_at)
+                cash, bought, estimates = self.trial(pid, trial, slots, cash, quoted_at, expected)
                 expected.update(bought)
                 purchased += len(bought)
                 if estimates is None or not clock.order_valid(quoted_at):
@@ -229,7 +266,9 @@ class Trade:
                     task.log_info(f"盐估价 {estimates[item]} 不高于买价 {price}，不追加，改看本店其他商品")
                     rest = {k: slot for k, slot in slots.items() if k != item}
                     prices = task.shop.quotes(rest, pid, since=quoted_at) if rest else {}
-                    offers = [(p, pid, k) for k, p in prices.items()]
+                    shelves = {pid: prices}
+                    offers, probe = restock(pid, prices)
+                    compare = True
                     continue
                 offers = [(trial[k], pid, k) for k in trial] + [row for row in offers if row[2] not in trial]
                 continue
@@ -252,6 +291,7 @@ class Trade:
             if order.quantity < min(capacity, cash // live):
                 options["quantity"] = order.quantity
             balance = self.buy(pid, item, slots, cash, live, quoted_at, **options)
+            missing.clear()
             if balance is None and not clock.order_valid(quoted_at):
                 task.shop.close()
                 return cash if expected else None

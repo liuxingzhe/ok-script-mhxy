@@ -137,6 +137,17 @@ def trial_items(scene, offers, cash, now, refresh):
     if item == "盐":
         return {}
     lowest = lowest_offers(offers)
+    if first >= base[item]:
+        # 超基准价先各试一件，至少留出一次追加的预算和时间。
+        prices = {item: first}
+        for name, (price, pid) in sorted(lowest.items(), key=lambda row: row[1][0] / base[row[0]]):
+            if pid != shop or name in (item, "盐") or price < base[name]:
+                continue
+            if (sum(prices.values()) + price + max(price, *prices.values()) <= cash
+                    and trial_window(now, refresh, len(prices) + 1)):
+                prices[name] = price
+        if len(prices) > 1:
+            return prices
     if cash >= CAPACITY * min(base.values()) and trial_window(now, refresh, 2):
         others = [(p, k) for k, (p, pid) in lowest.items()
                   if pid == shop and k not in (item, "盐") and first + p + max(first, p) <= cash]
@@ -156,6 +167,16 @@ def trial_items(scene, offers, cash, now, refresh):
             or not trial_window(now, refresh, len(prices))):
         return {}
     return prices
+
+
+def cheaper_missing(scene, low, high_stock):
+    """低价店只剩贵货时，另一家只看缺失的低单价货。"""
+    base = REFERENCE_PRICES[scene]
+    if not low or any(can_buy(scene, item, price) for item, price in low.items()):
+        return set()
+    floor = min(base[item] for item in low)
+    return {item for item, value in base.items() if value < floor and item not in low
+            and item in high_stock}
 
 
 def first_shop(a, b, book, selling, state, nearby=None):

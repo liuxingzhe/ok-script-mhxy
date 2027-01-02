@@ -872,7 +872,7 @@ def test_purchase_changed_cycle_during_walk(logs):
     assert not (logs / "prices/latest.json").exists()
 
 
-@pytest.mark.parametrize("bid,extra", [(2100, True), (2050, False), (1980, False)])
+@pytest.mark.parametrize("bid,extra", [(2200, True), (2100, True), (2050, False), (1980, False)])
 def test_above_base_trials_one_before_restocking(logs, bid, extra):
     task = mock_task(ticket_id="test")
     pid = "changan.merchant"
@@ -888,7 +888,55 @@ def test_above_base_trials_one_before_restocking(logs, bid, extra):
     assert balance == (0 if extra else 8200)
     if extra:
         assert orders[1].args[3] == 8200
-        assert orders[1].kwargs == {"capacity": 18, "estimate": 4200}
+        assert orders[1].kwargs == {"capacity": 18, "estimate": 2 * bid}
+
+
+@pytest.mark.parametrize("bid,refill", [(3400, "面粉"), (4500, "鹿茸")])
+def test_over_base_compares_before_restocking(logs, bid, refill):
+    task = mock_task(ticket_id="test")
+    pid = "changshou.merchant"
+    prices = {"鹿茸": 8000, "面粉": 3200}
+    bids = {"鹿茸": bid, "面粉": 1700}
+    task.trade.trial.side_effect = lambda *args: Trade.trial(task.trade, *args)
+    task.shop.quote.side_effect = lambda item, slot, selling=False: (bids if selling else prices)[item]
+    task.shop.state.return_value = 28800, {"鹿茸": (17, 1), "面粉": (16, 1)}
+    task.trade.buy.side_effect = lambda pid, item, slots, cash, price, ts, **kw: cash - price * kw.get("quantity", cash // price)
+    view = ShopSnapshot(pid, 120, 40000, {}, {"鹿茸": 0, "面粉": 1})
+    Trade.purchase(task.trade, "长寿村", {pid: prices}, view)
+    orders = task.trade.buy.call_args_list
+    assert {o.args[1] for o in orders[:2]} == set(prices)
+    assert all(o.kwargs["quantity"] == 1 for o in orders[:2])
+    assert orders[2].args[1] == refill and orders[2].kwargs["capacity"] == 17
+    assert orders[2].kwargs.get("quantity", 2) > 1
+
+
+@pytest.mark.parametrize("bid,stock", [(3700, {"鹿茸", "面粉"}), (3700, {"鹿茸"}), (4500, {"鹿茸", "面粉"})])
+def test_only_visit_high_for_missing_cheap_goods_when_trial_fails(logs, bid, stock):
+    task = mock_task(ticket_id="test")
+    low, high = ps.WORLD.market_pair("changshou")
+    task.trade.purchase.side_effect = lambda *args: Trade.purchase(task.trade, *args)
+    task.trade.trial.side_effect = lambda *args: Trade.trial(task.trade, *args)
+    task.shop.open.return_value = {"鹿茸": 0, "面粉": 1}
+    task.shop.state.return_value = 32000, {"鹿茸": (17, 1)}
+    task.shop.quote.side_effect = lambda item, slot, selling=False: bid if selling else {"鹿茸": 8000, "面粉": 2500}[item]
+    task.shop.quotes.return_value = {"面粉": 2500}
+    task.trade.buy.side_effect = [32000, 2000 if bid == 3700 else 0]
+    view = ShopSnapshot(low, 120, 40000, {}, {"鹿茸": 0})
+    observed = {p: {"买价": {"鹿茸": price}} for p, price in [(low, 8000), (high, 8200)]}
+    observed[high]["现货"] = stock
+    market._deal(task.market, view, observed, 120, buying=True, shelf_book=None, partial={high})
+    if bid == 3700 and "面粉" not in stock:
+        task.shop.open.assert_not_called()
+        task.trade.buy.assert_called_once()
+        return
+    if bid == 3700:
+        task.shop.open.assert_called_once_with(high)
+        task.shop.quotes.assert_called_once_with({"面粉": 1}, high, since=120, fresh=True)
+        assert task.trade.buy.call_args.args[:2] == (high, "面粉")
+    else:
+        task.shop.open.assert_not_called()
+        assert task.trade.buy.call_args.args[:2] == (low, "鹿茸")
+    assert task.trade.buy.call_args.kwargs["capacity"] == 18
 
 
 def test_large_ticket_compares_margin_and_fills_with_cheaper_goods(logs):
