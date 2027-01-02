@@ -94,7 +94,7 @@ class Walker:
                         reason = f"重新寻路后仍停在 {position}，目标 {(x, y)}"
                         save_timeout(frame, reason, self.vision)
                         raise RuntimeError(reason)
-                    self.start_walk(scene, x, y)
+                    self.start_walk(scene, x, y, coordinate_only=True)
                     retried = True
                     last = None
             else:
@@ -152,7 +152,7 @@ class Walker:
                 h for h in self.vision.detect(frame, windows_only=True) if h["name"] != "地图窗口"):
             raise RuntimeError("地图被遮挡，停止导航")
 
-    def start_walk(self, scene, x, y):
+    def start_walk(self, scene, x, y, *, coordinate_only=False):
         """只提交一次寻路。由调用方按坐标、过图或 NPC 身份确认到达。"""
         scene = _calibrated_scene(scene)
         frame = self.frame()
@@ -177,7 +177,7 @@ class Walker:
                 self._check_panel(frame, current, scene)
             else:
                 frame, current = self._panel_frame(panel), panel
-            area = map_area(frame, current, x, y, self.vision)
+            area = map_area(frame, current, x, y, self.vision, coordinate_only=coordinate_only)
             left, top, right, bottom = area
             self.interaction.click(randint(left, right), randint(top, bottom),
                                    map_target=(x, y), map_area=area, expected_panel=current)

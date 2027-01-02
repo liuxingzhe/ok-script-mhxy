@@ -159,7 +159,16 @@ def _identify_tab(frame):
     return panel
 
 
-def map_area(frame, panel, x, y, vision):
+def label_area(panel, target):
+    """按当前地图窗口投影，限定在已标定的字内范围。"""
+    u, v = panel.project(*target)
+    for point in WORLD.scene(panel.scene)["points"]:
+        if point["position"] == list(target) and "map_label_box" in point:
+            l, t, r, b = point["map_label_box"]
+            return u+l, v+t, u+r, v+b
+
+
+def map_area(frame, panel, x, y, vision, *, coordinate_only=False):
     """以地图投影为基准，在配置半径内取可点击像素框。"""
     u, v = panel.project(x, y)
     l, t, r, b = panel.bounds
@@ -169,8 +178,22 @@ def map_area(frame, panel, x, y, vision):
     limit = 2 if point and point["type"] == "portal" else 4
     dx, dy = (min(limit, round(n*s)) for n, s in zip(WORLD.map_radius(panel.scene, (x,y)), panel.scale))
     area = max(l, u-dx), max(t, v-dy), min(r-1, u+dx), min(b-1, v+dy)
-    if not point:
+    if not point or coordinate_only:
         return area
+    named = label_area(panel, (x, y))
+    if named:
+        # 地图上的文字会避开相邻标签，不能拿人物站立坐标限定文字位置。
+        cx, cy = (named[0]+named[2])//2, (named[1]+named[3])//2
+        half = len(point["name"])*6 + 3
+        line = frame[max(t, cy-8):min(b, cy+9), max(l, cx-half):min(r, cx+half)]
+        if point["yolo_class"] == "station":
+            line = cv2.cvtColor(255-cv2.subtract(line[:, :, 2], line[:, :, 1]), cv2.COLOR_GRAY2BGR)
+        if np.ptp(line) >= 40:
+            result = vision.reader(cv2.resize(line, None, fx=4, fy=4), use_det=False, use_cls=False, use_rec=True)
+            if (isinstance(result.txts, (list, tuple)) and len(result.txts) == 1
+                    and result.txts[0].strip() == point["name"] and result.scores[0] >= .8):
+                logging.getLogger("mhxy.background").info("地图 %s %s 姓名点击范围 %s", panel.scene, point["name"], named)
+                return named
     labels = {point["name"], point["name"].removesuffix("入口"), *point.get("map_labels", ())}
     if point.get("walk_label"):
         labels = {point["walk_label"]}
@@ -191,6 +214,8 @@ def map_area(frame, panel, x, y, vision):
     if len(matches) != 1 or point["type"] == "portal":
         return area
     box = matches[0][1]
+    if named:
+        return named if (box.min(axis=0) <= (cx, cy)).all() and (box.max(axis=0) >= (cx, cy)).all() else area
     x1, y1 = np.ceil(box.min(axis=0)).astype(int) + 1
     x2, y2 = np.floor(box.max(axis=0)).astype(int) - 1
     left, top = max(area[0], int(x1)), max(area[1], int(y1))

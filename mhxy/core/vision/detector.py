@@ -1,4 +1,5 @@
 import re
+from hashlib import sha256
 from functools import cached_property
 from threading import Lock
 
@@ -77,11 +78,13 @@ class Vision:
     def model(self):
         """延迟加载本地 NPC 检测权重。"""
         from ultralytics import YOLO
-        model = YOLO(str(ASSETS / "models" / "best.pt"))
+        path = ASSETS / "models" / "best.pt"
+        model = YOLO(str(path))
         names = {i: NPC_IDS.get(name, name) for i, name in model.names.items()}
         if sorted(names.values()) != sorted(NPC_NAMES):
             raise ValueError("NPC 模型类别不符，请检查 assets/models/best.pt")
         model.model.names = names
+        self.npc_version = sha256(path.read_bytes()).hexdigest()[:12]
         return model
 
     def warmup_yolo(self):

@@ -11,13 +11,18 @@ from mhxy.core.vision.templates import template
 from mhxy.core.vision.window import tracker_open
 
 
-def npc_name_center(frame, name, vision):
-    """停步后只读角色附近、宽度符合目标全名的黄色单行字。"""
+def npc_name_center(frame, name, vision, *, wide=False):
+    """目标停稳后允许向两侧找全名，避开聊天栏、任务栏和底部工具栏。"""
     if not isinstance(frame, np.ndarray) or frame.shape[:2] != (480, 640):
         return None
-    b, g, r = cv2.split(frame[160:340, 160:480])
+    left, right = (12, 480 if tracker_open(frame) else 580) if wide else (160, 480)
+    bottom = 385 if wide else 340
+    b, g, r = cv2.split(frame[160:bottom, left:right])
     yellow = cv2.subtract(cv2.min(r, g), b)
-    mask = cv2.morphologyEx((yellow > 75).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((4, 10), np.uint8))
+    if wide and (top := chat_top(frame)) is not None:
+        yellow[max(0, top-160):, :320-left] = 0
+    mask = cv2.morphologyEx((yellow > (60 if wide else 75)).astype(np.uint8),
+                            cv2.MORPH_CLOSE, np.ones((4, 10), np.uint8))
     matches = []
     for x, y, w, h, _ in cv2.connectedComponentsWithStats(mask)[2][1:].tolist():
         if not (12 <= h <= 19 and abs(w - 16*len(name)) <= 6):
@@ -26,7 +31,7 @@ def npc_name_center(frame, name, vision):
         image = cv2.cvtColor(255-line, cv2.COLOR_GRAY2BGR)
         result = vision.reader(cv2.resize(image, None, fx=4, fy=4), use_det=False, use_cls=False)
         if result.txts and len(result.txts) == 1 and result.txts[0].strip() == name and result.scores[0] >= .90:
-            matches.append((160+x+w//2, 160+y+h//2))
+            matches.append((left+x+w//2, 160+y+h//2))
     return matches[0] if len(matches) == 1 else None
 
 

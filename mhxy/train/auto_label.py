@@ -15,9 +15,9 @@ import torch
 from ultralytics import YOLO
 
 if __package__:
-    from .trainlabels import NPC_NAMES
+    from .trainlabels import NPC_IDS, NPC_NAMES
 else:
-    from trainlabels import NPC_NAMES
+    from trainlabels import NPC_IDS, NPC_NAMES
 
 ROOT = Path(__file__).resolve().parent
 
@@ -62,8 +62,9 @@ def main():
         for box in result.boxes:
             x1, y1, x2, y2 = box.xyxy[0].tolist()
             label = result.names[int(box.cls.item())].strip()
+            label = NPC_IDS.get(label, label)
             if label not in NPC_NAMES:
-                raise ValueError(f"模型类别不是英文 NPC ID: {label}")
+                raise ValueError(f"未配置的 NPC 类别: {label}")
 
             shapes.append({
                 "label": label,

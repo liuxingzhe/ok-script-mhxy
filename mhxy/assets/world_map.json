@@ -3,6 +3,7 @@
   "schema_version": 1,
 
   "_说明_click_defaults": {
+    "map_label_box": "地图名字内部可点击范围。相对地点投影的 [左,上,右,下] 像素偏移，识别全名后启用，人物到达仍检查 position。",
     "map_click_radius": "地图选点和悬停校验允许的 [横向, 纵向] 偏差，单位为游戏地图格。例：目标 [396,172]、半径 [3,3]，允许 X 393～399，Y 169～175。",
     "npc_click_ratio": "相对于 YOLO 人物框的 [左, 上, 右, 下] 比例，0～1。例：[0.3,0.3,0.7,0.7] 取中央 40% 宽高。",
     "terrain": "每个入口单独标定。键为 templates/terrain 下的模板名，值为模板左上角到光圈中心的像素偏移。至少两处吻合才采用。",
@@ -48,10 +49,10 @@
       "name": "长安城",
       "aliases": [],
       "points": [
-        {"id": "changan.merchant", "name": "长安商人", "type": "npc", "uses": ["trade"], "position": [299, 114], "position_status": "verified", "yolo_class": "merchant"},
-        {"id": "changan.goods_merchant", "name": "长安货商", "type": "npc", "uses": ["trade"], "position": [396, 172], "npc_click_ratio": [0.3, 0.3, 0.7, 0.7], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "changan.merchant", "name": "长安商人", "type": "npc", "uses": ["trade"], "position": [299, 114], "map_label_box": [-8,-7,6,-3], "position_status": "verified", "yolo_class": "merchant"},
+        {"id": "changan.goods_merchant", "name": "长安货商", "type": "npc", "uses": ["trade"], "position": [396, 172], "map_label_box": [-8,-7,6,-3], "npc_click_ratio": [0.3, 0.3, 0.7, 0.7], "position_status": "verified", "yolo_class": "merchant"},
         {"id": "changan.guild_manager", "name": "帮派主管", "type": "npc", "uses": ["transfer"], "position": [385,268], "position_status": "verified", "yolo_class": "guild_manager"},
-        {"id": "changan.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [280, 43], "position_status": "verified", "yolo_class": "station"},
+        {"id": "changan.station", "name": "驿站老板", "type": "npc", "uses": ["transfer"], "position": [280, 43], "map_label_box": [-11,-20,9,-16], "position_status": "verified", "yolo_class": "station"},
         {"id": "changan.guojing_entrance", "name": "大唐国境入口", "type": "portal", "uses": ["transfer"], "position": [8, 4], "position_status": "verified", "yolo_class": "portal"},
         {"id": "changan.guild_teleporter", "name": "帮派接引人", "type": "npc", "uses": ["transfer"], "position": [515, 224], "position_status": "verified", "yolo_class": "guild_teleporter"}
       ]

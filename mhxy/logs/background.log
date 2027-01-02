@@ -6834,3 +6834,411 @@ Traceback (most recent call last):
   File "D:\projects\ok-script-mhxy\mhxy\core\navigation\walker.py", line 164, in start_walk
     raise RuntimeError("存在遮挡窗口，停止导航")
 RuntimeError: 存在遮挡窗口，停止导航
+2027-01-01 19:33:11,759 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:33:12,985 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:33:15,967 WARNING HDMI 已收到画面，请保持一个完整的游戏窗口和可见的标题栏，首次定位或移动窗口后，请露出底部工具栏以便校准
+2027-01-01 19:33:27,839 INFO YOLO 预热完成，耗时 15.86 秒
+2027-01-01 19:34:35,102 INFO 首次识别完成，启动任务
+2027-01-01 19:34:35,294 INFO 监控窗口已关闭，请求停止
+2027-01-01 19:34:36,661 INFO 键盘中断
+2027-01-01 19:34:38,846 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:34:39,931 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:34:40,082 WARNING HDMI 已收到画面，请保持一个完整的游戏窗口和可见的标题栏，首次定位或移动窗口后，请露出底部工具栏以便校准
+2027-01-01 19:34:45,529 INFO YOLO 预热完成，耗时 6.60 秒
+2027-01-01 19:34:45,635 INFO 首次识别完成，启动任务
+2027-01-01 19:34:54,639 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:35:09,620 INFO 遮挡处理已发送 F9
+2027-01-01 19:35:14,828 INFO 地图 长安城 长安货商 目标 (396, 172) 投影 (441, 215) 局部OCR 长安货商
+2027-01-01 19:35:16,749 INFO 长安城地图寻路 已发送 left 目标 (396, 172) 悬浮坐标 (393, 174) 实际落点 (438, 214)
+2027-01-01 19:35:17,566 INFO 长安城地图关窗 已发送 right 范围 (79, 53, 581, 71) 实际落点 (503, 70)
+2027-01-01 19:35:43,859 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (85, 64)
+2027-01-01 19:35:45,664 INFO 地图 长安城 长安商人 目标 (299, 114) 投影 (345, 272) 局部OCR 长安商人
+2027-01-01 19:35:46,738 INFO 长安城地图寻路 已发送 left 目标 (299, 114) 悬浮坐标 (301, 114) 实际落点 (347, 273)
+2027-01-01 19:35:47,805 INFO 长安城地图关窗 已发送 right 范围 (79, 53, 581, 71) 实际落点 (334, 55)
+2027-01-01 19:36:10,313 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (78, 54)
+2027-01-01 19:36:12,126 INFO 地图 长安城 长安货商 目标 (396, 172) 投影 (441, 215) 局部OCR 长安货商
+2027-01-01 19:36:13,091 INFO 长安城地图寻路 已发送 left 目标 (396, 172) 悬浮坐标 (394, 174) 实际落点 (439, 214)
+2027-01-01 19:36:14,141 INFO 长安城地图关窗 已发送 right 范围 (79, 53, 581, 71) 实际落点 (400, 56)
+2027-01-01 19:36:32,592 INFO 遮挡处理已发送 F9
+2027-01-01 19:37:05,124 INFO 交易窗口关窗 已发送 right 范围 (54, 276, 590, 304) 实际落点 (326, 276)
+2027-01-01 19:37:06,927 INFO 地图 长安城 驿站老板 目标 (280, 43) 投影 (326, 342) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:37:08,016 INFO 长安城地图寻路 已发送 left 目标 (280, 43) 悬浮坐标 (277, 43) 实际落点 (323, 343)
+2027-01-01 19:37:08,965 INFO 长安城地图关窗 已发送 right 范围 (294, 72, 495, 89) 实际落点 (355, 86)
+2027-01-01 19:38:00,042 INFO 地图 大唐国境 接引守卫 目标 (196, 299) 投影 (307, 124) 局部OCR 接引守卫
+2027-01-01 19:38:01,211 INFO 大唐国境地图寻路 已发送 left 目标 (196, 299) 悬浮坐标 (196, 300) 实际落点 (306, 121)
+2027-01-01 19:38:02,231 INFO 大唐国境地图关窗 已发送 right 范围 (255, 45, 553, 62) 实际落点 (305, 50)
+2027-01-01 19:38:33,845 INFO 遮挡处理已发送 F9
+2027-01-01 19:38:43,542 INFO 地图 赤水洲 女魃墓入口 目标 (101, 80) 投影 (349, 160) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:38:44,396 INFO 赤水洲地图寻路 已发送 left 目标 (101, 80) 悬浮坐标 (101, 80) 实际落点 (348, 160)
+2027-01-01 19:38:45,176 INFO 赤水洲地图关窗 已发送 right 范围 (60, 54, 601, 72) 实际落点 (354, 67)
+2027-01-01 19:38:45,845 INFO 遮挡处理已发送 F9
+2027-01-01 19:39:09,819 INFO 地图 女魃墓 东海岩洞入口 目标 (6, 6) 投影 (188, 412) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:39:12,069 INFO 女魃墓地图寻路 已发送 left 目标 (6, 6) 悬浮坐标 (5, 7) 实际落点 (187, 411)
+2027-01-01 19:39:12,975 INFO 女魃墓地图关窗 已发送 right 范围 (414, 300, 471, 424) 实际落点 (424, 406)
+2027-01-01 19:39:22,095 INFO 遮挡处理已发送 F9
+2027-01-01 19:39:29,117 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 167, in goto
+    self._transfer(edge, destination)
+    ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 223, in _transfer
+    Navigator._transfer(self, edge, destination)
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 210, in _transfer
+    return self._walk_to_entrance(edge, destination)
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 316, in _walk_to_entrance
+    return recover(f"入口 {name}", walk, prepare=prepare, errors=(TargetChanged, InteractionTimeout))
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\recovery.py", line 36, in recover
+    result = action(index)
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 290, in walk
+    box = self._target(pid, portal_destination=destination)
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 489, in _target
+    result = self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)
+             ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 205, in _wait
+    result = self.wait_until(condition, time_out=timeout, settle_time=0)
+  File "D:\projects\ok-script-mhxy\ok\task\task.py", line 534, in wait_until
+    return self.executor.wait_condition(condition, time_out, pre_action, post_action, settle_time=settle_time,
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                        raise_if_not_found=raise_if_not_found, refresh_frame=refresh_frame)
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 686, in wait_condition
+    result = condition()
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 465, in detect
+    return on_miss(now, far)
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 367, in on_miss
+    raise InteractionTimeout(f"停步后未找到{point['name']}")
+mhxy.core.recovery.InteractionTimeout: 停步后未找到东海岩洞入口
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 195, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 37, in run_task
+    return submit_hdmi(executor, capture, interaction, task_type).future.result()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 193, in monitored
+    return run(task, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 121, in run
+    self._sell_goods(scene, cargo)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 190, in _sell_goods
+    self.goto(market, start=scene)
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 170, in goto
+    actual = self._confirm_landing(source, destination, error)
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 190, in _confirm_landing
+    actual = self._wait(stable(landed), f"{error}，复核未确认进入{destination}", timeout=3)
+             ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 213, in _wait
+    raise error
+mhxy.core.recovery.InteractionTimeout: 停步后未找到东海岩洞入口，复核未确认进入东海岩洞
+2027-01-01 19:39:43,677 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:39:44,775 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:39:44,900 WARNING HDMI 已收到画面，请保持一个完整的游戏窗口和可见的标题栏，首次定位或移动窗口后，请露出底部工具栏以便校准
+2027-01-01 19:39:50,570 INFO YOLO 预热完成，耗时 6.80 秒
+2027-01-01 19:40:36,854 INFO 监控窗口已关闭，请求停止
+2027-01-01 19:40:40,050 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:40:41,239 WARNING HDMI 已收到画面，请保持一个完整的游戏窗口和可见的标题栏，首次定位或移动窗口后，请露出底部工具栏以便校准
+2027-01-01 19:40:46,911 INFO YOLO 预热完成，耗时 6.77 秒
+2027-01-01 19:41:21,941 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:41:23,036 WARNING HDMI 已收到画面，请保持一个完整的游戏窗口和可见的标题栏，首次定位或移动窗口后，请露出底部工具栏以便校准
+2027-01-01 19:41:27,426 INFO 监控窗口已关闭，请求停止
+2027-01-01 19:41:28,931 INFO 键盘中断
+2027-01-01 19:41:31,616 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:41:38,130 INFO YOLO 预热完成，耗时 6.42 秒
+2027-01-01 19:41:38,266 INFO 首次识别完成，启动任务
+2027-01-01 19:41:46,881 INFO 地图 东海岩洞 东海湾入口 目标 (86, 4) 投影 (294, 364) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:41:48,364 INFO 东海岩洞地图寻路 已发送 left 目标 (86, 4) 悬浮坐标 (86, 3) 实际落点 (295, 366)
+2027-01-01 19:41:49,781 INFO 东海岩洞地图关窗 已发送 right 范围 (77, 62, 585, 80) 实际落点 (405, 72)
+2027-01-01 19:42:08,861 INFO 遮挡处理已发送 F9
+2027-01-01 19:42:12,999 INFO 地图 东海湾 船夫 目标 (64, 16) 投影 (295, 363) 局部OCR 船夫
+2027-01-01 19:42:14,821 INFO 东海湾地图寻路 已发送 left 目标 (64, 16) 悬浮坐标 (65, 15) 实际落点 (297, 365)
+2027-01-01 19:42:16,126 INFO 东海湾地图关窗 已发送 right 范围 (442, 327, 499, 397) 实际落点 (446, 385)
+2027-01-01 19:42:24,949 INFO 地图 傲来国 傲来商人 目标 (183, 105) 投影 (415, 208) 局部OCR 傲来商人
+2027-01-01 19:42:26,093 INFO 傲来国地图寻路 已发送 left 目标 (183, 105) 悬浮坐标 (182, 107) 实际落点 (413, 205)
+2027-01-01 19:42:27,164 INFO 傲来国地图关窗 已发送 right 范围 (110, 68, 551, 86) 实际落点 (322, 75)
+2027-01-01 19:42:41,401 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:42:58,799 INFO 遮挡处理已发送 F9
+2027-01-01 19:43:06,685 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (99, 48)
+2027-01-01 19:43:08,679 INFO 地图 傲来国 傲来货商 目标 (105, 106) 投影 (272, 207) 局部OCR 社区车夫
+2027-01-01 19:43:09,883 INFO 傲来国地图寻路 已发送 left 目标 (105, 106) 悬浮坐标 (105, 107) 实际落点 (273, 205)
+2027-01-01 19:43:10,881 INFO 傲来国地图关窗 已发送 right 范围 (110, 68, 551, 86) 实际落点 (276, 83)
+2027-01-01 19:43:11,756 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:43:44,064 INFO 交易窗口关窗 已发送 right 范围 (325, 358, 462, 388) 实际落点 (424, 385)
+2027-01-01 19:43:46,098 INFO 地图 傲来国 傲来商人 目标 (183, 105) 投影 (415, 208) 局部OCR 傲来商人
+2027-01-01 19:43:47,050 INFO 傲来国地图寻路 已发送 left 目标 (183, 105) 悬浮坐标 (184, 106) 实际落点 (417, 206)
+2027-01-01 19:43:48,080 INFO 傲来国地图关窗 已发送 right 范围 (238, 87, 465, 104) 实际落点 (428, 95)
+2027-01-01 19:43:49,078 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:44:03,167 INFO 遮挡处理已发送 F9
+2027-01-01 19:44:08,067 INFO 地图 傲来国 傲来商人 目标 (183, 105) 投影 (415, 208) 局部OCR 傲来商人
+2027-01-01 19:44:09,217 INFO 傲来国地图寻路 已发送 left 目标 (183, 105) 悬浮坐标 (181, 107) 实际落点 (412, 205)
+2027-01-01 19:44:10,267 INFO 傲来国地图关窗 已发送 right 范围 (110, 68, 551, 86) 实际落点 (463, 70)
+2027-01-01 19:44:11,145 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:44:13,529 INFO 遮挡处理已发送 F9
+2027-01-01 19:44:24,352 INFO 遮挡处理已发送 F9
+2027-01-01 19:44:35,205 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (57, 51)
+2027-01-01 19:44:48,373 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (103, 54)
+2027-01-01 19:44:48,604 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 195, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 37, in run_task
+    return submit_hdmi(executor, capture, interaction, task_type).future.result()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 193, in monitored
+    return run(task, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 139, in run
+    raise RuntimeError("交易后行囊和银票均未变化，停止重复交易")
+RuntimeError: 交易后行囊和银票均未变化，停止重复交易
+2027-01-01 19:44:54,561 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:44:55,739 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:45:02,290 INFO YOLO 预热完成，耗时 7.57 秒
+2027-01-01 19:45:02,404 INFO 首次识别完成，启动任务
+2027-01-01 19:45:41,266 INFO 交易窗口关窗 已发送 right 范围 (54, 276, 590, 304) 实际落点 (315, 279)
+2027-01-01 19:45:43,172 INFO 地图 傲来国 花果山入口 目标 (218, 146) 投影 (479, 134) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:45:44,328 INFO 傲来国地图寻路 已发送 left 目标 (218, 146) 悬浮坐标 (217, 145) 实际落点 (478, 135)
+2027-01-01 19:45:45,214 INFO 傲来国地图关窗 已发送 right 范围 (110, 68, 551, 86) 实际落点 (494, 86)
+2027-01-01 19:45:46,152 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:45:57,665 INFO 遮挡处理已发送 F9
+2027-01-01 19:46:13,116 INFO 地图 花果山 花果山土地 目标 (28, 98) 投影 (165, 175) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:46:18,677 INFO 花果山地图寻路 已发送 left 目标 (28, 98) 悬浮坐标 (27, 97) 实际落点 (163, 176)
+2027-01-01 19:46:22,744 INFO 花果山地图关窗 已发送 right 范围 (131, 68, 531, 86) 实际落点 (189, 74)
+2027-01-01 19:47:01,293 INFO 地图 北俱芦洲 地遁鬼 目标 (199, 10) 投影 (423, 383) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:47:02,775 INFO 北俱芦洲地图寻路 已发送 left 目标 (199, 10) 悬浮坐标 (200, 11) 实际落点 (423, 383)
+2027-01-01 19:47:03,746 INFO 北俱芦洲地图关窗 已发送 right 范围 (488, 327, 545, 397) 实际落点 (491, 384)
+2027-01-01 19:47:31,908 INFO 遮挡处理已发送 F9
+2027-01-01 19:47:37,482 INFO 地图 长寿郊外 长寿村入口 目标 (160, 166) 投影 (390, 128) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:47:38,725 INFO 长寿郊外地图寻路 已发送 left 目标 (160, 166) 悬浮坐标 (159, 166) 实际落点 (389, 128)
+2027-01-01 19:47:39,560 INFO 长寿郊外地图关窗 已发送 right 范围 (285, 87, 522, 104) 实际落点 (389, 92)
+2027-01-01 19:48:16,333 INFO 地图 长寿村 长寿商人 目标 (137, 44) 投影 (380, 364) 局部OCR 长寿商人
+2027-01-01 19:48:21,552 INFO 长寿村地图寻路 已发送 left 目标 (137, 44) 悬浮坐标 (137, 46) 实际落点 (380, 361)
+2027-01-01 19:48:25,779 INFO 长寿村地图关窗 已发送 right 范围 (438, 290, 495, 434) 实际落点 (439, 328)
+2027-01-01 19:48:33,247 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:48:41,686 INFO 遮挡处理已发送 F9
+2027-01-01 19:48:56,779 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:49:00,495 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 195, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 37, in run_task
+    return submit_hdmi(executor, capture, interaction, task_type).future.result()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 193, in monitored
+    return run(task, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 121, in run
+    self._sell_goods(scene, cargo)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 191, in _sell_goods
+    self.market.run(market, None)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 123, in run
+    result = _compare(self, key, destination, opened)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 291, in _compare
+    view = market.visit(pid, previous, selling=not destination, since=start,
+                        slots=opened.slots if opened else None,
+                        initial=(opened.cash, opened.cargo) if opened else None,
+                        by_shelf=by_shelf,
+                        compare_with=reference if destination or by_shelf else None)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 147, in visit
+    stock = task.shop.open(pid) if slots is None else slots
+            ~~~~~~~~~~~~~~^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\shop.py", line 203, in open
+    return task.talk(pid, option, find=trade, confirm=confirm)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\navigation\navigator.py", line 203, in talk
+    box = self.interact(target, check, f"未确认{name}对话：{option}", located=located)
+          ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 200, in interact
+    return recover(f"对话 {pid}", open_dialog, attempts=attempts, verify=verify,
+                   prepare=prepare, errors=(InteractionTimeout, TargetChanged))
+  File "D:\projects\ok-script-mhxy\mhxy\core\recovery.py", line 36, in recover
+    result = action(index)
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 182, in open_dialog
+    box = self._target(pid, retry=True)
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 489, in _target
+    result = self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)
+             ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 213, in _wait
+    raise error
+mhxy.core.recovery.InteractionTimeout: 未稳定识别 长寿商人
+2027-01-01 19:49:08,725 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:49:10,038 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:49:22,027 INFO YOLO 预热完成，耗时 13.00 秒
+2027-01-01 19:49:22,237 INFO 首次识别完成，启动任务
+2027-01-01 19:50:04,726 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:50:06,046 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:51:30,794 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:51:31,895 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用
+2027-01-01 19:51:37,329 INFO YOLO 预热完成，耗时 6.45 秒
+2027-01-01 19:51:37,446 INFO 首次识别完成，启动任务
+2027-01-01 19:51:49,871 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (97, 64)
+2027-01-01 19:51:51,801 INFO 地图 长寿村 长寿货商 目标 (75, 23) 投影 (277, 398) 局部OCR 长寿货商
+2027-01-01 19:51:53,321 INFO 长寿村地图寻路 已发送 left 目标 (75, 23) 悬浮坐标 (76, 22) 实际落点 (279, 400)
+2027-01-01 19:51:54,484 INFO 长寿村地图关窗 已发送 right 范围 (438, 290, 495, 434) 实际落点 (464, 399)
+2027-01-01 19:51:55,298 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:52:14,027 INFO 遮挡处理已发送 F9
+2027-01-01 19:52:47,541 INFO 交易窗口关窗 已发送 right 范围 (54, 415, 590, 434) 实际落点 (381, 432)
+2027-01-01 19:52:49,526 INFO 地图 长寿村 长寿商人 目标 (137, 44) 投影 (380, 364) 局部OCR 长寿商人
+2027-01-01 19:52:51,092 INFO 长寿村地图寻路 已发送 left 目标 (137, 44) 悬浮坐标 (136, 45) 实际落点 (379, 362)
+2027-01-01 19:52:52,025 INFO 长寿村地图关窗 已发送 right 范围 (438, 290, 495, 434) 实际落点 (445, 335)
+2027-01-01 19:52:53,764 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:53:29,463 INFO 遮挡处理已发送 F9
+2027-01-01 19:53:44,624 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (128, 57)
+2027-01-01 19:53:46,520 INFO 地图 长寿村 长寿郊外入口 目标 (144, 5) 投影 (392, 428) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:53:48,038 INFO 长寿村地图寻路 已发送 left 目标 (144, 5) 悬浮坐标 (144, 7) 实际落点 (392, 426)
+2027-01-01 19:53:49,020 INFO 长寿村地图关窗 已发送 right 范围 (438, 290, 495, 434) 实际落点 (460, 386)
+2027-01-01 19:53:49,902 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:53:56,342 INFO 遮挡处理已发送 F9
+2027-01-01 19:54:00,052 INFO 地图 长寿郊外 驿站老板 目标 (58, 70) 投影 (222, 285) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:54:05,176 INFO 长寿郊外地图寻路 已发送 left 目标 (58, 70) 悬浮坐标 (57, 72) 实际落点 (221, 282)
+2027-01-01 19:54:09,610 INFO 长寿郊外地图关窗 已发送 right 范围 (157, 68, 504, 86) 实际落点 (186, 75)
+2027-01-01 19:54:29,850 INFO 遮挡处理已发送 F9
+2027-01-01 19:54:51,273 INFO 地图 北俱芦洲 北俱芦洲土地 目标 (195, 105) 投影 (416, 230) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:54:56,262 INFO 北俱芦洲地图寻路 已发送 left 目标 (195, 105) 悬浮坐标 (194, 105) 实际落点 (414, 229)
+2027-01-01 19:55:00,613 INFO 北俱芦洲地图关窗 已发送 right 范围 (488, 327, 545, 397) 实际落点 (506, 343)
+2027-01-01 19:55:47,139 INFO 地图 花果山 傲来国入口 目标 (5, 7) 投影 (112, 383) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:55:48,897 INFO 花果山地图寻路 已发送 left 目标 (5, 7) 悬浮坐标 (4, 7) 实际落点 (110, 384)
+2027-01-01 19:55:53,128 INFO 花果山地图关窗 已发送 right 范围 (131, 68, 531, 86) 实际落点 (138, 69)
+2027-01-01 19:56:22,140 INFO 地图 傲来国 傲来商人 目标 (183, 105) 投影 (415, 208) 局部OCR 未唯一匹配，使用坐标
+2027-01-01 19:56:26,786 INFO 傲来国地图寻路 已发送 left 目标 (183, 105) 悬浮坐标 (183, 104) 实际落点 (415, 210)
+2027-01-01 19:56:30,979 INFO 傲来国地图关窗 已发送 right 范围 (110, 68, 551, 86) 实际落点 (439, 77)
+2027-01-01 19:56:38,658 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:56:58,724 INFO 交易窗口关窗 已发送 right 范围 (54, 44, 571, 67) 实际落点 (111, 50)
+2027-01-01 19:57:08,868 INFO 地图 傲来国 傲来货商 目标 (105, 106) 投影 (272, 207) 局部OCR 社区车夫
+2027-01-01 19:57:10,273 INFO 傲来国地图寻路 已发送 left 目标 (105, 106) 悬浮坐标 (103, 105) 实际落点 (268, 208)
+2027-01-01 19:57:11,290 INFO 傲来国地图关窗 已发送 right 范围 (238, 87, 465, 104) 实际落点 (259, 102)
+2027-01-01 19:57:12,516 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:57:38,840 INFO 交易窗口关窗 已发送 right 范围 (54, 415, 590, 434) 实际落点 (330, 434)
+2027-01-01 19:57:40,952 INFO 地图 傲来国 傲来商人 目标 (183, 105) 投影 (415, 208) 局部OCR 傲来商人
+2027-01-01 19:57:42,104 INFO 傲来国地图寻路 已发送 left 目标 (183, 105) 悬浮坐标 (184, 106) 实际落点 (417, 207)
+2027-01-01 19:57:43,358 INFO 傲来国地图关窗 已发送 right 范围 (110, 68, 551, 86) 实际落点 (463, 83)
+2027-01-01 19:57:44,528 INFO 遮挡处理已发送 Alt+H
+2027-01-01 19:58:02,477 INFO 遮挡处理已发送 F9
+2027-01-01 19:58:54,025 ERROR 后台任务异常退出
+Traceback (most recent call last):
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in main
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\ui\live.py", line 195, in monitor
+    job.result()
+    ~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 443, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 64, in <lambda>
+    monitor(capture, lambda cap: run_task(cap, CH9329Interaction(cap, enabled=True), task_type))
+                                 ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\main_background.py", line 37, in run_task
+    return submit_hdmi(executor, capture, interaction, task_type).future.result()
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 450, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "C:\Users\liuxi\AppData\Local\Programs\Python\Python314\Lib\concurrent\futures\_base.py", line 395, in __get_result
+    raise self._exception
+  File "D:\projects\ok-script-mhxy\ok\task\TaskExecutor.py", line 657, in _run_job
+    result = job.fn()
+  File "D:\projects\ok-script-mhxy\mhxy\core\diagnostics.py", line 193, in monitored
+    return run(task, *args, **kwargs)
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 122, in run
+    elif not self._buy_goods(scene):
+             ~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\paoshang.py", line 207, in _buy_goods
+    if self.market.run(market, destination) is None:
+       ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 123, in run
+    result = _compare(self, key, destination, opened)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 366, in _compare
+    return _deal(market, current, observed, now, buying=bool(destination),
+                 shelf_book=book if by_shelf else None, partial=partial)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\market.py", line 432, in _deal
+    cash = task.trade.purchase(scene, shelves, view)
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\trade.py", line 235, in purchase
+    live = task.shop.quote(item, slots[item])
+  File "D:\projects\ok-script-mhxy\mhxy\task\business\shop.py", line 331, in quote
+    return task._wait(stable(quote), f"{item}{label}未确认", timeout=10 if selling else 12)
+           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "D:\projects\ok-script-mhxy\mhxy\core\interaction\npc.py", line 213, in _wait
+    raise error
+mhxy.core.recovery.InteractionTimeout: 蜡烛单价未确认
+2027-01-01 19:59:04,270 INFO 启动 paoshang，采集卡 0，串口 COM4
+2027-01-01 19:59:05,408 WARNING HDMI 未收到新帧，请检查采集卡、设备编号和占用

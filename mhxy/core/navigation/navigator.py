@@ -4,7 +4,7 @@ from time import monotonic
 
 from mhxy.config.ids import 传送点
 from mhxy.core.checks import scene_still, stable
-from mhxy.core.diagnostics import Incident
+from mhxy.core.diagnostics import Incident, save_npc_review
 from mhxy.core.interaction.dialog import transfer_option
 from mhxy.core.interaction.npc import NpcInteraction, trace_task
 from mhxy.core.navigation.world import WORLD, is_merchant
@@ -102,6 +102,8 @@ class Navigator(NpcInteraction):
             return None
         current = self._named_npc(point) if by_name else self._npc(label)
         if current and max(abs(a-b) for a, b in zip(first.center(), current.center())) <= 4:
+            if by_name:
+                save_npc_review(pid, self.frame, "检测框缺失，姓名复核成功", self.npc_vision)
             return current
         return None
 

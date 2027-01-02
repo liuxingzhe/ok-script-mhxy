@@ -1,0 +1,17 @@
+path: D:/projects/ok-script-mhxy/mhxy/train/dataset-v3
+train: images/train
+val: images/val
+nc: 12
+names:
+- 传送点
+- 商人
+- 土地
+- 地遁鬼
+- 帮派主管
+- 帮派接引人
+- 接引守卫
+- 白无常
+- 白虎堂总管
+- 金库入口
+- 驿站老板
+- 黄色机关人

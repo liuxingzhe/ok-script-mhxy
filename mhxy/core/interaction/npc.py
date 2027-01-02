@@ -6,7 +6,7 @@ import cv2
 
 from mhxy.core.checks import scene_still, stable
 from mhxy.core.device.ch9329 import CH9329Interaction
-from mhxy.core.diagnostics import Incident, InteractionTrace, save_timeout, trace_interaction
+from mhxy.core.diagnostics import Incident, InteractionTrace, save_npc_review, save_timeout, trace_interaction
 from mhxy.core.interaction.click import CLICK, GROUND, behind_tracker, nearby_ground, npc_box, occluded
 from mhxy.core.interaction.dialog import dialog_option
 from mhxy.core.navigation.world import WORLD, is_merchant
@@ -57,6 +57,7 @@ class NpcInteraction:
         box = self._npc(point["yolo_class"])
         if box and not self._overlaps_player(box):
             return
+        save_npc_review(pid, self.frame, "坐标到达后未识别或与角色重叠", self.npc_vision)
         self._step_aside()
         self.next_frame()
         if self.in_map(scene) and not self._npc(point["yolo_class"]) and not self.npc_vision.captcha(self.frame):
@@ -283,7 +284,7 @@ class NpcInteraction:
         """人物漏检时从唯一黄色全名推算上方躯干，仍由对话内容确认交互。"""
         if self.npc_vision is None or self.npc_vision.detect(self.frame, windows_only=True):
             return None
-        center = npc_name_center(self.frame, point["name"], self.npc_vision)
+        center = npc_name_center(self.frame, point["name"], self.npc_vision, wide=point["yolo_class"] == "station")
         if center:
             x, y = center
             return Box(x-18, y-108, 36, 76, name=point["name"])
@@ -353,6 +354,8 @@ class NpcInteraction:
                     stopped = None
                     return
                 if scene_still(stopped[1], self.frame):
+                    if not far:
+                        save_npc_review(pid, self.frame, "停稳后未确认目标", self.npc_vision)
                     if not far and not self.f9_used and self._at_landmark(pid):
                         self._hide_players(.4)
                         stopped = None
@@ -426,11 +429,14 @@ class NpcInteraction:
                     box = None
             if nearby and box is None and not probe and not self.f9_used:
                 if not self.npc_vision.captcha(self.frame) and not self.npc_vision.detect(self.frame, windows_only=True):
+                    save_npc_review(pid, self.frame, "地形已确认，隐藏玩家前未找到目标", self.npc_vision)
                     self._hide_players(.4)
                 previous = stopped = None
                 return None
             if (not hid_stalls and not probe and (box is None or portal_destination)
                     and stalls_visible(self.frame) and not self.npc_vision.captcha(self.frame)):
+                if not far and box is None and (nearby or not walking or stopped):
+                    save_npc_review(pid, self.frame, "隐藏摊位前未找到目标", self.npc_vision)
                 self.executor.interaction.press_alt_h()
                 previous = stopped = None
                 hid_stalls = True
@@ -482,6 +488,8 @@ class NpcInteraction:
         try:
             result = self._wait(detect, f"未稳定识别 {point['name']}", timeout=timeout)
         except Exception as error:
+            if isinstance(error, InteractionTimeout) and stopped is not None:
+                save_npc_review(pid, self.frame, "定位超时", self.npc_vision)
             if obstruction.uid:
                 obstruction.failure(error)
                 obstruction.finish("局部未恢复", error)

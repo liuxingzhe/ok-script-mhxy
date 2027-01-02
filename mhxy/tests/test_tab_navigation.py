@@ -166,6 +166,8 @@ def test_map_recomputes_area_when_dragged_before_click():
     vision.captcha.return_value = False
     vision.detect.return_value = []
     vision.reader.return_value.boxes = None
+    vision.reader.return_value.txts = ("长安货商",)
+    vision.reader.return_value.scores = (.99,)
     frame = shot("跑商/win1_20261212_182509_282.png")
     shifted = np.roll(frame, 12, axis=1)
     capture.get_frame.side_effect = [frame, frame, shifted]
@@ -200,11 +202,15 @@ def test_local_label_search(scene, pos, label):
     result = vision.reader.return_value
     result.boxes, result.txts, result.scores = [box], [label], [.97]
     target = map_area(frame, panel, *pos, vision)
-    assert vision.reader.call_args.args[0].shape[:2] == ((min(b, y+18)-top)*3, (min(r, x+49)-left)*3)
+    shape = vision.reader.call_args.args[0].shape[:2]
     assert target[0] < target[2] and target[1] < target[3]
     if scene == "长安城":
-        assert target[3] == y
+        assert shape == (68, 216) and not vision.reader.call_args.kwargs["use_det"]
+        assert target == ((x-11, y-20, x+9, y-16) if label == "驿站老板" else (x-8, y-7, x+6, y-3))
+    else:
+        assert shape == ((min(b, y+18)-top)*3, (min(r, x+49)-left)*3)
     fallback = map_area(np.zeros_like(frame), panel, *pos, vision)
+    assert map_area(frame, panel, *pos, vision, coordinate_only=True) == fallback
     assert (target == fallback) == (scene == "地府")
     result.txts = ["其他目标"]
     assert map_area(frame, panel, *pos, vision) == fallback
@@ -306,7 +312,7 @@ def test_walk_retries_stopped_character_once():
     walker.wait = lambda check, *_: check(None) or check(None) or check(None)
     with patch("mhxy.core.navigation.walker.monotonic", side_effect=[0, 1, 6]):
         assert walker._wait_arrival("长安城", 396, 172, 7, 90) == ("长安城", 399, 172)
-    walker.start_walk.assert_called_once_with("长安城", 396, 172)
+    walker.start_walk.assert_called_once_with("长安城", 396, 172, coordinate_only=True)
 
 
 def test_wrong_map_replans_from_confirmed_scene():

@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime
 from functools import wraps
+from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 from uuid import uuid4
@@ -14,6 +15,7 @@ import numpy as np
 
 from mhxy.config.device import WINDOW
 from mhxy.config.mhxy_config import ROOT, SAVE_INTERACTIONS
+from mhxy.core.navigation.world import WORLD
 from mhxy.core.vision.digits import amount, stock_count
 from mhxy.core.vision.window import shop_origin
 
@@ -62,6 +64,36 @@ def save_timeout(frame, reason, vision):
         return path.parent
     except Exception:
         logging.exception("超时诊断失败")
+
+
+def save_npc_review(pid, frame, reason, vision, *, source=None):
+    """按原图去重。待复核图片不生成训练框，不把疑似漏检当成负样本。"""
+    if (SAVE_INTERACTIONS == "off" or pid not in WORLD.points or
+            not isinstance(frame, np.ndarray) or frame.shape != (*WINDOW[::-1], 3)):
+        return
+    try:
+        version = getattr(vision, "npc_version", None)
+        if not isinstance(version, str):
+            return  # 本次没有加载 NPC 模型
+        label = WORLD.points[pid]["yolo_class"]
+        folder = ROOT / "mhxy/logs/npc_review" / label
+        folder.mkdir(parents=True, exist_ok=True)
+        image = folder / f"{pid}_{sha256(frame.tobytes()).hexdigest()[:20]}.png"
+        if image.exists():
+            return
+        if source is not None:
+            try:
+                image.hardlink_to(source)
+            except OSError:
+                image.write_bytes(source.read_bytes())
+        else:
+            image.write_bytes(cv2.imencode(".png", frame, [cv2.IMWRITE_PNG_COMPRESSION, 1])[1].tobytes())
+        row = dict(时间=datetime.now().isoformat(" ", timespec="seconds"), 地点=pid, 类别=label,
+                   图片=image.name, 模型=version, 原因=reason, 交互=source.parent.name if source else None)
+        with (folder / "index.jsonl").open("a", encoding="utf8") as out:
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception:
+        logging.exception("保存 NPC 待复核样本失败")
 
 
 class InteractionTrace:
@@ -118,6 +150,8 @@ class InteractionTrace:
                                                       default=lambda n: n.item() if isinstance(n, np.generic) else str(n)), encoding="utf8")
         if error is not None:
             error.evidence = folder
+            save_npc_review(self.data["目标"], self.frames.get("before"), str(error),
+                            capture.bot.vision, source=folder / "before.png")
         logging.info("交互现场已保存 %s", folder)
 
 

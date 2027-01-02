@@ -201,8 +201,9 @@ def build_terrain():
     write_dataset(TERRAIN, classes, **parts)
 
 
-def main():
+def main(*, npc_only=False):
     samples = []
+    reviewed = []
     class_counts = Counter()
 
     if not SOURCE.is_dir():
@@ -212,7 +213,7 @@ def main():
     # 1. 读取 NPC 目录的 JSON 标注
     # ========================================
 
-    json_files = sorted(SOURCE.glob("*.json"))
+    json_files = sorted(SOURCE.glob("*.json")) + sorted((SOURCE / "reviewed").glob("*.json"))
 
     print(f"JSON 文件数量: {len(json_files)}")
 
@@ -257,7 +258,7 @@ def main():
             class_counts[label] += 1
 
         # 空标注图片也保留，作为负样本
-        samples.append((image, boxes))
+        (samples if path.parent == SOURCE else reviewed).append((image, boxes))
 
     if not samples or not class_counts:
         raise RuntimeError("没有找到有效训练数据")
@@ -269,7 +270,7 @@ def main():
     classes = list(NPC_NAMES)
 
 
-    print(f"有效图片数量: {len(samples)}")
+    print(f"有效图片数量: {len(samples) + len(reviewed)}，其中复核新增: {len(reviewed)}")
     print(f"标注总数: {sum(class_counts.values())}")
     print(f"类别数量: {len(classes)}")
 
@@ -278,6 +279,18 @@ def main():
     # ========================================
 
     train, val = split_samples(samples)
+    # 原验证集保持固定。交互现场必须先复核并标注，才由 reviewed 加入训练。
+    if reviewed:
+        from hashlib import sha256
+        seen = {sha256(p.read_bytes()).digest() for p, _ in samples}
+        stems = {p.stem for p, _ in samples}
+        for image, boxes in reviewed:
+            digest = sha256(image.read_bytes()).digest()
+            if digest in seen or image.stem in stems:
+                raise ValueError(f"复核图片重复或重名: {image}")
+            seen.add(digest)
+            stems.add(image.stem)
+            train.append((image, boxes))
 
     # ========================================
     # 4. 清理旧数据集
@@ -298,12 +311,12 @@ def main():
     )
 
     negative_count = sum(
-        not boxes for _, boxes in samples
+        not boxes for _, boxes in samples + reviewed
     )
 
     print("\n========== 数据集生成完成 ==========")
 
-    print(f"图片总数: {len(samples)}")
+    print(f"图片总数: {len(train) + len(val)}")
     print(f"训练图片: {len(train)}")
     print(f"验证图片: {len(val)}")
     print(f"负样本数: {negative_count}")
@@ -327,6 +340,8 @@ def main():
 
     print(f"\n数据集目录: {TARGET}")
     print(f"配置文件: {TARGET / 'data.yaml'}")
+    if npc_only:
+        return
     build_terrain()
     print(f"地形数据集目录: {TERRAIN}")
 

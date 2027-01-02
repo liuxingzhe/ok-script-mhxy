@@ -1,4 +1,5 @@
 """直接运行一次，依次训练 NPC 定位和地形识别，保留每次的独立权重。"""
+import argparse
 import gc
 import shutil
 from pathlib import Path
@@ -16,21 +17,31 @@ BATCH = 16  # 显存不足改为 8
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--incremental", action="store_true", help="从正式 NPC 权重微调，不重训地形")
+    incremental = parser.parse_args().incremental
     if not torch.cuda.is_available():
         raise RuntimeError("当前环境未检测到 CUDA，请选择 GPU 版 PyTorch 解释器")
     print("训练设备", torch.cuda.get_device_name(0))
-    trainlabels.main()
-    for name, data, epochs, patience, scale in (
+    trainlabels.main(npc_only=incremental)
+    jobs = (
         ("npc", trainlabels.TARGET / "data.yaml", 150, 30, 0.2),
         ("terrain", trainlabels.TERRAIN / "data.yaml", 100, 20, 0.1),
-    ):
-        # 两个任务均从基础权重开始，不继承上一轮的类别。
-        model = YOLO(str(ROOT / "yolo26n.pt"))
+    )
+    weights = ROOT / "yolo26n.pt"
+    options = {}
+    if incremental:
+        jobs = (("npc_incremental", trainlabels.TARGET / "data.yaml", 10, 5, 0.12),)
+        weights = ROOT.parent / "assets/models/best.pt"
+        options = dict(freeze=10, optimizer="AdamW", lr0=.00025, lrf=.1, warmup_epochs=1)
+    for name, data, epochs, patience, scale in jobs:
+        model = YOLO(str(weights))
         model.train(
             data=str(data), project=str(ROOT / "runs"), name=name, exist_ok=False,
             epochs=epochs, patience=patience, device=0, imgsz=640, batch=BATCH,
             workers=0, fliplr=0, flipud=0, degrees=0, mosaic=0, mixup=0,
             scale=scale, translate=0.05, hsv_h=0, hsv_s=0.2, hsv_v=0.2, plots=True,
+            **options,
         )
         best = Path(model.trainer.best)
         if name == "terrain":

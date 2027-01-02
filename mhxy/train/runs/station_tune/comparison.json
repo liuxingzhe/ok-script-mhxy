@@ -1,0 +1,210 @@
+{
+  "mhxy\\assets\\models\\best.pt": {
+    "counts": {
+      "merchant": [
+        68,
+        67,
+        1
+      ],
+      "land_god": [
+        11,
+        11,
+        0
+      ],
+      "station": [
+        11,
+        11,
+        0
+      ],
+      "portal": [
+        14,
+        13,
+        0
+      ],
+      "guild_teleporter": [
+        1,
+        1,
+        0
+      ],
+      "guild_manager": [
+        7,
+        7,
+        0
+      ],
+      "vault_manager": [
+        4,
+        4,
+        0
+      ],
+      "automaton": [
+        4,
+        4,
+        0
+      ],
+      "didun_gui": [
+        3,
+        3,
+        0
+      ],
+      "bai_wuchang": [
+        3,
+        3,
+        0
+      ],
+      "guard": [
+        5,
+        4,
+        0
+      ],
+      "vault_entrance": [
+        1,
+        1,
+        1
+      ],
+      "changan.station": [
+        34,
+        30,
+        0
+      ],
+      "donghai.boatman": [
+        9,
+        4,
+        1
+      ],
+      "guojing.station": [
+        7,
+        7,
+        0
+      ],
+      "beiju.station": [
+        6,
+        6,
+        0
+      ],
+      "jiaowai.station": [
+        7,
+        3,
+        0
+      ]
+    },
+    "misses": [
+      "npc-v1_微信图片_20261215200316_68_261.png",
+      "npc-v2_微信图片_20261217084224_126_1254.png",
+      "npc-v4_review_3f5f5165be922c941d9e.png",
+      "val_shot_20261221_d820c7e28978.png",
+      "val_shot_20261212_4e1073c4e969.png",
+      "val_shot_20261221_057388044f47.png",
+      "val_shot_20261221_39d5d2dd32c4.png",
+      "val_shot_20261212_302833f4cb6f.png",
+      "val_shot_20261212_00b9ea67077d.png",
+      "val_shot_20261221_ab3b7980c153.png",
+      "val_shot_20261221_04a5cc9cce93.png",
+      "val_shot_20261221_badfaa920698.png",
+      "val_shot_20261221_4409b2bfb439.png",
+      "val_shot_20261212_7d86a6a13f07.png",
+      "val_shot_20261221_cd1ca8edc0b4.png",
+      "val_shot_20261221_3f3e405cc02d.png"
+    ]
+  },
+  "mhxy\\train\\runs\\station_tune\\weights\\best.pt": {
+    "counts": {
+      "merchant": [
+        68,
+        68,
+        1
+      ],
+      "land_god": [
+        11,
+        11,
+        0
+      ],
+      "station": [
+        11,
+        11,
+        0
+      ],
+      "portal": [
+        14,
+        13,
+        0
+      ],
+      "guild_teleporter": [
+        1,
+        1,
+        0
+      ],
+      "guild_manager": [
+        7,
+        7,
+        0
+      ],
+      "vault_manager": [
+        4,
+        4,
+        0
+      ],
+      "automaton": [
+        4,
+        4,
+        0
+      ],
+      "didun_gui": [
+        3,
+        3,
+        0
+      ],
+      "bai_wuchang": [
+        3,
+        3,
+        0
+      ],
+      "guard": [
+        5,
+        4,
+        0
+      ],
+      "vault_entrance": [
+        1,
+        1,
+        0
+      ],
+      "changan.station": [
+        34,
+        31,
+        0
+      ],
+      "donghai.boatman": [
+        9,
+        4,
+        1
+      ],
+      "guojing.station": [
+        7,
+        7,
+        1
+      ],
+      "beiju.station": [
+        6,
+        6,
+        0
+      ],
+      "jiaowai.station": [
+        7,
+        7,
+        0
+      ]
+    },
+    "misses": [
+      "npc-v1_微信图片_20261215200316_68_261.png",
+      "npc-v2_微信图片_20261217084224_126_1254.png",
+      "val_shot_20261212_4e1073c4e969.png",
+      "val_shot_20261212_302833f4cb6f.png",
+      "val_shot_20261212_00b9ea67077d.png",
+      "val_shot_20261221_ab3b7980c153.png",
+      "val_shot_20261221_04a5cc9cce93.png",
+      "val_shot_20261221_badfaa920698.png",
+      "val_shot_20261221_4409b2bfb439.png",
+      "val_shot_20261212_7d86a6a13f07.png"
+    ]
+  }
+}

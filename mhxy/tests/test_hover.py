@@ -210,6 +210,30 @@ def test_label_offset_does_not_expand_hover_tolerance():
     assert mouse.move_verified.call_count == 2
 
 
+@pytest.mark.parametrize("corner", [0, 2])
+def test_station_label_keeps_random_tip_and_rejects_wrong_hover(corner):
+    from mhxy.core.navigation.tab_map import label_area
+    from mhxy.core.recovery import TargetChanged
+
+    panel = changan_panel()
+    goal = (280, 43)
+    area = label_area(panel, goal)
+    aim = area[corner:corner+2]
+    hover = (aim[0]-panel.origin[0], panel.origin[1]-aim[1])
+    mouse = Mouse(Mock(), Mock(), Event())
+    mouse.origin = (0, 0)
+    sample = (aim, np.zeros((480, 640, 3), np.uint8))
+    mouse.move_verified = Mock(return_value=sample)
+    mouse._cursor_frame = Mock(return_value=sample)
+    with patch("mhxy.core.navigation.map_aim.locate_tab", return_value=panel), patch(
+            "mhxy.core.navigation.map_aim.read_hover", return_value=hover) as read:
+        assert mouse._aim_map(panel, goal, aim, area)[0] == aim
+        mouse.move_verified.assert_called_once()
+        read.return_value = (999, 999)
+        with pytest.raises(TargetChanged):
+            mouse._aim_map(panel, goal, aim, area)
+
+
 def test_map_cursor_outside_area_rechecks_even_when_hover_matches():
     panel = changan_panel()
     goal = (396, 172)

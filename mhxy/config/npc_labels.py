@@ -16,3 +16,4 @@ NPC_NAMES = {
 }
 NPC_IDS = {name: key for key, name in NPC_NAMES.items()}
 NPC_IDS["帮派车夫"] = "merchant"
+NPC_IDS["船夫"] = NPC_IDS["东海湾船夫"] = NPC_IDS["boatman"] = "station"

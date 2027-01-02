@@ -3,6 +3,7 @@ from unittest.mock import Mock
 import numpy as np
 import pytest
 
+from mhxy.config.npc_labels import NPC_IDS
 from mhxy.core.interaction.npc import NpcInteraction
 from mhxy.core.navigation.world import WORLD
 from mhxy.core.recovery import InteractionTimeout
@@ -479,6 +480,13 @@ def test_configured_trade_requires_unique_matching_title(monkeypatch):
     assert merchant_option(boxes, pid) is None
 
 
+def test_boatman_uses_station_class_and_keeps_visible_name():
+    point = WORLD.points["donghai.boatman"]
+    assert point["name"] == "船夫"
+    assert point["yolo_class"] == NPC_IDS["驿站老板"] == "station"
+    assert all(NPC_IDS[name] == "station" for name in ("船夫", "东海湾船夫", "boatman"))
+
+
 def test_boatman_relocates_after_missed_dialog(npc):
     old, new = Box(193, 165, 38, 79), Box(452, 180, 38, 79)
     npc.wait_until.side_effect = [None, "送我到傲来国"]
@@ -654,6 +662,15 @@ def test_ghost_appears_during_walk_without_hiding_players(npc, monkeypatch):
     assert npc._target("beiju.didun_gui", walking=True) is ghost
     npc.executor.interaction.press_f9.assert_not_called()
     npc._step_aside.assert_not_called()
+
+
+def test_boatman_can_use_unique_name_at_left_edge(npc):
+    npc.frame[329:344, 106:136] = (0, 70, 70)
+    npc.npc_vision.reader.return_value = Mock(txts=("船夫",), scores=(.98,))
+    point = WORLD.points["donghai.boatman"]
+    assert npc._named_npc(point).center() == (122, 267)
+    npc.frame[220:235, 260:290] = (0, 70, 70)
+    assert npc._named_npc(point) is None
 
 
 def test_station_uses_unique_yellow_name_only_after_stopping(npc, monkeypatch):

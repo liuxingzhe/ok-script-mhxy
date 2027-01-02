@@ -1,7 +1,7 @@
 """TAB 选点。只移动并核对悬浮坐标，按键仍由鼠标执行层统一发送。"""
 from mhxy.core.diagnostics import save_timeout
 from mhxy.core.navigation.hover import read_hover
-from mhxy.core.navigation.tab_map import locate_tab
+from mhxy.core.navigation.tab_map import label_area, locate_tab
 from mhxy.core.navigation.world import WORLD
 from mhxy.core.recovery import CursorLost, TargetChanged
 
@@ -52,12 +52,16 @@ def _stable_hover(mouse, panel, anchor, target, edge_area):
 
 
 def aim_map(mouse, panel, target, aim, area):
-    """名称框决定初始瞄准位置，悬浮数字始终与地点原坐标比较。"""
+    """已核实的姓名框允许悬浮显示文字所在格，也允许吸附到 NPC 原坐标。"""
     left, top = mouse.origin
     start = panel.project(*target)
     radius = WORLD.map_radius(panel.scene, target)
     extents = tuple(limit*scale for limit, scale in zip(radius, panel.scale))
-    if aim is not None and not within_map_target(aim, start, tuple(round(n+.5) for n in extents)):
+    named = area is not None and area == label_area(panel, target)
+    if named:
+        if aim is None or _clamp(aim, area) != aim:
+            raise TargetChanged("地图落点超出姓名框")
+    elif aim is not None and not within_map_target(aim, start, tuple(round(n+.5) for n in extents)):
         raise RuntimeError("未确认目标地图和投影位置")
     dx, dy = map(round, extents)
     l, t, r, b = panel.bounds
@@ -83,6 +87,11 @@ def aim_map(mouse, panel, target, aim, area):
             continue
         if within_map_target(actual, target, radius):
             return tip, frame, actual
+        if named:
+            expected = (round((u-panel.origin[0])/panel.scale[0]), round((panel.origin[1]-v)/panel.scale[1]))
+            if within_map_target(actual, expected, radius):
+                return tip, frame, actual
+            raise TargetChanged("悬浮坐标与姓名框不符，重新定位")
         # 根据实测偏差修正，避免反复移回原来的投影点。
         ax, ay = panel.project(*actual)
         u, v = u+start[0]-ax, v+start[1]-ay

@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import pytest
 
-from mhxy.core.diagnostics import trace_interaction
+from mhxy.core.diagnostics import save_npc_review, trace_interaction
 from mhxy.core.device.ch9329 import CH9329Interaction
 from mhxy.core.navigation.navigator import Navigator
 from mhxy.core.device.hdmi import HdmiCapture
@@ -66,6 +66,28 @@ def test_failed_key_reraises_without_images(setup_trace):
         mouse.press_tab()
     mouse.close()
     assert not root.exists()
+
+
+def test_failed_station_collects_original_frame_once(setup_trace, monkeypatch):
+    capture, mouse, root = setup_trace
+    vision = capture.bot.vision
+    vision.npc_version = "test-version"
+    frame = capture.decision_frame
+    pid = "donghai.boatman"
+    with pytest.raises(RuntimeError, match="对话失败"):
+        with trace_interaction(capture, pid, "船夫"):
+            capture.get_frame()
+            raise RuntimeError("对话失败")
+    save_npc_review(pid, frame, "同帧重试", vision)
+    save_npc_review("dialog", capture.decision_frame, "普通对话", vision)
+    monkeypatch.setattr("mhxy.core.diagnostics.SAVE_INTERACTIONS", "off")
+    save_npc_review(pid, capture.decision_frame, "不留图", vision)
+    review = root.parent / "npc_review" / "station"
+    image, = review.glob("*.png")
+    np.testing.assert_array_equal(cv2.imdecode(np.fromfile(image, np.uint8), 1), frame)
+    row = json.loads((review / "index.jsonl").read_text("utf8"))
+    assert row["模型"] == "test-version" and row["地点"] == pid and row["图片"] == image.name
+    assert (root / row["交互"] / "before.png").is_file()
 
 
 def test_real_click_path_records_only_before_and_result(setup_trace):
