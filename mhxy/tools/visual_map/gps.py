@@ -1,7 +1,27 @@
 """独立视觉定位。坐标仅在同一场景、同一图块内可比较。"""
-from atlas import BASE,CACHE,ROOT,MAPS,cv,np,json,read,extract
-from locate import shift,OUT
+if __package__:
+    from .atlas import BASE,CACHE,ROOT,MAPS,cv,np,json,read,extract
+    from .locate import shift,OUT
+else:
+    from atlas import BASE,CACHE,ROOT,MAPS,cv,np,json,read,extract
+    from locate import shift,OUT
 from collections import deque
+
+NEW=BASE/'clean'
+FRAMES=NEW/'frames'
+
+class CoordinateGPS:
+    def __init__(self,scene):
+        with np.load(NEW/scene/'features.npz') as z:
+            self.ref=z['xy'],z['desc']
+        self.index=cv.FlannBasedMatcher(dict(algorithm=1,trees=4),dict(checks=48))
+        self.index.add([self.ref[1]])
+        self.index.train()
+
+    def locate(self,frame):
+        hit=shift(extract(frame),self.ref,'SIFT',self.index)
+        if hit and len(hit[1])>=12 and np.prod(np.ptp(hit[1],axis=0))>13000:
+            return hit[0],len(hit[1])
 
 def name_image(f):
     b,g,r=cv.split(f)
@@ -65,11 +85,11 @@ class GPS:
             part,origin,n=hit
             if self.last!=part:self.trail.clear()
             self.last=part
-            info=f'{scene} #{part}   matches {n}'
+            info=f'{scene} world   matches {n}' if part==-1 else f'{scene} #{part}   matches {n}'
             if foot is not None:
                 p=origin+foot
                 self.trail.append(p)
-                info+=f'   player {p[0]},{p[1]}'
+                info+=f'   game {p[0]/20:.1f},{-p[1]/20:.1f}' if part==-1 else f'   player {p[0]},{p[1]}'
                 if len(self.trail)>1:
                     cv.polylines(out,[np.int32(self.trail)-np.int32(origin)],False,(215,60,220),2)
             else:

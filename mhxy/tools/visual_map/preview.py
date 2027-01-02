@@ -5,6 +5,8 @@ from atlas import BASE,CACHE,IDS,Vision,cv,np,grouped,read,window_hits
 from gps import GPS,anchors
 
 LIVE=False
+# 关闭后运行原始整库回测。
+DASHBOARD=True
 # 仅用于显示方向和像素距离，不会驱动游戏。替换成 world_map.json 中的地点 ID。
 TARGET='diyu.merchant'
 
@@ -43,7 +45,12 @@ def replay():
 def live():
     from mhxy.tools.record_hdmi import RecordingWindow
     from mhxy.core.device.camera import Camera
-    crop,vision,gps=RecordingWindow(),Vision(),GPS()
+    from monitor import Monitor,NEW
+    from arena import Arena
+    arena=Arena()
+    monitor=Monitor()
+    crop,vision=RecordingWindow(),Vision()
+    previous=None
     camera=Camera()
     seq=None
     try:
@@ -52,18 +59,22 @@ def live():
             if sample is None:break
             full,seq,_=sample
             f,_=crop.find(full)
-            if f is not None:
-                scene=IDS.get(vision.read_scene(f))
-                if scene and (BASE/scene/'features.npz').exists() and not window_hits(f):
-                    view=gps.draw(f,scene,TARGET)[0]
-                else:
-                    gps.trail.clear()
-                    view=f.copy()
-                    cv.putText(view,'GPS paused',(20,410),0,.7,(0,210,255),2)
-            else:
-                gps.trail.clear()
-                view=np.zeros((480,640,3),np.uint8)
-                cv.putText(view,'Waiting for game window',(80,240),0,.8,(255,255,255),2)
+            scene=IDS.get(vision.read_scene(f)) if f is not None else None
+            reason=''
+            if f is None:
+                f=np.zeros((480,640,3),np.uint8)
+                reason='等待游戏窗口'
+            elif not scene or scene!=previous:
+                reason='等待地图稳定'
+            elif arena.matches(f):
+                reason='战斗暂停'
+            elif window_hits(f):
+                reason='窗口遮挡'
+            elif not ((BASE/scene/'features.npz').exists() or
+                      hasattr(monitor.gps,'links') and (NEW/scene/'features.npz').exists()):
+                reason='缺少地图库'
+            previous=scene
+            view=monitor.render(f,scene,TARGET,reason)
             cv.imshow('Visual GPS',view)
             if cv.waitKey(1)==27 or cv.getWindowProperty('Visual GPS',cv.WND_PROP_VISIBLE)<1:break
     finally:
@@ -71,4 +82,10 @@ def live():
         cv.destroyAllWindows()
 
 if __name__=='__main__':
-    live() if LIVE else replay()
+    if LIVE:
+        live()
+    elif DASHBOARD and (BASE/'clean'/'links.json').exists():
+        from monitor import demo
+        demo(TARGET)
+    else:
+        replay()

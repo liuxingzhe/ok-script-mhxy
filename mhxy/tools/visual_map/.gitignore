@@ -8,3 +8,5 @@
 /output/atlas/clean/*/*
 !/output/atlas/clean/*/map.jpg
 !/output/atlas/clean/*/marked.jpg
+!/output/atlas/clean/cross_summary.csv
+!/output/atlas/clean/monitor.jpg
