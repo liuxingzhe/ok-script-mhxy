@@ -8,16 +8,17 @@ def name_image(f):
     return cv.addWeighted(g,1,cv.GaussianBlur(g,(7,7),1.6),-1,128)
 class Player:
     """仅适用于本录像的角色名和字号。返回角色脚点估计，遮挡或有多个强响应时放弃。"""
-    def __init__(self):
-        f=read(CACHE/'0_1_004800.png')
-        self.patch=name_image(f)[335:350,291:350]
+    def __init__(self, source=CACHE/'0_1_004800.png', box=(291,335,59,15), rise=38):
+        x,y,w,h=box
+        self.patch=name_image(read(source))[y:y+h,x:x+w]
+        self.offset=np.array([w//2,-rise])
     def at(self,f):
         heat=cv.matchTemplate(name_image(f),self.patch,cv.TM_CCOEFF_NORMED)
         _,score,_,(x,y)=cv.minMaxLoc(heat)
-        if score<.55 or y<38:return None
+        if score<.55 or y < -self.offset[1]:return None
         heat[max(0,y-9):y+10,max(0,x-28):x+29]=0
         if heat.max()>score-.08:return None
-        return np.array([x+29,y-38])
+        return np.array([x,y])+self.offset
 
 class GPS:
     def __init__(self):

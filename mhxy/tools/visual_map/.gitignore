@@ -1,1 +1,10 @@
-/output/
+/output/*
+!/output/atlas/
+/output/atlas/*
+!/output/atlas/clean/
+/output/atlas/clean/*
+!/output/atlas/clean/overview.jpg
+!/output/atlas/clean/*/
+/output/atlas/clean/*/*
+!/output/atlas/clean/*/map.jpg
+!/output/atlas/clean/*/marked.jpg
