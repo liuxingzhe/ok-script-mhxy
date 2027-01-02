@@ -2,7 +2,7 @@
 from random import randint
 from time import monotonic
 
-from mhxy.core.diagnostics import save_timeout
+from mhxy.core.diagnostics import navigation_event, save_timeout
 from mhxy.core.interaction.window import close_window
 from mhxy.core.navigation.tab_map import PANELS, locate_tab, map_area
 from mhxy.core.navigation.world import WORLD
@@ -166,6 +166,7 @@ class Walker:
             if has_window(self.vision.detect(frame, windows_only=True)):
                 raise RuntimeError("存在遮挡窗口，停止导航")
             self.interaction.press_tab()
+            navigation_event("打开地图")
             panel = self._wait_for_map(scene)
             if panel.scene != scene:
                 raise RuntimeError("地图发生变化")
@@ -184,6 +185,7 @@ class Walker:
             left, top, right, bottom = area
             self.interaction.click(randint(left, right), randint(top, bottom),
                                    map_target=(x, y), map_area=area, expected_panel=current)
+            navigation_event("提交寻路")
             return current
 
         self.close_map(recover(f"{scene}地图选点", submit, errors=TargetChanged))

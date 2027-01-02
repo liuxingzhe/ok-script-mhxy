@@ -184,6 +184,15 @@ def trace_interaction(capture, pid, name, attempt=0, box=None):
 _running = ContextVar("mhxy_task", default=None)
 
 
+def navigation_event(action, pid=None, *, visible=None):
+    """只向当前任务的 GPS 观察队列投递，不读画面、不执行输入。"""
+    task = _running.get()
+    queue = getattr(task, "gps_events", None)
+    if queue is not None:
+        target = pid or getattr(task, "navigation_target", None)
+        queue.append((monotonic(), datetime.now(), target, action, visible))
+
+
 def monitor_run(run):
     """关联当前任务上下文，供异常采集获取运行现场。"""
     @wraps(run)

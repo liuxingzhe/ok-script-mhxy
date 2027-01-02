@@ -4,7 +4,7 @@ from time import monotonic
 
 from mhxy.config.ids import 传送点
 from mhxy.core.checks import scene_still, stable
-from mhxy.core.diagnostics import Incident, save_npc_review
+from mhxy.core.diagnostics import Incident, navigation_event, save_npc_review
 from mhxy.core.interaction.dialog import transfer_option
 from mhxy.core.interaction.npc import NpcInteraction, trace_task
 from mhxy.core.navigation.world import WORLD, is_merchant
@@ -166,9 +166,11 @@ class Navigator(NpcInteraction):
             for destination, edge in route:
                 try:
                     self._transfer(edge, destination)
+                    navigation_event("过图成功", edge["from"])
                 except InteractionTimeout as error:
                     source = WORLD.point_scene[edge["from"]]["name"]
                     actual = self._confirm_landing(source, destination, error)
+                    navigation_event("过图成功" if actual == destination else "过图失败", edge["from"])
                     if actual != destination:
                         if attempt:
                             raise

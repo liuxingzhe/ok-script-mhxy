@@ -126,6 +126,9 @@ class TaskView(QWidget):
     def __init__(self, capture, enabled):
         super().__init__()
         self.capture = capture
+        capture.gps_panel = None
+        capture.gps_status = (0, "")
+        capture.gps_notice = ""
         self.game = QLabel(self)
         self.game.setAlignment(Qt.AlignCenter)
         self.game.setFixedSize(WINDOW[0], WINDOW[1]+STATUS_HEIGHT)

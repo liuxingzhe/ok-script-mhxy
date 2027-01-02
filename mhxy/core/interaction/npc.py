@@ -6,7 +6,7 @@ import cv2
 
 from mhxy.core.checks import scene_shifted, scene_still, stable
 from mhxy.core.device.ch9329 import CH9329Interaction
-from mhxy.core.diagnostics import Incident, InteractionTrace, save_npc_review, save_timeout, trace_interaction
+from mhxy.core.diagnostics import Incident, InteractionTrace, navigation_event, save_npc_review, save_timeout, trace_interaction
 from mhxy.core.interaction.click import CLICK, GROUND, behind_tracker, nearby_ground, npc_box, occluded
 from mhxy.core.interaction.dialog import dialog_option
 from mhxy.core.navigation.world import WORLD, is_merchant
@@ -71,6 +71,7 @@ class NpcInteraction:
     def _hide_players(self, settle=0):
         """发送隐藏玩家快捷键并标记本次操作。"""
         self.executor.interaction.press_f9()
+        navigation_event("隐藏玩家")
         self.f9_used = True
         self._f9_origin = self.npc_vision.read_position(self.frame), self.frame
         if settle:
@@ -175,6 +176,7 @@ class NpcInteraction:
 
     def interact(self, pid, option, reason, *, located=None):
         """只重试打开对话。选项、交易和传送由调用方单次提交。"""
+        self.navigation_target = pid
         rule = WORLD.interactions[pid]
         point = WORLD.points[pid]
         merchant = is_merchant(point)
@@ -205,8 +207,14 @@ class NpcInteraction:
             if isinstance(error, InteractionTimeout):
                 return bool(self._prepare_retry(pid, last_box, hide=attempt > 0))
 
-        return recover(f"对话 {pid}", open_dialog, attempts=attempts, verify=verify,
-                       prepare=prepare, errors=(InteractionTimeout, TargetChanged))
+        try:
+            result = recover(f"对话 {pid}", open_dialog, attempts=attempts, verify=verify,
+                             prepare=prepare, errors=(InteractionTimeout, TargetChanged))
+        except (InteractionTimeout, TargetChanged):
+            navigation_event("对话失败", pid)
+            raise
+        navigation_event("对话成功", pid)
+        return result
 
     def _wait(self, condition, reason, timeout=8):
         """在限定秒数内等待识别结果，超时保留失败原因。"""
@@ -231,6 +239,7 @@ class NpcInteraction:
         frame = getattr(self, "frame", None) if isinstance(box, Box) else None
         target = npc_box(box, point, retry=retry, frame=frame)
         self._click_once(target, point["name"])
+        navigation_event("点击目标", pid, visible=True)
 
     def _click_once(self, target, label, *, key="left", after_sleep=0):
         """坐标走框架，HDMI 目标框额外保留可点击范围。"""
@@ -464,6 +473,8 @@ class NpcInteraction:
             if isinstance(box, Box) and not probe:
                 if occluded(self.frame, box, portal_destination):
                     box = None
+            if not far and not probe:
+                navigation_event("目标检测", pid, visible=box is not None)
             if box is None and not probe and self.f9_used:
                 origin, before = self._f9_origin
                 if (position and origin and position != origin) or (before is not None and
@@ -482,6 +493,7 @@ class NpcInteraction:
                 if not far and box is None and (nearby or not walking or stopped):
                     save_npc_review(pid, self.frame, "隐藏摊位前未找到目标", self.npc_vision)
                 self.executor.interaction.press_alt_h()
+                navigation_event("隐藏摊位", pid)
                 previous = stopped = None
                 hid_stalls = True
                 self.sleep(.4)
