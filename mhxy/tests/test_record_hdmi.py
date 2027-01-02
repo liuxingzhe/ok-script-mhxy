@@ -70,3 +70,23 @@ def test_record_segments(tmp_path, monkeypatch):
     monkeypatch.setattr(camera, "wait_frame", lambda **kwargs: None)
     with pytest.raises(RuntimeError, match="未收到 HDMI"):
         recorder.record(camera, stop, tmp_path / "empty")
+    assert not (tmp_path / "empty").exists()
+
+
+def test_record_without_title():
+    from mhxy.core.vision.templates import template
+
+    desktop = np.zeros((1080, 1920, 3), np.uint8)
+    locator = recorder.RecordingWindow()
+    assert locator.find(desktop)[0] is None
+    game = desktop[600:, 1280:]
+    game[453:475, 269:281] = template("toolbar.png")
+    assert locator.find(desktop)[0] is None
+    glyph = template("maps/names/changan.png")
+    game[27:40, 60:96] = glyph[:, :, None]
+    image, _ = locator.find(desktop)
+    np.testing.assert_array_equal(image, game)
+    game[:44] = 0
+    assert locator.find(desktop)[0] is not None
+    game[:] = 0
+    assert locator.find(desktop)[0] is None
